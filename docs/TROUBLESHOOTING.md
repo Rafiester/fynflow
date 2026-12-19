@@ -1,5 +1,7 @@
 # Panduan Troubleshooting — FynFlow
 
+> **Catatan Rekonsiliasi Audit Phase 0 (2026-12-20):** Referensi lama "12 migrasi", "Node v20 LTS", dan "Klaarin hanya Mock Mode" sudah usang. Kondisi aktual (`main` @ `f4605e5`): **22 migrasi**, **Node.js `>=22` (`.node-version = 24`)**, dan **Klaarin live MCP** di mode hosted. Lihat [CURRENT_STATE.md](CURRENT_STATE.md) dan [BASELINE_AUDIT.md](BASELINE_AUDIT.md).
+
 Panduan praktis pemecahan masalah umum untuk pengembangan lokal, konfigurasi Supabase, integrasi Klaarin/Mailjet, ekspor laporan, dan deployment Vercel.
 
 ## Daftar Isi

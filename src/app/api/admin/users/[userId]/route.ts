@@ -203,9 +203,16 @@ export async function PATCH(
         }
       }
 
-      await admin.auth.admin.updateUserById(userId, {
-        app_metadata: { app_role: input.role },
-      });
+      const { error: authError } = await admin.auth.admin.updateUserById(
+        userId,
+        { app_metadata: { app_role: input.role } }
+      );
+      if (authError) {
+        return NextResponse.json(
+          { error: "Failed to update user role in authentication service." },
+          { status: 500 }
+        );
+      }
 
       const { data: updated, error: updateErr } = await admin
         .from("user_profiles")
@@ -270,9 +277,11 @@ export async function PATCH(
 
       // Commit the guarded status change before banning the account in Auth.
       // FynFlow denies access through the inactive profile even if banning fails.
-      await admin.auth.admin.updateUserById(userId, {
-        ban_duration: "876000h",
-      });
+      // Do not roll back the deactivated profile to avoid reopening access.
+      const { error: banError } = await admin.auth.admin.updateUserById(
+        userId,
+        { ban_duration: "876000h" }
+      );
 
       await admin.from("audit_logs").insert({
         actor: auth.user.fullName,
@@ -280,16 +289,36 @@ export async function PATCH(
         action: "user_deactivated",
         entity_type: "user",
         entity_id: userId,
-        summary: `Deactivated account for ${targetRow.full_name} (${targetRow.email}).`,
+        summary: banError
+          ? `Deactivated account profile for ${targetRow.full_name} (${targetRow.email}); Auth ban failed.`
+          : `Deactivated account for ${targetRow.full_name} (${targetRow.email}).`,
       });
+
+      if (banError) {
+        return NextResponse.json(
+          {
+            error:
+              "Account profile was deactivated, but banning the Auth session failed. Retry or verify Auth status.",
+            user: mapProfileRow(updated),
+          },
+          { status: 500 }
+        );
+      }
 
       return NextResponse.json({ user: mapProfileRow(updated) });
     }
 
     if (input.action === "reactivate") {
-      await admin.auth.admin.updateUserById(userId, {
-        ban_duration: "none",
-      });
+      const { error: unbanError } = await admin.auth.admin.updateUserById(
+        userId,
+        { ban_duration: "none" }
+      );
+      if (unbanError) {
+        return NextResponse.json(
+          { error: "Failed to remove Auth ban. Account remains deactivated." },
+          { status: 500 }
+        );
+      }
 
       const { data: updated, error: updateErr } = await admin
         .from("user_profiles")

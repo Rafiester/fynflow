@@ -108,9 +108,16 @@ export async function POST(request: NextRequest) {
     const invitedUserId = inviteData.user.id;
 
     // Store trusted role exclusively in server-controlled app_metadata + user_profiles
-    await admin.auth.admin.updateUserById(invitedUserId, {
-      app_metadata: { app_role: role },
-    });
+    const { error: metadataError } = await admin.auth.admin.updateUserById(
+      invitedUserId,
+      { app_metadata: { app_role: role } }
+    );
+    if (metadataError) {
+      return NextResponse.json(
+        { error: "User invited in Auth, but failed assigning role metadata." },
+        { status: 500 }
+      );
+    }
 
     const { data: profileRow, error: profileError } = await admin
       .from("user_profiles")

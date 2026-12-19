@@ -1,5 +1,7 @@
 # Dokumentasi Integrasi Mailjet & Email Marketing Report — FynFlow
 
+> **Catatan Rekonsiliasi Audit Phase 0 (2026-12-20):** Klien Mailjet aktual (`src/services/mailjet/client.ts`) menggunakan endpoint `campaignoverview` dan `statcounters` (bukan `campaign`/`campaignstatistics` untuk statistik). **Sumber kebenaran teknis terbaru** tersedia di **[integrations/MAILJET.md](integrations/MAILJET.md)** dan **[features/EMAIL_MARKETING_REPORT.md](features/EMAIL_MARKETING_REPORT.md)**.
+
 Dokumen ini menjelaskan alur lengkap integrasi **Mailjet** di **FynFlow**, mulai dari pengambilan API Key, konfigurasi kredensial terenkripsi, sinkronisasi manual, definisi 10 metrik, pratinjau kreatif yang aman, pemotongan otomatis (*CTA crop*), hingga ekspor laporan PNG, ZIP, dan PowerPoint.
 
 ## Daftar Isi

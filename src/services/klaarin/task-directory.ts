@@ -86,7 +86,7 @@ function storedTask(task: KlaarinTask) {
 
 export async function syncTaskProject(
   projectId: string, scope: TaskSyncScope, userId: string, onProgress: (run: TaskRun) => void,
-) {
+): Promise<TaskRun> {
   const configuration = getKlaarinConfiguration();
   const { workspaceId } = configuration;
   const db = createSupabaseAdminClient();
@@ -110,12 +110,14 @@ export async function syncTaskProject(
   if (startError) throw new KlaarinFailure(startError.code === "23505" ? "task_busy" : "task_storage");
   const id = initial.id;
   const runQuery = () => db.from(runs).select(runFields).eq("id", id).eq("workspace_id", workspaceId).single();
-  async function changeRun(patch: Partial<TaskRun>) {
+  async function changeRun(patch: Partial<TaskRun>): Promise<TaskRun> {
     const { data, error } = await db.from(runs).update(patch)
       .eq("workspace_id", workspaceId).eq("id", id).eq("status", "running")
       .select(runFields).maybeSingle();
     if (error || !data) throw new KlaarinFailure("task_storage");
-    onProgress(data as TaskRun);
+    const run = data as TaskRun;
+    onProgress(run);
+    return run;
   }
   try {
     onProgress(initial as TaskRun);
@@ -134,16 +136,22 @@ export async function syncTaskProject(
     }
     const { data } = await runQuery();
     if (data?.status !== "succeeded") throw new KlaarinFailure("task_storage");
-    onProgress(data as TaskRun);
+    const finalRun = data as TaskRun;
+    onProgress(finalRun);
+    return finalRun;
   } catch (error) {
     const code: KlaarinErrorCode = error instanceof KlaarinFailure ? error.code : "task_storage";
     // A lost RPC response can follow a committed transaction. Only a still-running row may become failed.
     try {
-      await changeRun({ status: "failed", stage: "finished", error: code, finished_at: new Date().toISOString() });
+      return await changeRun({ status: "failed", stage: "finished", error: code, finished_at: new Date().toISOString() });
     } catch {
       const { data } = await runQuery();
-      if (data && data.status !== "running") onProgress(data as TaskRun);
-      else throw new KlaarinFailure("task_storage");
+      if (data && data.status !== "running") {
+        const finalRun = data as TaskRun;
+        onProgress(finalRun);
+        return finalRun;
+      }
+      throw new KlaarinFailure("task_storage");
     }
   }
 }

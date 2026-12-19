@@ -1,5 +1,7 @@
 # Panduan Setup Supabase A–Z — FynFlow
 
+> **Catatan Rekonsiliasi Audit Phase 0 (2026-12-20):** Beberapa bagian di bawah (hitungan "12 Migrasi", status RLS `mailjet_*`/`projects`, klaim `is_active_user()`, dan jadwal via Edge Functions) sudah tertinggal dibanding kode aktual `main` @ `f4605e5` (**22 migrasi**, tabel Mailjet & Klaarin server-only, `pg_cron` + `pg_net` ke `/api/cron/klaarin-daily-sync`). Gunakan [DATABASE.md](DATABASE.md), [PERMISSIONS_MATRIX.md](PERMISSIONS_MATRIX.md), dan [BASELINE_AUDIT.md](BASELINE_AUDIT.md) sebagai referensi terbaru.
+
 Panduan ini menjelaskan langkah demi langkah pembuatan project Supabase, penerapan seluruh migrasi database PostgreSQL, konfigurasi Supabase Auth, verifikasi Row Level Security (RLS), hingga arsitektur Edge Functions & Cron untuk **FynFlow**.
 
 ## Daftar Isi

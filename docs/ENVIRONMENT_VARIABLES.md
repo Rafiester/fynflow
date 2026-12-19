@@ -30,11 +30,13 @@ Seluruh variabel berikut diverifikasi langsung dari kode sumber (`src/` dan `.en
 | `MAILJET_CREDENTIAL_ENCRYPTION_KEY_V2` *(atau `_V<N>`)* | Opsional | **Server-Only** | Produksi (saat rotasi kunci) | Kunci baru 32-byte base64 untuk versi aktif `<N>`. | `replace_with_new_base64_32_byte_key` |
 | `MAILJET_API_KEY` | Opsional | **Server-Only** | Lokal Loopback (tanpa Supabase) | Mailjet Account → API Key Management | *(kosongkan di produksi)* |
 | `MAILJET_SECRET_KEY` | Opsional | **Server-Only** | Lokal Loopback (tanpa Supabase) | Mailjet Account → API Key Management | *(kosongkan di produksi)* |
-| `KLAARIN_MCP_WORKSPACE_ID` | Wajib untuk Klaarin MCP | **Server-Only** | Vercel | ID workspace Klaarin yang diizinkan untuk koneksi OAuth. | *(ID dari workspace yang disetujui)* |
-| `KLAARIN_MCP_ENCRYPTION_KEY` | Wajib untuk Klaarin MCP | **Server-Only** | Vercel | Kunci AES-256-GCM Base64 32 byte untuk token dan state OAuth. | *(buat dengan `openssl rand -base64 32`)* |
-| `KLAARIN_API_BASE_URL` | Opsional *(Planned Phase 02+)* | **Server-Only** | Future Supabase Edge Functions | URL REST Klaarin untuk rencana sinkronisasi di fase terpisah. | `https://api.klaarin.example/v1` |
-| `KLAARIN_API_TOKEN` | Opsional *(Planned Phase 02+)* | **Server-Only** | Future Supabase Edge Functions | Token baca-saja Klaarin | `replace_with_server_only_token` |
-| `KLAARIN_SYNC_WEBHOOK_SECRET` | Opsional *(Planned Phase 02+)* | **Server-Only** | Future Supabase Edge Functions | Rahasia validasi webhook/cron | `replace_with_webhook_secret` |
+| `KLAARIN_MCP_WORKSPACE_ID` | Wajib untuk Klaarin MCP | **Server-Only** | Hosted (Altare / Vercel) | ID workspace Klaarin yang diizinkan untuk koneksi OAuth. | *(ID dari workspace yang disetujui)* |
+| `KLAARIN_MCP_ENCRYPTION_KEY` | Wajib untuk Klaarin MCP | **Server-Only** | Hosted (Altare / Vercel) | Kunci AES-256-GCM Base64 32 byte untuk token dan state OAuth (`v1`). | *(buat dengan `openssl rand -base64 32`)* |
+| `KLAARIN_CRON_SECRET` | **Wajib untuk Daily Cron Klaarin** | **Server-Only** | Hosted (Altare / Vercel) & Vault `klaarin_daily_sync_secret` | Secret Bearer token (min. 16 karakter, dibandingkan via `timingSafeEqual`) untuk `POST /api/cron/klaarin-daily-sync`. | *(string acak panjang)* |
+| `WORKSPACE_DATA_DIR` | Opsional (wajib di produksi jika backend bukan `supabase`) | **Server-Only** | Lokal & Altare/VPS | Direktori persisten absolut (`0700`) di luar checkout untuk snapshot & data lokal. | `/data` |
+| `KLAARIN_API_BASE_URL` | *Unused / Legacy Planned* | **Server-Only** | Tidak dibaca `src/` saat ini | Rencana REST API lama; implementasi aktual memakai MCP `https://api.klaarin.com/mcp`. | — |
+| `KLAARIN_API_TOKEN` | *Unused / Legacy Planned* | **Server-Only** | Tidak dibaca `src/` saat ini | Rencana REST API lama; implementasi aktual memakai OAuth 2.1 + PKCE. | — |
+| `KLAARIN_SYNC_WEBHOOK_SECRET` | *Unused / Legacy Planned* | **Server-Only** | Tidak dibaca `src/` saat ini | Digantikan oleh `KLAARIN_CRON_SECRET`. | — |
 
 > **Catatan tentang `SUPABASE_SERVICE_ROLE_KEY`:** Di `src/lib/supabase/secret.ts`, aplikasi membaca `process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY`. Gunakan `SUPABASE_SECRET_KEY` untuk konfigurasi baru mengikuti skema kunci terbaru Supabase (`sb_secret_...`).
 

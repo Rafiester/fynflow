@@ -262,7 +262,13 @@ export async function runScheduledKlaarinSync(params: {
               deferred = true;
               break;
             }
-            const res = await runWithTransientRetry(() => syncTaskProject(link.project_id, {}, params.actorUserId, () => {}));
+            const res = await runWithTransientRetry(async () => {
+              const run = await syncTaskProject(link.project_id, {}, params.actorUserId, () => {});
+              if (run.status !== "succeeded") {
+                throw new KlaarinFailure(run.error ?? "task_storage");
+              }
+              return run;
+            });
             totalRetries += res.retries;
             if (res.error) {
               failedProjects += 1;
@@ -388,8 +394,8 @@ export async function readKlaarinAutomationOverview(): Promise<KlaarinAutomation
     db.from("klaarin_workload_sync_runs").select("sync_kind,status,finished_at").eq("workspace_id", workspaceId).eq("status", "succeeded").order("finished_at", { ascending: false }).limit(30),
     db.from("klaarin_task_sync_runs").select("status,finished_at").eq("workspace_id", workspaceId).eq("status", "succeeded").order("finished_at", { ascending: false }).limit(1).maybeSingle(),
     db.rpc("read_klaarin_cron_status"),
-    db.from("klaarin_task_project_links").select("project_id", { count: "exact", head: true }),
-    db.from("klaarin_projects_directory").select("external_project_id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
+    db.from("klaarin_task_project_links").select("project_id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
+    db.from("klaarin_project_directory").select("external_project_id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
   ]);
 
   const settings = (settingsRes.data?.settings ?? {}) as { sync?: { dailyAutoSyncEnabled?: boolean } };

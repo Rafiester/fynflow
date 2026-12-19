@@ -44,14 +44,28 @@ it("returns pg_cron telemetry & freshness and dispatches retry cleanly", async (
     klaarin_project_sync_runs: { data: { finished_at: new Date().toISOString() }, error: null },
     klaarin_workload_sync_runs: { data: [{ sync_kind: "teams", finished_at: new Date().toISOString() }], error: null },
     klaarin_task_sync_runs: { data: { finished_at: new Date().toISOString() }, error: null },
+    klaarin_task_project_links: { count: 3, error: null },
+    klaarin_project_directory: { count: 7, error: null },
   };
+  const queriedTables: string[] = [];
+  const directoryFilters: Array<[string, unknown]> = [];
+  const mappedFilters: Array<[string, unknown]> = [];
 
   mocks.admin.mockReturnValue({
     from: vi.fn((table: string) => {
+      queriedTables.push(table);
       const resolved = tableResponses[table];
       const chain: Record<string, unknown> = {
         then: (resolve: (val: unknown) => void) => Promise.resolve(resolved).then(resolve),
-        select: () => chain, eq: () => chain, order: () => chain, limit: () => chain, maybeSingle: () => Promise.resolve(resolved),
+        select: () => chain,
+        eq: (column: string, value: unknown) => {
+          if (table === "klaarin_project_directory") directoryFilters.push([column, value]);
+          if (table === "klaarin_task_project_links") mappedFilters.push([column, value]);
+          return chain;
+        },
+        order: () => chain,
+        limit: () => chain,
+        maybeSingle: () => Promise.resolve(resolved),
       };
       return chain;
     }),
@@ -79,6 +93,12 @@ it("returns pg_cron telemetry & freshness and dispatches retry cleanly", async (
     cronSecretConfigured: true,
   });
   expect(JSON.stringify(overview)).not.toContain("super-secret-cron-token-1234");
+  expect(queriedTables).toContain("klaarin_project_directory");
+  expect(queriedTables).not.toContain("klaarin_projects_directory");
+  expect(directoryFilters).toContainEqual(["workspace_id", "cmp0x0j9s0002x8r21uuynchk"]);
+  expect(mappedFilters).toContainEqual(["workspace_id", "cmp0x0j9s0002x8r21uuynchk"]);
+  expect(overview.mappedProjectCount).toBe(3);
+  expect(overview.totalDiscoveredProjects).toBe(7);
 
   const retryRunId = crypto.randomUUID();
   const retrySpy = vi.spyOn(scheduledSync, "retryFailedScheduledSync").mockResolvedValue({

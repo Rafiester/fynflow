@@ -4,7 +4,7 @@
 
 **FynFlow** *(sebelumnya PM Cortex)* adalah **Operational Intelligence Platform** internal untuk pemantauan portofolio proyek, pengelolaan beban kerja tim, analitik operasional, pelaporan kampanye, dan integrasi layanan dalam satu workspace terpadu.
 
-> **Prinsip Zero-AI:** FynFlow beroperasi sepenuhnya tanpa AI, LLM, atau konten yang dihasilkan secara otomatis. Seluruh catatan timeline, pemetaan aktivitas, metrik beban kerja, dan laporan kampanye bersumber langsung dari data asli secara deterministik.
+> **Prinsip Zero-AI:** FynFlow beroperasi sepenuhnya tanpa AI, LLM, maupun konten yang dihasilkan otomatis. Seluruh catatan timeline, pemetaan aktivitas, metrik beban kerja, dan laporan kampanye bersumber langsung dari data asli secara deterministik.
 
 ---
 
@@ -12,33 +12,34 @@
 
 | Modul | Rute | Deskripsi |
 |---|---|---|
-| **Dashboard** | `/overview` | Ringkasan eksekutif proyek, distribusi aktivitas, metrik KPI, dan grafik beban kerja proyek. |
-| **Master Timeline** | `/timeline` | Grid timeline mingguan (`W1`–`W4`) dan bulanan berbasis `Asia/Jakarta` (WIB), hierarki Project → Activity Group → Activity, rich-text notes, manual override terlindungi, impor Excel full-fidelity, ekspor Excel, serta bulk deletion hierarkis. |
-| **Team Workload** | `/workload` | Heatmap dan grafik distribusi kapasitas anggota tim lintas proyek berbasis hari kerja aktual dan hari libur (jam estimasi vs aktual terpisah). |
-| **Push Notification Report** | `/tools/push-notification-report` | Pencatatan performa push notification per periode, peringkat Top 3 & Bottom 3 berdasarkan klik, dan ekspor visual PNG. |
-| **Email Marketing Report** | `/tools/email-marketing-report` | Sinkronisasi manual kampanye Mailjet, statistik 10 metrik, pratinjau email asli terisolasi, pratinjau laporan 16:9 berbasis crop CTA, serta ekspor PNG, ZIP batch, dan PowerPoint (`.pptx`) dengan tabel yang dapat diedit. |
-| **Integration Center** | `/integration` | Pusat konfigurasi berbasis workspace terpisah untuk **Klaarin** (Project Management, tab Projects, Mapping Rules, Unmapped Tasks, Sync History, Settings) dan **Mailjet** (Email Marketing, kredensial terenkripsi, sinkronisasi manual). |
-| **User Management** | `/users` | Manajemen pengguna berbasis peran (`administrator`, `project_manager`, `management_viewer`), undangan via Supabase Admin API, dan deaktivasi akun (*khusus Administrator*). |
-| **Settings** | `/settings` | Pengaturan tema (Light / Dark / System), kapasitas kerja harian, hari libur, status aktivitas kustom, master data proyek/tim, backup lokal JSON, dan migrasi terkontrol dari backup JSON ke Supabase. |
+| **Dashboard (Overview)** | `/overview` | Dua mode terpisah: *Operations* (live Klaarin via `/api/overview/dashboard`) dan *Executive Summary* (baseline Master Timeline Excel/manual). |
+| **Master Timeline** | `/timeline` | Grid mingguan (`W1`–`W4`) & bulanan berbasis `Asia/Jakarta` (WIB), hierarki Project → Activity Group → Activity, View/Edit mode, rich-text notes (TipTap), warna sel & manual override terlindungi, impor/ekspor Excel full-fidelity, dan bulk deletion hierarkis. |
+| **Team Workload** | `/workload` | Dua mode terpisah: *Klaarin Operational Workload* (`/api/workload/dashboard` dengan target bulanan default `70%`) dan *Historical Manual Baseline*. |
+| **Push Notification Report** | `/tools/push-notification-report` | Input manual & bulk paste TSV performa push notification per periode, auto-derivasi & validasi metrik, peringkat Top 3 & Bottom 3, serta ekspor visual PNG. |
+| **Email Marketing Report** | `/tools/email-marketing-report` | Sinkronisasi manual kampanye Mailjet (SSE), statistik 10 metrik, pratinjau email terisolasi (`parse5` + `<iframe sandbox="">`), crop CTA 16:9, serta ekspor PNG, ZIP batch, dan PowerPoint (`.pptx`) dengan tabel native yang dapat diedit. *(Rute lama `/tools/email-campaign-report` melakukan `permanentRedirect` ke sini.)* |
+| **Integration Center** | `/integration` | Workspace terpisah untuk **Klaarin** (live MCP read-only OAuth 2.1 + PKCE, 5 tab di mode hosted; mock fallback di mode lokal) dan **Mailjet** (REST API v3, kredensial AES-256-GCM, sinkronisasi SSE). |
+| **User Management** | `/users` | Manajemen pengguna berbasis peran (`administrator`, `project_manager`, `management_viewer`), undangan, aktivasi/deaktivasi, reset password, dan penghapusan permanen dengan proteksi last-active-administrator (*khusus Administrator*). |
+| **Settings** | `/settings` | 7 tab: General, Projects (alias & visibility), Statuses, Capacity (jam/hari, target %, hari libur), Timeline, Appearance (Light/Dark/System), serta Data & Backup (ekspor JSON & migrasi ke Supabase). |
+
+*(Rute internal `/reports` melakukan redirect ke `/overview`; `/design-system` hanya aktif pada `NODE_ENV=development`.)*
 
 ---
 
 ## Tech Stack
 
-- **Framework & UI:** Next.js 16 (App Router, Turbopack), React 19, TypeScript (`strict: true`), Tailwind CSS v4, Radix UI / shadcn/ui, Lucide React, Geist & Geist Mono
-- **State, Tabel & Visualisasi:** TanStack Query v5, TanStack Table v8, TanStack Virtual, Recharts, TipTap Rich Text Editor, Zod
-- **Database & Auth:** Supabase PostgreSQL, Supabase Auth (`@supabase/ssr`), Row Level Security (RLS)
-- **Integrasi & Ekspor:** ExcelJS, `parse5` & `saxes` (sanitasi HTML & parsing OOXML), `html2canvas`, `jszip`, `pptxgenjs`, Node.js `crypto` (AES-256-GCM)
-- **Testing & Quality:** Vitest, ESLint 9, TypeScript Compiler (`tsc`)
+- **Framework & UI:** Next.js 16 (App Router, Turbopack), React 19, TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`), Tailwind CSS v4, Radix UI / shadcn/ui, Lucide React, Geist Sans & Geist Mono
+- **State, Tabel & Visualisasi:** TanStack Query v5, TanStack Table v8, TanStack Virtual v3, Recharts v3, TipTap Rich Text Editor v3, Zod v3, Lenis
+- **Database, Auth & Scheduler:** Supabase PostgreSQL (**22 migrasi SQL**), Supabase Auth (`@supabase/ssr`), RLS (`app_security`), private Storage (`workspace-snapshots`), `pg_cron` + `pg_net` + Vault
+- **Integrasi & Ekspor:** `@modelcontextprotocol/sdk` (Klaarin MCP OAuth 2.1 + PKCE), Mailjet REST API v3, ExcelJS, `saxes`, `parse5`, `dompurify`, `ipaddr.js`, `html2canvas`, `jszip`, `pptxgenjs`, Node.js `crypto` (AES-256-GCM)
+- **Testing & Quality:** Vitest (`42` file test), ESLint 9, TypeScript Compiler (`tsc`)
 
 ---
 
 ## Persyaratan Sistem
 
-- **Node.js:** 24 LTS untuk produksi, minimum 22 untuk dependensi terkunci
-- **Package Manager:** `npm` v10+ (repo menggunakan `package-lock.json`)
-- **Git:** versi terbaru untuk macOS atau Windows
-- **Opsional (Produksi / Shared Workspace):** Akun [Supabase](https://supabase.com) dan [Altare.gg](https://altare.gg) untuk produksi, serta Mailjet bila integrasi dipakai
+- **Node.js:** `24` LTS (sesuai `.node-version`; minimum `>=22` di `package.json`)
+- **Package Manager:** `npm` v10+ (`package-lock.json`)
+- **Opsional (Produksi / Shared Workspace):** Proyek [Supabase](https://supabase.com), target hosting [Altare.gg](https://altare.gg) atau Vercel, akun Klaarin MCP, dan kredensial Mailjet
 
 ---
 
@@ -47,7 +48,7 @@
 ```bash
 # 1. Clone repository
 git clone <URL_REPOSITORY_ANDA>
-cd pm_report
+cd fynflow
 
 # 2. Instal dependensi
 npm install
@@ -59,23 +60,18 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Buka `http://127.0.0.1:3000` (atau `http://localhost:3000`) di browser.
-
-> **Mode lokal tanpa Supabase:** Server loopback membaca dataset timeline, laporan push dan statistik Mailjet dari direktori data privat. Lihat [backup, pemulihan dan penyimpanan VPS](docs/MAINTENANCE.md).
-
-<details>
-<summary><strong>Daftar Perintah NPM yang Tersedia</strong></summary>
+Buka `http://127.0.0.1:3000`. Tanpa konfigurasi Supabase, server loopback membaca/menyimpan dataset timeline, laporan push, dan statistik Mailjet di direktori data privat lokal (`WORKSPACE_DATA_DIR` atau `.local/`). Lihat [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 
 | Perintah | Fungsi |
 |---|---|
-| `npm run dev` | Menjalankan server pengembangan Next.js (`next dev --hostname 127.0.0.1`). |
-| `npm run build` | Membangun bundle produksi Next.js (`next build`). |
-| `npm run start` | Menjalankan hasil build produksi secara lokal (`next start`). |
-| `npm run typecheck` | Memeriksa tipe TypeScript tanpa menghasilkan output (`tsc --noEmit`). |
-| `npm run lint` | Menjalankan pemeriksaan ESLint pada seluruh kode (`eslint .`). |
-| `npm run test` | Menjalankan unit test dengan Vitest (`vitest run`). |
+| `npm run dev` | Server pengembangan Next.js (`next dev --hostname 127.0.0.1`). |
+| `npm run build` | Build produksi Next.js (`next build`). |
+| `npm run start` | Jalankan hasil build produksi (`next start`; memvalidasi env di `next.config.ts`). |
+| `npm run typecheck` | Pemeriksaan tipe TypeScript (`tsc --noEmit`). |
+| `npm run lint` | Pemeriksaan ESLint (`eslint .`). |
+| `npm run test` | Menjalankan seluruh unit/route test Vitest (`vitest run`). |
 
-</details>
+*(Di Windows PowerShell bila `npm.ps1` diblokir ExecutionPolicy, gunakan `npm.cmd`.)*
 
 ---
 
@@ -83,72 +79,51 @@ Buka `http://127.0.0.1:3000` (atau `http://localhost:3000`) di browser.
 
 ```mermaid
 flowchart LR
-  Browser["Browser (Next.js Client + Canvas/PPTX/ZIP Export)"] --> Proxy["Next.js Proxy / Auth Guard"]
-  Proxy --> App["Next.js App Router & API Routes (Node.js)"]
+  Browser["Browser (React 19 + TanStack Query + Canvas/PPTX/ZIP/XLSX Export)"] --> Proxy["src/proxy.ts (Session Refresh & Page Guard)"]
+  Proxy --> App["Next.js 16 App Router (15 Pages, 21 Route Handlers)"]
   App --> Auth["Supabase Auth (Cookie SSR)"]
-  App --> DB["Supabase PostgreSQL + RLS"]
-  App --> MailjetAPI["Mailjet REST API v3 (Manual Sync)"]
-  KlaarinSpec["Klaarin Sync (Mock Mode saat ini / Planned Edge Functions)"] -.-> DB
+  App --> DB["Supabase PostgreSQL (36 public + 1 app_security tables, RLS, 24 functions)"]
+  App --> Storage["Supabase Storage (workspace-snapshots, private)"]
+  App --> KlaarinMCP["Klaarin MCP (OAuth 2.1 + PKCE, Read-Only)"]
+  App --> MailjetAPI["Mailjet REST API v3 (Manual Sync + SSE)"]
+  Cron["pg_cron + pg_net (0 2 * * * UTC = 09:00 WIB)"] --> App
 ```
 
-Penjelasan arsitektur lengkap beserta diagram alur autentikasi, enkripsi kredensial, sinkronisasi, dan ekspor tersedia di [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
----
-
-## Ringkasan Deployment Produksi
-
-**Altare.gg adalah target utama** untuk menjalankan FynFlow sebagai server Next.js dengan Supabase. Gunakan App Hosting jika direktori privatnya terverifikasi persisten, Docker Apps dengan data folder, atau Sandbox yang sudah memiliki port web HTTPS.
-
-```sh
-npm ci --include=dev
-npm run build
-npm start
-```
-
-Ikuti [panduan Altare](docs/ALTARE_DEPLOYMENT.md) untuk variabel build/runtime, port, klasifikasi layanan, autentikasi, migrasi data dan backup. [Vercel](docs/VERCEL_DEPLOYMENT.md) tersedia sebagai alternatif dengan batasan runtime dan penyimpanan.
+Detail lengkap: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) dan [docs/DATA_FLOW.md](docs/DATA_FLOW.md).
 
 ---
 
 ## Navigasi Dokumentasi
 
-| Dokumen | Fokus Bahasan |
+Pusat navigasi lengkap untuk developer & coding agent tersedia di **[docs/INDEX.md](docs/INDEX.md)**.
+
+| Dokumen Utama | Fokus Bahasan |
 |---|---|
-| [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | Instalasi lokal lengkap untuk macOS & Windows, mock mode, dan transisi ke Supabase. |
-| [docs/ENVIRONMENT_VARIABLES.md](docs/ENVIRONMENT_VARIABLES.md) | Referensi seluruh environment variable, generator kunci enkripsi, dan rotasi kunci. |
-| [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) | Panduan proyek Supabase, migrasi, Auth, RLS, Storage, dan Edge Functions/Cron. |
-| [docs/ALTARE_DEPLOYMENT.md](docs/ALTARE_DEPLOYMENT.md) | Deployment utama dengan App Hosting, Docker Apps dan Sandbox Altare. |
-| [docs/VERCEL_DEPLOYMENT.md](docs/VERCEL_DEPLOYMENT.md) | Panduan deployment produksi ke Vercel, domain kustom, dan batasan runtime serverless. |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Struktur direktori, arsitektur frontend/backend, API routes, dan diagram Mermaid. |
-| [docs/DATABASE.md](docs/DATABASE.md) | Skema tabel PostgreSQL, relasi, fungsi RPC transaksional, dan kebijakan migrasi. |
-| [docs/SECURITY.md](docs/SECURITY.md) | Autentikasi, otorisasi peran, RLS, enkripsi AES-256-GCM, isolasi iframe email, dan keamanan repo. |
-| [docs/KLAARIN_INTEGRATION.md](docs/KLAARIN_INTEGRATION.md) | Pemetaan proyek, aturan mapping, Unmapped Tasks, jadwal 09:00 WIB, dan status Mock vs Produksi. |
-| [docs/MAILJET_INTEGRATION.md](docs/MAILJET_INTEGRATION.md) | Kredensial terenkripsi, sinkronisasi manual, rumus 10 metrik, crop CTA, dan ekspor PNG/ZIP/PPTX. |
-| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Panduan operasional harian untuk Administrator, Project Manager, dan Management Viewer. |
-| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Solusi praktis untuk 17+ skenario kendala lokal, Supabase, Mailjet, ekspor, dan Vercel. |
-| [docs/MAINTENANCE.md](docs/MAINTENANCE.md) | Checklist go-live produksi, backup/recovery, rotasi kunci, update migrasi, dan rollback. |
+| [AGENTS.md](AGENTS.md) | Entry point coding agent, batasan produk, dan aturan maintenance dokumentasi. |
+| [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) | Status terkini repository, validasi baseline, bug P0, dan rencana berikutnya. |
+| [docs/INDEX.md](docs/INDEX.md) | Indeks navigasi seluruh dokumentasi berdasarkan tugas. |
+| [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) | Konteks produk, peran pengguna, terminologi, dan batasan. |
+| [docs/CODEBASE_MAP.md](docs/CODEBASE_MAP.md) | Pemetaan direktori dan file kunci beserta dampak perubahan. |
+| [docs/FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md) | Inventaris fitur hingga tingkat subfitur dengan status implementasi. |
+| [docs/DATABASE.md](docs/DATABASE.md) | Rekonstruksi efektif 22 migrasi, 37 tabel, 24 fungsi/RPC, 14 trigger, dan RLS. |
+| [docs/API_REFERENCE.md](docs/API_REFERENCE.md) | Spesifikasi lengkap seluruh 21 route handler (`/api/*` & `/auth/*`). |
+| [docs/SECURITY.md](docs/SECURITY.md) | Batas autentikasi, RBAC, RLS, enkripsi AES-256-GCM, sanitasi HTML, dan SSRF. |
+| [docs/TECHNICAL_DEBT.md](docs/TECHNICAL_DEBT.md) | Temuan audit berprioritas P0–P3 beserta bukti source code. |
+| [docs/proposals/WEBPUSHR_INTEGRATION.md](docs/proposals/WEBPUSHR_INTEGRATION.md) | Proposal kandidat pengembangan berikutnya (*Planned — Not Implemented*). |
+
+Panduan operasional & deployment: [GETTING_STARTED.md](docs/GETTING_STARTED.md) · [ENVIRONMENT_VARIABLES.md](docs/ENVIRONMENT_VARIABLES.md) · [SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) · [ALTARE_DEPLOYMENT.md](docs/ALTARE_DEPLOYMENT.md) · [VERCEL_DEPLOYMENT.md](docs/VERCEL_DEPLOYMENT.md) · [MAINTENANCE.md](docs/MAINTENANCE.md) · [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · [USER_GUIDE.md](docs/USER_GUIDE.md).
 
 ---
 
-## Ringkasan Keamanan
+## Ringkasan Keamanan & Batasan Utama
 
-- **Autentikasi & Otorisasi Server-Side:** Validasi sesi melalui `supabase.auth.getUser()` di `src/proxy.ts` dan API routes, serta verifikasi status `active` dan peran dari tabel otoritatif `public.user_profiles`.
-- **Row Level Security (RLS):** Aktif di seluruh tabel publik, dengan fungsi helper pada skema non-ekspos `app_security`. Kredensial Mailjet (`public.mailjet_connection`) diblokir sepenuhnya dari peran `anon` dan `authenticated`.
-- **Enkripsi Kredensial Server-Side:** Kredensial Mailjet dienkripsi di server menggunakan **AES-256-GCM** dengan AAD terikat versi dan scope akun, serta tidak pernah dikirim balik dalam bentuk plaintext ke browser.
-- **Proteksi Tracking & Isolasi Email Creative:** HTML kampanye Mailjet disanitasi menggunakan AST (`parse5`), dirender dalam `<iframe sandbox="" referrerPolicy="no-referrer">` dengan CSP ketat (`default-src 'none'; img-src data:`), dan hanya memuat gambar statis terverifikasi `*.mjt.lu` dengan proteksi SSRF (`ipaddr.js`).
-
-Detail lengkap tersedia di [docs/SECURITY.md](docs/SECURITY.md).
-
----
-
-## Batasan yang Diketahui (Known Limitations)
-
-1. **Sinkronisasi Klaarin Saat Ini Berjalan dalam Mock Mode:** Antarmuka Integration Center, pemetaan proyek, aturan mapping, Unmapped Tasks, dan log sinkronisasi sudah tersedia penuh, namun koneksi API live Klaarin dan Supabase Edge Functions terjadwal (`klaarin-daily-sync` / `klaarin-sync-project`) masih berstatus rencana (*Phase 02+*).
-2. **Sinkronisasi Mailjet:** Progres memakai SSE dan mengikuti batas waktu proxy hosting. Jalankan sinkronisasi perdana per bulan dan verifikasi progres melalui domain staging.
-3. **Kreatif Email Historis Mailjet:** Mailjet tidak selalu menyediakan konten HTML/teks asli untuk seluruh kampanye lama atau kampanye tertentu; dalam kondisi tersebut FynFlow menampilkan status *unavailable* dan tetap mempertahankan statistik kampanye.
-4. **Identitas Teknis Legacy (`pm-cortex`):** Beberapa identifier internal (seperti nama paket di `package.json`, nama file migrasi awal `202612070001_init_pm_cortex_schema.sql`, AAD enkripsi `pm-cortex:mailjet:...`, serta kunci `localStorage`) sengaja dipertahankan untuk menjaga kompatibilitas mundur terhadap data dan kredensial tersimpan.
+- **Otorisasi Server & Database:** `src/proxy.ts` menjaga route halaman; seluruh `/api/*` memvalidasi ulang sesi melalui `requireActiveUser()` (karena `proxy.ts` melewatkan `/api/*`). RLS aktif pada seluruh 36 tabel `public`; 18 tabel integrasi Mailjet & Klaarin berstatus *server-only*.
+- **Enkripsi Kredensial:** Mailjet (REST API v3) dan Klaarin (OAuth 2.1 + PKCE refresh token) menggunakan **AES-256-GCM** dengan AAD terikat scope/workspace.
+- **Klaarin Mode Hosted vs Lokal:** Mode hosted menggunakan live **Klaarin MCP read-only** (`https://api.klaarin.com/mcp`) untuk direktori proyek, tugas, tim, time log, workload, dan jadwal `pg_cron` 09:00 WIB. Engine aturan mapping (`tag`/`category`/`timeline_id`) dan antrean *Unmapped Tasks* saat ini hanya tersedia di **Mock Mode lokal**.
+- **Temuan Kritis Audit Baseline (Belum Diperbaiki):** Lihat [docs/TECHNICAL_DEBT.md](docs/TECHNICAL_DEBT.md) untuk 2 bug P0 di `src/services/klaarin/scheduled-sync.ts` dan temuan P1 lainnya.
 
 ---
 
 ## Lisensi
 
-Repository ini bersifat **privat** (`"private": true` di `package.json`) dan saat ini tidak menyertakan file `LICENSE` publik. Hak penggunaan, distribusi, dan modifikasi tunduk pada kebijakan internal pemilik repository.
+Repository ini bersifat **privat** (`"private": true` di `package.json`) tanpa file `LICENSE` publik.

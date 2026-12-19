@@ -33,7 +33,7 @@ import type {
   UpsertCellOverrideInput,
 } from "@/services/repositories/reporting-repository";
 
-const DEFAULT_ACTOR = "Morgan Lee (PM)";
+const DEFAULT_ACTOR = "Local Workspace";
 
 function nowIso(): string {
   return new Date().toISOString();

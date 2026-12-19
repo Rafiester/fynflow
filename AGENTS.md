@@ -1,156 +1,162 @@
-# AGENTS.md — PM Cortex Development Guide
+# AGENTS.md — FynFlow Development Guide
 
-## 1. Project Purpose
+## 1. Project Identity & Purpose
 
-**PM Cortex** (*Project Portfolio & Resource Reporting*) is an internal IT project portfolio reporting and resource workload dashboard for Project Managers, Heads of Department, and executive management.
+**FynFlow** (*sebelumnya PM Cortex*, tagline: *"Less Chaos. More Flow."*) adalah **Operational Intelligence Platform** internal untuk Project Manager, Head of Department, dan manajemen eksekutif.
 
-PM Cortex is **not** a project management or task management tool. An existing platform (**Klaarin**) handles operational tasks, assignments, and time tracking. PM Cortex consolidates multiple project timelines, preserves historical Excel baselines, provides editable weekly reporting cells and manual overrides, and visualizes cross-project developer workload.
+FynFlow **bukan** platform manajemen tugas/sprint operasional. **Klaarin** tetap menjadi sumber operasional untuk tugas, penugasan, dan time tracking. FynFlow mengonsolidasikan timeline portofolio proyek, baseline historis Excel, override pelaporan mingguan, beban kerja tim lintas proyek, pelaporan kampanye (Push Notification & Email Marketing / Mailjet), serta integrasi eksternal dalam satu workspace terpadu.
 
-**Zero-AI Mandate:** PM Cortex operates strictly without AI, LLMs, AI API keys, or AI-generated content. Timeline comments must always display verbatim original source titles.
-
----
-
-## 2. Technology Stack
-
-- **Framework:** Next.js 16 (App Router) + React 19
-- **Language:** TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)
-- **Styling:** Tailwind CSS v4 + shadcn/ui conventions (Radix UI primitives)
-- **Icons:** Lucide React
-- **Typography:** Geist Sans (UI) & Geist Mono (`tabular-nums` for numerical/tabular data)
-- **Data Tables & Queries:** TanStack Table (`@tanstack/react-table`), TanStack Query (`@tanstack/react-query`)
-- **Charts:** Recharts
-- **Validation:** Zod
-- **Testing:** Vitest
-- **Future Persistence & Sync (Phase 02+):** Supabase PostgreSQL + Auth + RLS + Edge Functions + Cron, ExcelJS (+ OOXML comment fallback)
-- **Package Manager:** `npm`
+- **Zero-AI Mandate:** FynFlow beroperasi **sepenuhnya tanpa AI, LLM, AI API keys, maupun konten yang dihasilkan otomatis**. Judul tugas, catatan timeline, pemetaan, dan laporan selalu bersumber deterministik dari data asli.
+- **Mode Operasi:** Local loopback development (`WORKSPACE_DATA_DIR` / `.local/`, tanpa Supabase) dan Hosted Supabase (`default` singleton workspace + PostgreSQL + Auth + RLS + Storage).
+- **Status Audit Terakhir:** `2026-12-20` pada branch `main` commit `f4605e5` (lihat [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)).
 
 ---
 
-## 3. Design System
+## 2. Technology Stack (Aktual)
 
-- **Theme:** Light mode by default (with Light / Dark / System switch).
-- **Palette:**
-  - Primary: `#18181B`
-  - Background: `#FAFAFA`
-  - Surface: `#FFFFFF`
-  - Muted background: `#F4F4F5`
-  - Border: `#E4E4E7`
-  - Secondary text: `#71717A`
-  - Semantic tokens: Success `#16A34A`, Warning `#D97706`, Error `#DC2626`, Info `#2563EB`
-- **Visual Style:** Compact, dense, crisp 1px borders, minimal shadows, zero gradients, zero glassmorphism, zero decorative illustrations.
-- **Accessibility:** Never rely on color alone (pair cell tints with `M`, `+`, `P`, `H`, and lock icons); include `aria-label` on icon buttons, `focus-visible` rings, keyboard shortcuts, and confirmation modals for destructive actions.
+- **Framework:** Next.js `^16.5.0` (App Router, Turbopack) + React `^19.2.0`
+- **Language:** TypeScript `^5.8.3` (`strict: true`, `noUncheckedIndexedAccess: true`)
+- **Styling & UI:** Tailwind CSS v4 + Radix UI (`radix-ui`), shadcn/ui (`new-york`), Lucide React, Geist Sans & Geist Mono
+- **State, Tables & Charts:** TanStack Query v5, TanStack Table v8, TanStack Virtual v3, Recharts v3, TipTap v3, Zod `^3.25.0`, Lenis, Lottie Web
+- **Backend, Auth & Persistence:** Supabase PostgreSQL + Auth (`@supabase/ssr`) + RLS + private Storage (`workspace-snapshots`), `pg_cron` + `pg_net` + Vault
+- **Integrations & Processing:** `@modelcontextprotocol/sdk` (Klaarin MCP OAuth 2.1 + PKCE), Mailjet REST API v3, `exceljs`, `saxes`, `parse5`, `dompurify`, `ipaddr.js`, `html2canvas`, `jszip`, `pptxgenjs`, Node.js `crypto` (AES-256-GCM)
+- **Runtime & Testing:** Node.js `24` (`.node-version`; minimum `>=22`), `npm`, ESLint 9, Vitest `^3.2.0`
+
+> Nama paket legacy `"pm-cortex"` di `package.json`, kunci `localStorage`, dan AAD enkripsi Mailjet sengaja dipertahankan untuk kompatibilitas mundur.
 
 ---
 
-## 4. Folder Conventions
+## 3. Mandatory Reading Order (Hemat Konteks)
+
+Coding agent **tidak perlu** melakukan full repository scan pada setiap sesi. Baca secara bertahap:
+
+1. `AGENTS.md` (file ini)
+2. [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) — kondisi aktual, blocker, status validasi, dan fokus berikutnya
+3. [docs/INDEX.md](docs/INDEX.md) — tabel lookup dokumentasi per jenis pekerjaan
+4. Dokumen fitur/integrasi terkait di `docs/features/` atau `docs/integrations/`
+5. Dokumen referensi teknis relevan (`docs/DATABASE.md`, `docs/API_REFERENCE.md`, `docs/BUSINESS_RULES.md`, `docs/SECURITY.md`, dll.)
+6. Source code target dan dependency/test terkait saja
+
+Full audit ulang hanya diperlukan jika terjadi perubahan arsitektur fundamental, dokumentasi tidak sinkron, atau diminta eksplisit oleh owner.
+
+### Task-Specific Documentation Lookup
+
+| Kebutuhan Tugas | Dokumen Wajib |
+|---|---|
+| Fitur / route baru | [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md), [docs/FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md), [docs/reference/ROUTE_MAP.md](docs/reference/ROUTE_MAP.md) |
+| Perubahan Master Timeline / override / Excel | [docs/features/MASTER_TIMELINE.md](docs/features/MASTER_TIMELINE.md), [docs/features/EXCEL_PROCESSING.md](docs/features/EXCEL_PROCESSING.md), [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md) |
+| Perubahan Team Workload / kalkulasi | [docs/features/TEAM_WORKLOAD.md](docs/features/TEAM_WORKLOAD.md), [docs/reference/CALCULATION_REFERENCE.md](docs/reference/CALCULATION_REFERENCE.md) |
+| Perubahan Overview Dashboard | [docs/features/OVERVIEW.md](docs/features/OVERVIEW.md), [docs/reference/CALCULATION_REFERENCE.md](docs/reference/CALCULATION_REFERENCE.md) |
+| Perubahan Push Notification / Email Marketing | [docs/features/PUSH_NOTIFICATION_REPORT.md](docs/features/PUSH_NOTIFICATION_REPORT.md), [docs/features/EMAIL_MARKETING_REPORT.md](docs/features/EMAIL_MARKETING_REPORT.md) |
+| Perubahan integrasi (Klaarin / Mailjet / baru) | [docs/integrations/PROVIDER_ARCHITECTURE.md](docs/integrations/PROVIDER_ARCHITECTURE.md), [docs/SECURITY.md](docs/SECURITY.md), [docs/ENVIRONMENT_VARIABLES.md](docs/ENVIRONMENT_VARIABLES.md) |
+| Perubahan database / migration / RLS | [docs/DATABASE.md](docs/DATABASE.md), [docs/PERMISSIONS_MATRIX.md](docs/PERMISSIONS_MATRIX.md), [docs/SECURITY.md](docs/SECURITY.md) |
+| Perubahan UI / Design System | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md), [docs/reference/COMPONENT_MAP.md](docs/reference/COMPONENT_MAP.md) |
+| Proposal Webpushr (Belum Diimplementasi) | [docs/proposals/WEBPUSHR_INTEGRATION.md](docs/proposals/WEBPUSHR_INTEGRATION.md) |
+
+---
+
+## 4. Design System Summary (FynFlow Aktual)
+
+- **Default Theme:** Light mode (dukungan Light / Dark charcoal / System).
+- **Palette Kunci (`src/app/design-tokens.css`):** Brand `#EF4444`, Primary Action `#DC2626` (hover `#B91C1C`), Light Background `#FFFFFF`, Surface `#FAFAFA`, Muted `#F4F4F5`, Border `#E4E4E7`, Foreground `#18181B`, Muted Text `#65656F`, Link/Ring `#1D4ED8`/`#2563EB`.
+- **Semantic Status Palettes (7):** `success`, `warning`, `danger`, `info`, `neutral`, `discovery`, `teal` (selalu pasangkan warna dengan ikon/label teks untuk aksesibilitas).
+- Detail lengkap token, spacing, tipografi, dan komponen: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+
+---
+
+## 5. Folder Conventions & Key Architecture Rules
 
 ```text
 src/
-├── app/
-│   ├── (dashboard)/       # Persistent AppShell routes (overview, timeline, workload, reports, integration, settings)
-│   ├── layout.tsx         # Root layout, Geist fonts, ReportingStoreProvider
-│   └── page.tsx           # Redirects to /overview
-├── components/
-│   ├── ui/                # Reusable shadcn-style primitives
-│   ├── layout/            # Persistent collapsible sidebar & compact top bar
-│   ├── dashboard/         # Overview page widgets
-│   ├── timeline/          # Master Timeline grid, dialogs, Activity Details Drawer
-│   ├── workload/          # Team Workload heatmap, chart, resource drawer
-│   ├── settings/          # Settings configuration sections
-│   └── shared/            # Semantic status and data-source badges
-├── features/
-│   ├── klaarin/           # Klaarin integration UI & provider interface
-│   ├── excel/             # Excel historical baseline parser boundary
-│   └── reporting/         # Reports configuration and live preview engine
-├── services/
-│   ├── repositories/      # IReportingRepository persistence contract
-│   └── mock/              # LocalStorageMockReportingRepository (Phase 01)
-├── lib/
-│   ├── calculations/      # Pure domain logic (timeline, workload, metrics)
-│   ├── supabase/          # Future Supabase client boundary
-│   ├── utils/             # Timezone, weekly bucket, and className utilities
-│   └── validation/        # Zod schemas
-├── hooks/                 # Shared hydration-safe React context store
-├── types/                 # Strongly typed domain models
-└── data/                  # Reusable demonstration datasets
+├── proxy.ts              # Next.js 16 route guard & SSR cookie refresh (bypasses /api/*)
+├── app/                  # App Router pages ((dashboard)/, auth/, login/, api/, design-system/)
+├── components/           # ui/, layout/, auth/, shared/, dashboard/, timeline/, workload/, settings/, users/
+├── features/             # excel/, integration/, klaarin/, mailjet/, overview/, push-notifications/, timeline/
+├── services/             # klaarin/, mailjet/, local/, supabase/, mock/, repositories/
+├── lib/                  # auth/, calculations/, persistence/, query/, supabase/, utils/, validation/
+├── hooks/                # use-auth-context.tsx, use-reporting-store.tsx
+├── types/domain.ts       # Model domain TypeScript
+└── data/mock-dataset.ts  # Dataset demo mode lokal
+supabase/migrations/      # 22 migrasi SQL berurutan + README
+scripts/                  # restore-workspace.mjs
 ```
 
----
+### Aturan Pengembangan Wajib
 
-## 5. Development Rules
-
-1. Keep domain calculation logic pure and isolated inside `src/lib/calculations/` — never scatter calculations inside UI components.
-2. Derive every KPI, table subtotal, chart series, and report preview from the single shared reporting dataset.
-3. Keep Client Components strictly scoped to interactive views; keep Server Components for route entry points and metadata.
-4. Ensure hydration safety when reading `localStorage` or formatting timestamps (`Asia/Jakarta`).
-5. Validate all interactive form inputs with Zod schemas.
-6. Never hardcode supported Klaarin project IDs into application logic; projects must remain dynamically configurable or standalone.
-7. Never fabricate completion metrics for historical Excel records lacking task status data, and never treat missing time logs as employee idleness.
-
----
-
-## 6. Hybrid Data Source Architecture
-
-PM Cortex supports three independent, coexisting sources (`type DataSource = "excel" | "klaarin" | "manual"`):
-
-- **Source A — Excel Historical Baseline:** Preserves historical weekly activity blocks, numerical values, notes/threaded comments, and standalone rows without Klaarin ticket IDs.
-- **Source B — Klaarin Synchronization:** Read-only ingestion keyed by unique `klaarinTaskId`, configurable per-project sync start date, deterministic mapping rules (tag, category, timeline ID, manual), and an Unmapped Tasks queue (never auto-classified as Additional Requests). Scheduled once daily at **09:00 AM WIB** (`Asia/Jakarta`, UTC cron `0 2 * * *`, job `klaarin-daily-sync`, including weekends) via Supabase Cron + Edge Functions, plus authorized manual **Sync Now** triggers (no periodic polling or refresh-triggered auto-sync).
-- **Source C — Manual Input:** Standalone projects, manual rows, ad-hoc activities with optional PIC and effort, manual reporting notes, and planned future blocks.
-- **Duplicate Prevention:** Historical or manual records can be explicitly linked to a `klaarinTaskId` via the UI (`linkedKlaarinTaskId`), deduplicating them from counts without AI or fuzzy matching.
+1. **Kalkulasi murni:** Simpan seluruh rumus domain di `src/lib/calculations/`, bukan di dalam komponen UI.
+2. **Satu sumber data:** Turunkan KPI, subtotal, grafik, dan pratinjau laporan dari dataset/selector resmi tanpa duplikasi formula.
+3. **Server vs Client:** Pertahankan Server Components untuk entry point halaman & metadata; batasi Client Components untuk interaksi UI.
+4. **Timezone & Bucket:** Selalu gunakan `Asia/Jakarta` (WIB) dan bucket mingguan tetap `W1` (1–7), `W2` (8–14), `W3` (15–21), `W4` (22–akhir bulan).
+5. **Hidrasikan dengan aman:** Lindungi pembacaan `localStorage` dan formatting timestamp dari mismatch SSR/CSR.
+6. **Validasi ketat:** Validasi input form & API menggunakan Zod (`src/lib/validation/schemas.ts` atau schema fitur) + `requireActiveUser()` di setiap `/api/*` (karena `src/proxy.ts` melewatkan `/api/*`).
+7. **Estimasi vs Aktual:** Pisahkan jam estimasi dan jam aktual; nilai kosong wajib tampil `Unestimated`/`null`, bukan `0h`.
+8. **Manual Override Protection:** Simpan override terpisah di `manual_overrides` keyed by `cell_key`. Sinkronisasi eksternal/impor **tidak boleh** menimpa override atau menciptakan task Klaarin palsu.
+9. **Keamanan & Rahasia:**
+   - Jangan pernah memberi prefiks `NEXT_PUBLIC_` pada secret (`SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `MAILJET_CREDENTIAL_ENCRYPTION_KEY*`, `KLAARIN_MCP_ENCRYPTION_KEY`, `KLAARIN_CRON_SECRET`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`).
+   - Aktifkan RLS pada seluruh tabel `public`; gunakan helper skema non-ekspos `app_security` dan `user_profiles` (jangan pernah `user_metadata`) untuk otorisasi role (`administrator`, `project_manager`, `management_viewer`).
+   - Kredensial integrasi disimpan terenkripsi AES-256-GCM di tabel server-only (tanpa grant `anon`/`authenticated`).
+10. **Fitur Terlarang:** Jangan menambahkan AI/LLM, pembuatan/penugasan tugas di Klaarin, Kanban/sprint, chat, surveilans/label penghakiman karyawan, monitoring GitHub/CI, switch role client-side untuk otorisasi produksi, atau tombol unduh palsu.
 
 ---
 
-## 7. Timeline & Workload Calculation Rules
+## 6. Rules for Changes, Database, Integrations & Testing
 
-- **Timezone:** `Asia/Jakarta` (WIB).
-- **Centralized Weekly Buckets:**
-  - `W1`: days 1–7
-  - `W2`: days 8–14
-  - `W3`: days 15–21
-  - `W4`: day 22 through end of month
-- **Unique Tasks vs Weekly Occurrences:** A multi-week task appears in every overlapped weekly bucket for Master Timeline reporting, but counts once in unique Klaarin ticket totals.
-- **Working Capacity:** Calculated from actual working days minus configured holidays × daily hours (default 7h/day) — never assuming every W1–W4 bucket equals 5 days.
-- **Estimated vs Actual Hours:** Kept strictly separate; never summed for the same task. Estimated effort for multi-week tasks distributes across actual working days; actual tracked hours attribute strictly to their logged date. Missing estimates render as `Unestimated`, never `0h`.
-
----
-
-## 8. Manual Override Behavior
-
-- Manual overrides live in a separate `ManualOverride` collection keyed by `cellKey`.
-- Overriding a reported count preserves underlying synced, historical, and manual records untouched.
-- Overriding a count **never** creates fake Klaarin tasks and **never** alters developer workload calculations.
-- Sync runs (simulated now, live in Phase 02) protect active manual overrides and offer a one-click `Reset to Source Data` action.
+- **Mengubah fitur existing:** Baca dokumen fitur & cek bagian *Where to Start Editing*; pertahankan kompatibilitas `manual_overrides`, `pm-cortex` legacy keys, dan isolasi workspace.
+- **Menambah fitur baru:** Ikuti checklist di [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md). Pastikan RBAC (UI + API + DB), loading/empty/error states, dan dark mode terpenuhi.
+- **Perubahan database:** Gunakan migrasi *forward-only* baru di `supabase/migrations/`; wajib `ENABLE ROW LEVEL SECURITY`, revoke hak berlebihan dari `PUBLIC`/`anon`/`authenticated`, gunakan `SET search_path = ''` pada fungsi `SECURITY DEFINER`, dan catat di [docs/DATABASE.md](docs/DATABASE.md). Jangan mengubah migrasi lama yang sudah terpakai.
+- **Integrasi eksternal baru:** Ikuti pola di [docs/integrations/PROVIDER_ARCHITECTURE.md](docs/integrations/PROVIDER_ARCHITECTURE.md) (AES-256-GCM + AAD, server-only table, CSRF origin check, `Cache-Control: private, no-store`, proteksi SSRF bila mengambil URL eksternal, dan pemisahan jelas mode lokal vs hosted).
+- **Validasi wajib sebelum selesai:**
+  ```bash
+  npm run lint
+  npm run typecheck
+  npm run test
+  npm run build
+  ```
+  *(Di Windows PowerShell jika `npm.ps1` diblokir ExecutionPolicy, gunakan `npm.cmd`.)*
+  Tambahkan unit/route test Vitest di samping file terkait (`*.test.ts` / `*.test.tsx`).
 
 ---
 
-## 9. Performance Requirements
+## 7. Living Documentation Rules
 
-- Memoize individual spreadsheet cells (`React.memo`) and apply `content-visibility: auto` on project groups for smooth multi-year timelines.
-- Contain horizontal scrolling strictly inside the Master Timeline scroll container.
-- Use `Map` and `Set` lookups inside timeline and workload aggregators.
-- Avoid `transition: all`, layout reads during render, and unnecessary re-renders.
+Setiap perubahan kode yang memengaruhi perilaku, kontrak API, skema DB, atau struktur wajib memperbarui dokumentasi terkait dalam pekerjaan yang sama menggunakan **relative Markdown links** dan satu *source of truth* per topik:
 
----
+| Jenis Perubahan | Dokumentasi yang Wajib Diperbarui |
+|---|---|
+| Fitur baru / perubahan scope | `docs/FEATURE_INVENTORY.md`, `docs/features/*.md`, `docs/CURRENT_STATE.md` |
+| API route baru / berubah | `docs/API_REFERENCE.md` |
+| Database migration / RLS | `docs/DATABASE.md`, `docs/SECURITY.md`, `docs/PERMISSIONS_MATRIX.md` |
+| UI component / token baru | `docs/reference/COMPONENT_MAP.md`, `docs/DESIGN_SYSTEM.md` |
+| Rumus / business logic | `docs/BUSINESS_RULES.md`, `docs/reference/CALCULATION_REFERENCE.md` |
+| Permission / role berubah | `docs/PERMISSIONS_MATRIX.md`, `docs/SECURITY.md` |
+| Integrasi eksternal | `docs/integrations/*.md`, `docs/ENVIRONMENT_VARIABLES.md` |
+| Keputusan arsitektur | `docs/DECISIONS.md` |
+| Bug fix signifikan / tech debt | `docs/CHANGELOG.md`, `docs/TECHNICAL_DEBT.md` |
 
-## 10. Explicitly Prohibited Features
+## Resource Efficiency & Development Constraints
 
-Do **not** implement any of the following in PM Cortex:
+Instruksi ini memiliki prioritas lebih tinggi apabila terdapat konflik dengan instruksi sebelumnya.
 
-- AI assistants, LLM APIs, AI-generated timeline comments, AI reports, or AI task classification.
-- Task creation or assignment in Klaarin, Kanban boards, sprint management, chat systems.
-- Employee surveillance or judgmental labels (e.g., idle/unproductive).
-- GitHub or CI/CD monitoring.
-- Client-side role switches for production authorization.
-- Fake file download buttons claiming to generate XLSX/PDF before real export exists.
+- Gunakan dependency dan agent skills yang sudah tersedia.
+- Jangan menginstal dependency, package, MCP, atau skill tambahan.
+- Jangan menjalankan npm install atau npm update.
+- Hindari automated browser testing dan screenshot verification pada phase dokumentasi.
+- Phase 0 cukup menggunakan static code analysis, pemeriksaan struktur repository, existing test inspection, dan `git diff --check`.
+- Tidak perlu menjalankan full test suite, production build, lint, maupun typecheck pada phase dokumentasi ini.
+- Dokumentasikan pengujian yang tidak dijalankan secara jujur.
+- Hindari membaca file yang sama berulang kali jika konteksnya masih tersedia.
+- Hindari membaca generated files, binary assets, build outputs, dan dependency internals tanpa kebutuhan spesifik.
+- Gunakan targeted search untuk menemukan implementasi relevan.
+- Jangan menduplikasi informasi antarfile dokumentasi. Gunakan cross-reference.
+- Pertahankan audit menyeluruh terhadap seluruh fitur dengan dokumentasi yang padat dan substantif.
+- Hindari progress report panjang dan berulang.
+- Berikan final report yang ringkas dengan referensi menuju dokumentasi lengkap.
 
----
+Tambahkan prinsip efisiensi ini ke AGENTS.md untuk development berikutnya.
 
-## 11. Future Integration Boundaries (Phase 02+)
+Untuk development selanjutnya, prioritaskan targeted validation berdasarkan perubahan aktual. Jalankan full validation ketika terdapat perubahan fundamental, menjelang rilis, atau ketika diminta owner.
 
-- **Persistence (`src/services/repositories/reporting-repository.ts`):** Implement `SupabaseReportingRepository` behind `IReportingRepository`.
-- **Auth & RLS (`supabase/migrations/README.md`):** Enable RLS on all exposed tables; enforce roles (`administrator`, `project_manager`, `management_viewer`) using server-controlled `app_metadata` or role tables (never `user_metadata`), with `TO authenticated`, `USING`, and `WITH CHECK` policies.
-- **Secrets:** Never prefix `SUPABASE_SERVICE_ROLE_KEY`, `KLAARIN_API_TOKEN`, or webhook secrets with `NEXT_PUBLIC_`.
-- **Excel (`src/features/excel/parser-boundary.ts`):** Support both classic VML notes and threaded comments when implementing ExcelJS import/export.
+Jangan mengorbankan validasi penting terkait keamanan, integritas data, atau pengiriman campaign production.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

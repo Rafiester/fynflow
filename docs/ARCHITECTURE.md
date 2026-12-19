@@ -170,23 +170,25 @@ sequenceDiagram
 
 ---
 
-## 5. Alur Sinkronisasi Klaarin (Mock Saat Ini vs Target Phase 02+)
+> **Rekonsiliasi Audit Phase 0 (2026-12-20):** Dokumen arsitektur ini diperbarui agar selaras dengan implementasi aktual `main` @ `f4605e5` (live **Klaarin MCP OAuth 2.1 + PKCE** & `pg_cron`, **21 route handlers**, dan **22 migrasi SQL**). Untuk diagram alur proses lengkap lihat [DATA_FLOW.md](DATA_FLOW.md); daftar API lengkap lihat [API_REFERENCE.md](API_REFERENCE.md); peta file lengkap lihat [CODEBASE_MAP.md](CODEBASE_MAP.md).
+
+## 5. Alur Sinkronisasi Klaarin (Hosted Live MCP vs Lokal Mock)
 
 ```mermaid
 flowchart LR
-  subgraph Current["Implementasi Saat Ini (Mock Mode)"]
-    KUI["Integration Center -> Klaarin Workspace"] --> Sim["simulateSync() di ReportingStore"]
-    Sim --> LocalOrDB["Update Dataset + Sync Logs (Manual Override Tetap Terlindungi)"]
+  subgraph Hosted["Mode Hosted / Supabase (Live MCP Read-Only)"]
+    Cron["pg_cron 'klaarin-daily-sync' (0 2 * * * UTC = 09:00 WIB)"] --> Net["pg_net HTTP POST"]
+    Net --> CronAPI["POST /api/cron/klaarin-daily-sync"]
+    CronAPI --> Orch["runScheduledKlaarinSync()"]
+    Orch --> MCP["Klaarin MCP (https://api.klaarin.com/mcp, OAuth 2.1 + PKCE)"]
+    MCP --> DB["14 tabel klaarin_* (server-only, manual_overrides terlindungi)"]
   end
-
-  subgraph Planned["Target Arsitektur Phase 02+ (Planned)"]
-    Cron["Supabase Cron (0 2 * * * UTC = 09:00 WIB)"] --> Edge["Supabase Edge Function (klaarin-daily-sync)"]
-    Manual["Tombol Sync Now"] --> EdgeProj["Supabase Edge Function (klaarin-sync-project)"]
-    Edge --> KlaarinAPI["Klaarin Read-Only API"]
-    EdgeProj --> KlaarinAPI
-    Edge --> SupaDB2["Supabase PostgreSQL (Delta Upsert + Unmapped Queue)"]
+  subgraph Local["Mode Lokal (Non-Supabase)"]
+    KUI["KlaarinWorkspace (Mock UI)"] --> LocalStore["Dataset Lokal"]
   end
 ```
+
+Lihat detail lengkap di [integrations/KLAARIN.md](integrations/KLAARIN.md).
 
 ---
 
@@ -215,18 +217,15 @@ flowchart LR
 - **Tools:** `/tools/push-notification-report`, `/tools/email-marketing-report` (serta `/tools/email-campaign-report` yang meneruskan ke modul yang sama)
 - **Sistem:** `/integration`, `/users` (*Admin only*), `/settings`
 
-### API Routes (`src/app/api/`)
+### API Routes (`src/app/api/`) — Ringkasan (Detail Lengkap: [API_REFERENCE.md](API_REFERENCE.md))
 
-| Endpoint | Metode | Fungsi Utama |
-|---|---|---|
-| `/api/workspace/dataset` | `GET`, `PUT`, `POST` | Memuat dan menyimpan dataset lokal atau Supabase. POST membuat workspace lokal kosong dengan konfirmasi. |
-| `/api/workspace/excel-import` | `POST` | Validasi & impor workbook Excel Master Timeline secara transaksional. |
-| `/api/workspace/activities` | `DELETE` | Penghapusan hierarkis (Project / Group / Activity) via RPC `delete_timeline_hierarchy` dengan pengecekan dependensi terlindungi. |
-| `/api/workspace/migrate` | `POST` | Migrasi terkontrol satu kali dari backup JSON terpilih ke Supabase (*Admin only*). |
-| `/api/workspace/push-notification-report` | `GET`, `PUT` | Membaca & menyimpan laporan Push Notification per periode. |
-| `/api/workspace/mailjet` | `GET`, `POST` | Status, daftar kampanye, sanitasi kreatif, SSE stream progres, test/save/disconnect kredensial, dan sinkronisasi manual Mailjet (`maxDuration = 300`). |
-| `/api/admin/users` | `GET`, `POST` | Daftar pengguna dan kirim undangan pengguna baru (*Admin only*). |
-| `/api/admin/users/[userId]` | `PATCH` | Ubah peran, status aktif/nonaktif, atau kirim ulang undangan (*Admin only*). |
+Seluruh **21 route handlers** (19 `/api/*` + 2 `/auth/*`):
+- **Health & Auth:** `GET /api/health`, `GET /auth/callback`, `GET /auth/confirm`
+- **Admin Users:** `GET/POST /api/admin/users`, `PATCH/DELETE /api/admin/users/[userId]`
+- **Dashboards:** `GET /api/overview/dashboard`, `GET /api/workload/dashboard`
+- **Workspace:** `HEAD/GET/PUT/POST /api/workspace/dataset`, `DELETE /api/workspace/activities`, `POST/PUT/DELETE /api/workspace/excel-import`, `GET /api/workspace/backup`, `POST /api/workspace/migrate`, `GET/PUT /api/workspace/push-notification-report`
+- **Mailjet:** `GET/POST /api/workspace/mailjet` (`maxDuration = 300`, SSE)
+- **Klaarin MCP & Cron:** `/api/workspace/klaarin`, `/callback`, `/projects`, `/tasks`, `/workload`, `/schedule`, dan `POST /api/cron/klaarin-daily-sync`
 
 ---
 
@@ -237,7 +236,7 @@ flowchart LR
 | **Autentikasi** | Dilewati otomatis oleh `src/proxy.ts` | Wajib login via Supabase Auth + verifikasi `user_profiles` |
 | **Penyimpanan Workspace** | Berkas JSON privat di server, revisi dan penulisan atomik | Supabase PostgreSQL + RLS + RPC transaksional |
 | **Kredensial Mailjet** | `.local/mailjet-credentials/connection.json` (AES-256-GCM) atau `.env.local` (hanya loopback `NODE_ENV=development`) | `public.mailjet_connection` (AES-256-GCM dengan `MAILJET_CREDENTIAL_ENCRYPTION_KEY`) |
-| **Klaarin Sync** | Mock Mode | Mock Mode *(live Edge Functions terjadwal pada Phase 02+)* |
+| **Klaarin Sync** | Mock Mode (`integration-view.tsx`) | Live MCP Read-Only OAuth 2.1 + PKCE + `pg_cron` 09:00 WIB *(2 bug P0 tercatat di [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md))* |
 
 ---
 

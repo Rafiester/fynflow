@@ -1,5 +1,7 @@
 # Dokumentasi Integrasi Klaarin — FynFlow
 
+> **Catatan Rekonsiliasi Audit Phase 0 (2026-12-20):** Dokumen ini merupakan dokumen transisi historis (mencampur spesifikasi Mock Mode dan fase awal). **Sumber kebenaran terbaru** untuk implementasi live Klaarin MCP (`main` @ `f4605e5`, termasuk refresh token OAuth 2.1 + PKCE, daftar tool aktual, dan 2 temuan P0) tersedia di **[integrations/KLAARIN.md](integrations/KLAARIN.md)**.
+
 Dokumen ini menjelaskan arsitektur, alur konfigurasi, mode koneksi, aturan pemetaan aktivitas, antrean Unmapped Tasks, jadwal sinkronisasi, serta status **Mock Mode vs Produksi** untuk integrasi **Klaarin** di **FynFlow**.
 
 ## Daftar Isi
