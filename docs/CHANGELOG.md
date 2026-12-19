@@ -4,6 +4,12 @@ Ringkasan perubahan berdasarkan riwayat Git (`main` hingga `f4605e5`, diverifika
 
 ---
 
+## [Webpushr Integration Center — Phase 1] — 2026-12-20 *(Implementation Complete — Pending Runtime Verification)*
+- Menambahkan provider ketiga **Webpushr** (*Push Notification*) pada Integration Center (`/integration#webpushr`) tanpa mengubah perilaku Klaarin maupun Mailjet.
+- Mengimplementasikan klien resmi `POST https://api.webpushr.com/v1/authentication` (`src/services/webpushr/client.ts`) dengan rate-limit guard 1 req/detik, timeout 10s, dan safe error mapping (tanpa memanggil endpoint pengiriman).
+- Menambahkan enkripsi kredensial AES-256-GCM berversi khusus Webpushr (`WEBPUSHR_CREDENTIAL_ENCRYPTION_KEY*`, tanpa fallback ke Mailjet), store lokal terenkripsi kompatibel Windows 11, migrasi `supabase/migrations/20261220000100_webpushr_connection.sql`, API `GET/POST /api/workspace/webpushr`, serta UI konfigurasi website, kredensial masked, dan default delivery settings (`Asia/Jakarta`, `11:00`, `All Subscribers`).
+- Menambahkan regression test pada `src/services/webpushr/webpushr.test.ts` dan `src/app/api/workspace/webpushr/route.test.ts`, serta memperbarui `src/features/integration/integration-center.test.tsx`. *(Runtime test belum dieksekusi karena `node_modules/` tidak tersedia.)*
+
 ## [Phase 0.2 — TD-04, TD-05 & TD-09] — 2026-12-20 *(Implementation Fixed — Runtime Unverified)*
 - **TD-04:** Menangani `{ error }` secara eksplisit pada seluruh 4 pemanggilan `admin.auth.admin.updateUserById()` di `src/app/api/admin/users/route.ts` dan `[userId]/route.ts` tanpa mengekspos raw provider error, mempertahankan proteksi akses nonaktif, dan mencatat hasil parsial pada `audit_logs`.
 - **TD-05:** Mengganti `DEFAULT_ACTOR = "Morgan Lee (PM)"` pada `src/services/mock/mock-reporting-repository.ts` menjadi `"Local Workspace"`. Fixture demo di `src/data/mock-dataset.ts` tidak diubah.

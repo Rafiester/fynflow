@@ -1,6 +1,6 @@
 # Skema Database — FynFlow
 
-> Terakhir diverifikasi: **2026-12-20** · Branch `main` @ `f4605e5` · Direkonstruksi penuh dari **22 migrasi SQL** di `supabase/migrations/`.
+> Terakhir diverifikasi: **2026-12-20** · Direkonstruksi dari **23 migrasi SQL** di `supabase/migrations/`.
 > **Catatan:** Kondisi live database produksi (migrasi yang benar-benar sudah diterapkan, isi Vault secrets, status `pg_cron`, dan default ACL Supabase live) **tidak dapat diverifikasi** dari repository saja.
 
 ---
@@ -11,9 +11,9 @@
   - `app_role`: `'administrator'`, `'project_manager'`, `'management_viewer'`
   - `account_status`: `'invited'`, `'active'`, `'deactivated'`
 - **Skema Non-Ekspos `app_security`:** 1 tabel (`deleted_timeline_activities`, *tanpa RLS*) + 7 fungsi helper/trigger.
-- **Skema `public`:** **36 tabel** (semua mengaktifkan RLS):
+- **Skema `public`:** **37 tabel** (semua mengaktifkan RLS):
   - **17 tabel Core & Reporting:** `user_profiles`, `workspace_settings`, `projects`, `activity_statuses` (seed: `Not Started`, `On Progress`, `Staging`, `Live`, `Pending`), `project_integrations`, `activity_groups`, `project_aliases`, `timeline_rows`, `timeline_entries`, `klaarin_tasks`, `task_mappings`, `team_members`, `time_entries`, `manual_overrides`, `import_batches`, `sync_logs`, `audit_logs`.
-  - **5 tabel Push & Mailjet Reporting:** `push_notification_reports`, `mailjet_connection`, `mailjet_campaigns`, `mailjet_account_snapshots`, `mailjet_creatives`.
+  - **6 tabel Push, Mailjet & Webpushr:** `push_notification_reports`, `mailjet_connection`, `mailjet_campaigns`, `mailjet_account_snapshots`, `mailjet_creatives`, `webpushr_connection` *(server-only)*.
   - **14 tabel Klaarin Operational (Server-Only):** `klaarin_mcp_connection`, `klaarin_task_project_links`, `klaarin_task_directory`, `klaarin_task_sync_runs`, `klaarin_teams`, `klaarin_team_members`, `klaarin_team_memberships`, `klaarin_time_entries`, `klaarin_workload_snapshots`, `klaarin_calendar_holidays`, `klaarin_workload_sync_runs`, `klaarin_scheduled_sync_runs`, `klaarin_project_directory`, `klaarin_project_sync_runs`.
 - **Storage Bucket:** `workspace-snapshots` (`public = false`, `allowed_mime_types = ['application/json']`, server-only via restrictive RLS pada `storage.objects` & `storage.buckets`).
 - **Ekstensi:** `pgcrypto`, `pg_cron` (`pg_catalog`), `pg_net` (`extensions`).
@@ -75,6 +75,7 @@ erDiagram
 | 20 | `20261210161956_klaarin_scheduled_sync.sql` | Ekstensi `pg_cron`/`pg_net`, tabel `klaarin_scheduled_sync_runs`, `trigger_klaarin_daily_sync()`, `read_klaarin_cron_status()`, jadwal `'klaarin-daily-sync'` (`0 2 * * *` UTC) |
 | 21 | `20261210163652_klaarin_project_directory.sql` | Tabel `klaarin_project_directory`, `klaarin_project_sync_runs`; RPC `approve_klaarin_project_link()`, `unlink_klaarin_project_link()`, `register_klaarin_project()` |
 | 22 | `20261211023000_manual_override_cell_color.sql` | Kolom `manual_overrides.cell_color` + check constraint (`NULL`, `'none'`, atau `^#[0-9A-Fa-f]{6}$`) |
+| 23 | `20261220000100_webpushr_connection.sql` | Tabel server-only `webpushr_connection` (singleton `'default'`, website metadata, `encrypted_credentials`, `encryption_key_version`, `credential_scope`, default delivery settings `Asia/Jakarta` / `11:00` / `all_subscribers`, trigger `updated_at`, RLS tanpa policy, `service_role` only) |
 
 ---
 
@@ -97,7 +98,7 @@ erDiagram
   - *Workspace (`authenticated`/`service_role`):* `workspace_records_revision` (`authenticated`, `service_role`), `save_workspace_edits` (`authenticated` saja), `migrate_workspace_snapshot` (`service_role`).
   - *Mailjet (`service_role`):* `commit_mailjet_campaign_sync`.
   - *Klaarin (`service_role`):* `finish_klaarin_task_sync`, `read_klaarin_task_directory`, `trigger_klaarin_daily_sync` (`postgres` + `service_role`), `read_klaarin_cron_status`, `approve_klaarin_project_link`, `unlink_klaarin_project_link`, `register_klaarin_project`.
-- **Triggers (14):** 10× `trg_<table>_updated_at` (*`team_members` tidak punya trigger*), `reject_deleted_timeline_activity` (`timeline_rows`), 2× `protect_excel_source` (`timeline_entries`, `timeline_rows`), `protect_last_active_administrator` (`user_profiles`).
+- **Triggers (15):** 11× `trg_<table>_updated_at` (termasuk `webpushr_connection`; *`team_members` tidak punya trigger*), `reject_deleted_timeline_activity` (`timeline_rows`), 2× `protect_excel_source` (`timeline_entries`, `timeline_rows`), `protect_last_active_administrator` (`user_profiles`).
 
 ---
 

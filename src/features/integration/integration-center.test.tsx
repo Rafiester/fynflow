@@ -36,6 +36,38 @@ vi.mock("@/features/mailjet/use-mailjet", () => ({
   }),
 }));
 
+vi.mock("@/features/webpushr/use-webpushr", () => ({
+  useWebpushr: () => ({
+    available: true,
+    lastErrorCode: null,
+    query: {
+      data: {
+        state: "not_connected",
+        connected: false,
+        credentialsConfigured: false,
+        encryptionReady: true,
+        storageMode: "hosted_supabase",
+        websiteName: null,
+        websiteUrl: null,
+        timezone: "Asia/Jakarta",
+        defaultDeliveryTime: "11:00",
+        defaultAudience: "all_subscribers",
+        verifiedAt: null,
+        updatedAt: null,
+        permissions: {
+          canConfigure: true,
+          canTest: true,
+          canUpdatePreferences: true,
+          canReplaceCredentials: true,
+          canDisconnect: true,
+        },
+      },
+      isPending: false,
+      isError: false,
+    },
+  }),
+}));
+
 describe("IntegrationCenter 5-tab layout", () => {
   it("renders Klaarin & Mailjet providers, all 5 Klaarin tabs, and mounts only Overview by default", () => {
     const queryClient = new QueryClient();
@@ -47,6 +79,8 @@ describe("IntegrationCenter 5-tab layout", () => {
 
     expect(html).toContain("Klaarin");
     expect(html).toContain("Mailjet");
+    expect(html).toContain("Webpushr");
+    expect(html).toContain("Push Notification");
     expect(html).toContain("Overview");
     expect(html).toContain("Projects");
     expect(html).toContain("Tasks");

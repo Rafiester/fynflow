@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { allowsLocalMailjet } from "@/services/mailjet/local-access";
+import { allowsLocalWebpushr } from "@/services/webpushr/local-access";
 import { IntegrationCenter } from "@/features/integration/integration-center";
 
 export const metadata: Metadata = {
@@ -8,5 +9,11 @@ export const metadata: Metadata = {
 };
 
 export default async function IntegrationPage() {
-  return <IntegrationCenter localMailjet={allowsLocalMailjet(await headers())} />;
+  const requestHeaders = await headers();
+  return (
+    <IntegrationCenter
+      localMailjet={allowsLocalMailjet(requestHeaders)}
+      localWebpushr={allowsLocalWebpushr(requestHeaders)}
+    />
+  );
 }

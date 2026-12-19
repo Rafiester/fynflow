@@ -1,6 +1,6 @@
 # API Reference — FynFlow
 
-> Terakhir diverifikasi: **2026-12-20** · Branch `main` @ `f4605e5` · Total: **21 route handlers** (19 `/api/*` + 2 `/auth/*`)
+> Terakhir diverifikasi: **2026-12-20** · Total: **22 route handlers** (20 `/api/*` + 2 `/auth/*`)
 
 > **Penting:** `src/proxy.ts` **melewatkan seluruh `/api/*`**. Setiap route handler wajib memvalidasi autentikasi, status aktif, role, dan (untuk mutasi admin Klaarin) CSRF Origin secara mandiri. Seluruh payload contoh di dokumen ini adalah **data sintetis**.
 
@@ -31,6 +31,7 @@
 | 19 | `/api/workspace/klaarin/workload` | `GET`, `POST` | `administrator` (+ Origin check on `POST`) | `nodejs` / `60s` |
 | 20 | `/api/workspace/klaarin/schedule` | `GET`, `POST` | `administrator` (+ Origin check on `POST`) | `nodejs` / `60s` |
 | 21 | `/api/cron/klaarin-daily-sync` | `POST` | Bearer `KLAARIN_CRON_SECRET` (`timingSafeEqual`) | `nodejs` / `60s` |
+| 22 | `/api/workspace/webpushr` | `GET`, `POST` | Local loopback / Active (`GET`: all; `POST`: `administrator` only) | `nodejs` |
 
 ---
 
@@ -157,6 +158,21 @@
   - `{ action: "save", credentials: { apiKey, secretKey } }` → test + enkripsi AES-256-GCM → `200 { message }`
   - `{ action: "disconnect" }` → hapus kredensial (data kampanye dipertahankan) → `200 { message }`
   - `{ action: "sync", period?: "YYYY-MM" }` → bila `Accept: text/event-stream` stream `progress`/`complete`/`failure`, else tunggu selesai → `200 { message }`. Konflik sync berjalan → `409`.
+
+---
+
+### `GET / POST /api/workspace/webpushr`
+- **Source:** `src/app/api/workspace/webpushr/route.ts` (`runtime = "nodejs"`) · **Test:** `route.test.ts`
+- **Auth:** Local loopback (role `administrator`) atau hosted active (`GET`: all active roles; `POST`: **`administrator` only**, `403` untuk PM/Viewer, Origin check pada `POST` hosted).
+- **Headers:** `Cache-Control: private, no-store`. `POST` wajib `Content-Type: application/json` (`415`).
+- **`GET`:** Mengembalikan `WebpushrStatus` aman (`state`, `connected`, `credentialsConfigured`, `encryptionReady`, `storageMode`, `websiteName`, `websiteUrl`, `timezone`, `defaultDeliveryTime`, `defaultAudience`, `verifiedAt`, `updatedAt`, `permissions`). Tidak pernah mengembalikan plaintext/encrypted credentials, keys, atau header auth.
+- **`POST`** (discriminated union `webpushrActionSchema`):
+  - `{ action: "test", credentials? }` → verifikasi ke `POST https://api.webpushr.com/v1/authentication` tanpa mengubah konfigurasi aktif.
+  - `{ action: "save", websiteName, websiteUrl, credentials, preferences? }` → verifikasi dulu di server, enkripsi AES-256-GCM, lalu simpan.
+  - `{ action: "replace_credentials", websiteName?, websiteUrl?, credentials }` → verifikasi dulu di server sebelum menimpa konfigurasi aktif.
+  - `{ action: "update_preferences", websiteName?, websiteUrl?, timezone, defaultDeliveryTime, defaultAudience }` → tidak memerlukan input ulang credentials.
+  - `{ action: "disconnect" }` → hapus koneksi Webpushr dari FynFlow saja.
+- **Errors:** `400`, `403`, `415`, `422` (invalid credentials), `429` (rate limit 1 req/s), `502`/`504` (provider unavailable/timeout), `503` (missing encryption key / storage error).
 
 ---
 

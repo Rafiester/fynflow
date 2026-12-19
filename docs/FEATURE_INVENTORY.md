@@ -55,6 +55,7 @@ Status implementasi dibedakan secara tegas dari status **automated tests** dan *
 | Excel Processing | Export (Executive, Template, Project Workload) | Implemented | `/timeline`, `/overview` | `src/features/excel/export-*.ts` | Client download | `export-master-timeline.test.ts` | [EXCEL_PROCESSING.md](features/EXCEL_PROCESSING.md) |
 | Health Check | Liveness probe | Implemented | `/api/health` | `src/app/api/health/route.ts` | None | Missing | [API_REFERENCE.md](API_REFERENCE.md) |
 | Design System | Dev-only Token & Component Showcase | Experimental (Dev-Only) | `/design-system` | `src/app/design-system/` | None | Missing | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) |
-| Webpushr | Integration, Scheduler, WebP Image Pipeline, Sync | Planned | — | Not implemented | TBD | — | [WEBPUSHR_INTEGRATION.md](proposals/WEBPUSHR_INTEGRATION.md) |
+| Webpushr | Integration Center (Auth, Website Config, Encryption, Delivery Defaults) | Implemented *(Pending Runtime Verification)* | `/integration#webpushr`, `/api/workspace/webpushr` | `src/features/webpushr/`, `src/services/webpushr/`, `src/app/api/workspace/webpushr/` | `webpushr_connection` / local encrypted store | `src/services/webpushr/webpushr.test.ts`, `src/app/api/workspace/webpushr/route.test.ts` | [WEBPUSHR.md](integrations/WEBPUSHR.md) |
+| Webpushr | Campaign Scheduler, Bulk Import, WebP Image Pipeline, Delivery Sync | Planned | — | Not implemented | TBD | — | [WEBPUSHR_INTEGRATION.md](proposals/WEBPUSHR_INTEGRATION.md) |
 
 *(Seluruh status produksi live di Supabase/Altare/Vercel berstatus **Unverified** pada Phase 0 ini.)*

@@ -12,15 +12,15 @@ Dokumen ini adalah ringkasan cepat kondisi repository saat ini. Bedakan antara *
 |---|---|
 | Total file dalam `src/` | **239** |
 | Page routes (`page.tsx`) | **15** (11 dalam `(dashboard)/`, 3 auth, 1 root redirect, 1 `/design-system` dev-only) |
-| Route handlers (`route.ts`) | **21** (19 `/api/*` + 2 `/auth/*`) |
-| SQL Migrations (`supabase/migrations/`) | **22** (`202612070001` s.d. `20261211023000`) |
-| Tabel Database (dari SQL migrations) | **36** di `public` + **1** di `app_security` (**37 total**) |
+| Route handlers (`route.ts`) | **22** (20 `/api/*` + 2 `/auth/*`) |
+| SQL Migrations (`supabase/migrations/`) | **23** (`202612070001` s.d. `20261220000100`) |
+| Tabel Database (dari SQL migrations) | **37** di `public` + **1** di `app_security` (**38 total**) |
 | Fungsi / RPC PostgreSQL | **24** (19 `public`, 5 `app_security`) |
-| Trigger Database | **14** |
+| Trigger Database | **15** |
 | Supabase Storage Bucket | **1** (`workspace-snapshots`, privat) |
-| File Automated Test (`*.test.{ts,tsx}`) | **43** *(+`src/services/klaarin/task-directory.test.ts`)* |
-| Integrasi Aktif di Source Code | **2** (Klaarin MCP read-only, Mailjet REST API v3) |
-| Integrasi Rencana (Belum Diimplementasi) | **1** (Webpushr) |
+| File Automated Test (`*.test.{ts,tsx}`) | **45** *(+`task-directory.test.ts`, `webpushr.test.ts`, `webpushr/route.test.ts`)* |
+| Integrasi Aktif di Source Code | **3** (Klaarin MCP read-only, Mailjet REST API v3, Webpushr REST API v1 — *connection foundation*) |
+| Integrasi Rencana (Lanjutan) | **Webpushr Campaign Scheduler** (Phase 2+) |
 
 ---
 
@@ -34,7 +34,7 @@ Dokumen ini adalah ringkasan cepat kondisi repository saat ini. Bedakan antara *
   - Team Workload (`/workload` — tab *Klaarin Operational Workload* + tab *Historical Manual Baseline*).
   - Push Notification Report (`/tools/push-notification-report` — CRUD, paste TSV, auto-derivasi, ranking Top/Bottom 3, PNG export, optimistic revision).
   - Email Marketing Report (`/tools/email-marketing-report` — sinkronisasi SSE Mailjet, 10 metrik, sanitasi HTML `parse5`, proxy SSRF `*.mjt.lu`, crop CTA, ekspor PNG/ZIP/PPTX native table).
-  - Integration Center (`/integration` — Klaarin hosted 5 tab MCP + Mailjet 2 bagian; fallback mock Klaarin di mode lokal).
+  - Integration Center (`/integration` — Klaarin hosted 5 tab MCP, Mailjet 2 bagian, Webpushr REST API v1 foundation; fallback mock Klaarin di mode lokal).
   - User Management (`/users` — list, invite, edit role/name, activate/deactivate, resend invite, reset password, permanent delete, proteksi last-admin).
   - Settings (`/settings` — 7 tab lengkap termasuk backup JSON & migrasi lokal→Supabase).
   - Excel Processing (OOXML parser aman `JSZip` + `saxes`, VML/threaded comments, merge/replace transaksional, export executive/template/workload).

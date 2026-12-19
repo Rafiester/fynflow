@@ -55,6 +55,12 @@ FynFlow memiliki tiga peran otoritatif di `public.app_role` (`public.user_profil
 | **Konfigurasi, OAuth, Sync Klaarin (`GET/POST /api/workspace/klaarin*`)** | UI | Allow | Deny | Deny | `integration-center.tsx` |
 | | Server | Allow | Deny (`403`) | Deny (`403`) | `requireActiveUser(["administrator"])` + Origin check |
 | | DB | Server-only | Server-only | Server-only | 14 tabel `klaarin_*` (revoked `anon`/`authenticated`) |
+| **Lihat Status & Metadata Website Webpushr (`GET /api/workspace/webpushr`)** | UI | Allow | Allow | Allow | `integration-center.tsx`, `webpushr-integration.tsx` |
+| | Server | Allow | Allow | Allow | `requireActiveUser()` (tanpa credentials/keys) |
+| | DB | Server-only | Server-only | Server-only | `webpushr_connection` (revoked `anon`/`authenticated`) |
+| **Konfigurasi, Test, Replace Credentials, Update Preferences, Disconnect Webpushr (`POST /api/workspace/webpushr`)** | UI | Allow | Deny | Deny | `canConfigureIntegrations()` |
+| | Server | Allow | Deny (`403`) | Deny (`403`) | `canConfigureIntegrations(role)` + Origin check |
+| | DB | Server-only | Server-only | Server-only | `webpushr_connection` (`service_role` only) |
 | **Trigger Cron Klaarin (`POST /api/cron/klaarin-daily-sync`)** | Server | Bearer `KLAARIN_CRON_SECRET` (`timingSafeEqual`) | Deny | Deny | Tidak memakai sesi user |
 | **Akses `/users` & Admin User API (`/api/admin/users/**`)** | UI | Allow | Deny (nav tersembunyi + redirect) | Deny (nav tersembunyi + redirect) | `app-shell.tsx`, `proxy.ts`, `users/page.tsx` |
 | | Server | Allow | Deny (`403`) | Deny (`403`) | `requireActiveUser(["administrator"])` |

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Mail, Plug } from "lucide-react";
+import { Bell, Mail, Plug } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +30,8 @@ import {
 import type { KlaarinAutomationOverview } from "@/features/klaarin/schedule-model";
 import { formatStatsRetrievedAt } from "@/features/mailjet/campaign-report-model";
 import { useMailjet } from "@/features/mailjet/use-mailjet";
+import { useWebpushr } from "@/features/webpushr/use-webpushr";
+import { resolveWebpushrBadge } from "@/features/webpushr/webpushr-integration";
 
 const KlaarinProjectDirectoryCard = dynamic(
   () => import("@/features/klaarin/project-directory-card").then((m) => m.KlaarinProjectDirectoryCard),
@@ -61,6 +63,11 @@ const MailjetWorkspace = dynamic(
   { ssr: false },
 );
 
+const WebpushrWorkspace = dynamic(
+  () => import("@/features/webpushr/webpushr-integration").then((m) => m.WebpushrWorkspace),
+  { ssr: false },
+);
+
 const klaarinCenterTabs: { id: KlaarinCenterTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "projects", label: "Projects" },
@@ -87,7 +94,7 @@ function subscribePopState(callback: () => void) {
   return () => window.removeEventListener("popstate", callback);
 }
 
-type ProviderId = "klaarin" | "mailjet";
+type ProviderId = "klaarin" | "mailjet" | "webpushr";
 
 const countFormat = new Intl.NumberFormat("en-US");
 
@@ -106,8 +113,10 @@ function getServerHashSnapshot() {
 
 export function IntegrationCenter({
   localMailjet,
+  localWebpushr = false,
 }: {
   localMailjet: boolean;
+  localWebpushr?: boolean;
 }) {
   const hash = useSyncExternalStore(
     subscribeHash,
@@ -127,10 +136,16 @@ export function IntegrationCenter({
   );
   const [klaarinTab, setKlaarinTab] = useState<KlaarinTab>("projects");
   const [mailjetDirty, setMailjetDirty] = useState(false);
+  const [webpushrDirty, setWebpushrDirty] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<ProviderId | null>(null);
 
   const activeProvider: ProviderId =
-    selectedProvider ?? (hash === "#mailjet" ? "mailjet" : "klaarin");
+    selectedProvider ??
+    (hash === "#mailjet"
+      ? "mailjet"
+      : hash === "#webpushr"
+        ? "webpushr"
+        : "klaarin");
   const activeKlaarinTab: KlaarinCenterTab =
     selectedKlaarinSection ?? parseKlaarinSectionTab(searchStr);
 
@@ -152,6 +167,7 @@ export function IntegrationCenter({
   });
   const automationReadiness = resolveAutomationReadiness(automationOverview.data);
   const mailjet = useMailjet(undefined, localMailjet);
+  const webpushr = useWebpushr(localWebpushr);
 
   function selectKlaarinSection(next: KlaarinCenterTab) {
     setSelectedKlaarinSection(next);
@@ -199,9 +215,20 @@ export function IntegrationCenter({
             ? { label: "Ready to test", variant: "warning" as const }
             : { label: "Disconnected", variant: "neutral" as const };
 
+  const webpushrStatus = webpushr.query.data;
+  const webpushrBadge = resolveWebpushrBadge(webpushrStatus, {
+    available: webpushr.available,
+    isPending: webpushr.query.isPending,
+    isError: webpushr.query.isError,
+    lastTestErrorCode: webpushr.lastErrorCode,
+  });
+
   function handleSelectProvider(next: ProviderId) {
     if (next === activeProvider) return;
-    if (activeProvider === "mailjet" && mailjetDirty) {
+    if (
+      (activeProvider === "mailjet" && mailjetDirty) ||
+      (activeProvider === "webpushr" && webpushrDirty)
+    ) {
       setPendingSwitch(next);
       return;
     }
@@ -210,7 +237,11 @@ export function IntegrationCenter({
       window.history.replaceState(
         null,
         "",
-        next === "mailjet" ? "#mailjet" : window.location.pathname,
+        next === "mailjet"
+          ? "#mailjet"
+          : next === "webpushr"
+            ? "#webpushr"
+            : window.location.pathname,
       );
     }
   }
@@ -220,7 +251,9 @@ export function IntegrationCenter({
       value={activeProvider}
       activationMode="manual"
       onValueChange={(value) => {
-        if (value === "klaarin" || value === "mailjet") handleSelectProvider(value);
+        if (value === "klaarin" || value === "mailjet" || value === "webpushr") {
+          handleSelectProvider(value);
+        }
       }}
       className="w-full min-w-0 space-y-6"
     >
@@ -235,7 +268,7 @@ export function IntegrationCenter({
         </p>
       </header>
 
-      <TabsList aria-label="Integration providers" className="grid grid-cols-1 gap-3 overflow-visible border-0 p-0 sm:grid-cols-2">
+      <TabsList aria-label="Integration providers" className="grid grid-cols-1 gap-3 overflow-visible border-0 p-0 sm:grid-cols-2 lg:grid-cols-3">
         <TabsTrigger
           value="klaarin"
           className="min-h-28 min-w-0 flex-col items-stretch justify-between rounded-panel border border-border bg-card p-3 text-left transition-colors hover:bg-muted data-[state=active]:border-status-info-border data-[state=active]:bg-status-info-surface/50"
@@ -346,6 +379,61 @@ export function IntegrationCenter({
               <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
                 {mailjetStatus?.lastSyncAt
                   ? formatStatsRetrievedAt(mailjetStatus.lastSyncAt)
+                  : "Never"}
+              </dd>
+            </div>
+          </dl>
+        </TabsTrigger>
+
+        <TabsTrigger
+          value="webpushr"
+          className="min-h-28 min-w-0 flex-col items-stretch justify-between rounded-panel border border-border bg-card p-3 text-left transition-colors hover:bg-muted data-[state=active]:border-status-teal-border data-[state=active]:bg-status-teal-surface/50"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span
+                className={cn(
+                  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border",
+                  activeProvider === "webpushr"
+                    ? "border-status-teal-border bg-status-teal-surface text-status-teal-icon"
+                    : "border-border bg-muted/60 text-muted-foreground",
+                )}
+                aria-hidden="true"
+              >
+                <Bell className="size-4" />
+              </span>
+              <div>
+                <div className="text-subsection font-semibold text-foreground">
+                  Webpushr
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Push Notification
+                </div>
+              </div>
+            </div>
+            <Badge variant={webpushrBadge.variant}>{webpushrBadge.label}</Badge>
+          </div>
+
+          <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 text-xs">
+            <div className="min-w-0">
+              <dt className="text-[11px] text-muted-foreground">Website</dt>
+              <dd className="mt-0.5 truncate font-medium text-foreground">
+                {webpushrStatus?.websiteName ?? "Not set"}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[11px] text-muted-foreground">Default Time</dt>
+              <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
+                {webpushrStatus
+                  ? `${webpushrStatus.defaultDeliveryTime}${webpushrStatus.timezone === "Asia/Jakarta" ? " WIB" : ""}`
+                  : "11:00 WIB"}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[11px] text-muted-foreground">Last Verified</dt>
+              <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums" suppressHydrationWarning>
+                {webpushrStatus?.verifiedAt
+                  ? formatTimestampJakarta(webpushrStatus.verifiedAt)
                   : "Never"}
               </dd>
             </div>
@@ -465,11 +553,16 @@ export function IntegrationCenter({
           ) : (
             <KlaarinWorkspace activeTab={klaarinTab} onTabChange={setKlaarinTab} />
           )
-        ) : (
+        ) : activeProvider === "mailjet" ? (
           <MailjetWorkspace
             local={localMailjet}
             mailjet={mailjet}
             onDirtyChange={setMailjetDirty}
+          />
+        ) : (
+          <WebpushrWorkspace
+            webpushr={webpushr}
+            onDirtyChange={setWebpushrDirty}
           />
         )}
       </TabsContent>
@@ -483,8 +576,9 @@ export function IntegrationCenter({
           <DialogHeader>
             <DialogTitle>Discard unsaved credentials?</DialogTitle>
             <DialogDescription>
-              You have unsaved Mailjet API credentials entered. Switching
-              providers will clear those fields.
+              You have unsaved{" "}
+              {activeProvider === "webpushr" ? "Webpushr" : "Mailjet"} API
+              credentials entered. Switching providers will clear those fields.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -502,6 +596,7 @@ export function IntegrationCenter({
                 const target = pendingSwitch;
                 setPendingSwitch(null);
                 setMailjetDirty(false);
+                setWebpushrDirty(false);
                 if (target) {
                   setSelectedProvider(target);
                   if (typeof window !== "undefined") {
@@ -510,7 +605,9 @@ export function IntegrationCenter({
                       "",
                       target === "mailjet"
                         ? "#mailjet"
-                        : window.location.pathname,
+                        : target === "webpushr"
+                          ? "#webpushr"
+                          : window.location.pathname,
                     );
                   }
                 }
