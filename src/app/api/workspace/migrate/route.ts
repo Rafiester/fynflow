@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { usesSupabaseImportSnapshots } from "@/lib/persistence/snapshot-backend";
 import { assertWorkspace } from "@/lib/persistence/workspace";
 import { snapshotWorkspace } from "@/services/local/private-file";
 import { NextResponse, type NextRequest } from "next/server";
@@ -5,6 +7,7 @@ import {
   createSupabaseAdminClient,
   requireActiveUser,
 } from "@/lib/supabase/server";
+import { saveExcelImportSnapshot } from "@/services/supabase/excel-import-snapshot";
 import {
   loadSharedWorkspaceDataset,
   migrateLocalDatasetToSupabase,
@@ -35,12 +38,27 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await snapshotWorkspace(body.dataset, "migration-source");
-    await snapshotWorkspace(
-      await loadSharedWorkspaceDataset(auth.supabase),
-      "migration-target"
-    );
     const admin = createSupabaseAdminClient();
+    const targetDataset = await loadSharedWorkspaceDataset(auth.supabase);
+    if (usesSupabaseImportSnapshots()) {
+      await saveExcelImportSnapshot(admin, body.dataset, {
+        operationId: randomUUID(),
+        workspaceRevision: body.dataset.workspaceUpdatedAt ?? new Date(0).toISOString(),
+        importRevision: "migration-source",
+        mode: "replace",
+        scope: { projects: [], periods: [] },
+      });
+      await saveExcelImportSnapshot(admin, targetDataset, {
+        operationId: randomUUID(),
+        workspaceRevision: targetDataset.workspaceUpdatedAt ?? new Date(0).toISOString(),
+        importRevision: "migration-target",
+        mode: "replace",
+        scope: { projects: [], periods: [] },
+      });
+    } else {
+      await snapshotWorkspace(body.dataset, "migration-source");
+      await snapshotWorkspace(targetDataset, "migration-target");
+    }
     const result = await migrateLocalDatasetToSupabase({
       admin,
       dataset: body.dataset,

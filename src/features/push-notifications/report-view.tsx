@@ -80,8 +80,10 @@ function subscribePeriod(listener: () => void) {
 
 export function PushNotificationReportView({
   initialPeriod,
+  embedded = false,
 }: {
   initialPeriod: string;
+  embedded?: boolean;
 }) {
   const { effectiveRole, user } = useAuthSession();
   const search = useSearchParams();
@@ -130,6 +132,7 @@ export function PushNotificationReportView({
       onToggleStatus={() => setShowStatus((prev) => !prev)}
       userId={user?.id ?? "local"}
       editable={!isReadOnlyViewer(effectiveRole)}
+      embedded={embedded}
     />
   );
 }
@@ -143,6 +146,7 @@ function PeriodReport({
   onToggleStatus,
   userId,
   editable,
+  embedded = false,
 }: {
   period: string;
   onSelectPeriod: (value: string) => void;
@@ -152,6 +156,7 @@ function PeriodReport({
   onToggleStatus: () => void;
   userId: string;
   editable: boolean;
+  embedded?: boolean;
 }) {
   const { rows, status, write, reload } = useReportDraft(period, userId);
   const [paste, setPaste] = useState<PasteDialogState | null>(null);
@@ -301,36 +306,37 @@ function PeriodReport({
         </Toast>
       ) : null}
 
-      {/* Unified Page Header */}
-      <ReportPageHeader
-        title="Notifications"
-        subtitle="Manage notification data and performance reports."
-        actions={
-          editable ? (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                disabled={!edit}
-                onClick={addRow}
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-                <span>Add Row</span>
-              </Button>
-              <Button
-                size="sm"
-                className="gap-1.5"
-                disabled={!edit}
-                onClick={openPasteDialog}
-              >
-                <ClipboardPaste className="size-3.5" aria-hidden="true" />
-                <span>Paste Data</span>
-              </Button>
-            </>
-          ) : undefined
-        }
-      />
+      {!embedded ? (
+        <ReportPageHeader
+          title="Notifications"
+          subtitle="Manage notification data and performance reports."
+          actions={
+            editable ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  disabled={!edit}
+                  onClick={addRow}
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  <span>Add Row</span>
+                </Button>
+                <Button
+                  size="sm"
+                  className="gap-1.5"
+                  disabled={!edit}
+                  onClick={openPasteDialog}
+                >
+                  <ClipboardPaste className="size-3.5" aria-hidden="true" />
+                  <span>Paste Data</span>
+                </Button>
+              </>
+            ) : undefined
+          }
+        />
+      ) : null}
 
       {status.error ? (
         <SectionMessage tone="danger" role="alert">
@@ -505,6 +511,30 @@ function PeriodReport({
                   <ClipboardCopy className="size-3.5" aria-hidden="true" />
                   <span>Copy Summary</span>
                 </Button>
+
+                {embedded && editable ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium"
+                      disabled={!edit}
+                      onClick={addRow}
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>Add Row</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium"
+                      disabled={!edit}
+                      onClick={openPasteDialog}
+                    >
+                      <ClipboardPaste className="size-3.5" aria-hidden="true" />
+                      <span>Paste Data</span>
+                    </Button>
+                  </>
+                ) : null}
               </div>
             </div>
 

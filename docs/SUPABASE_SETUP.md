@@ -201,7 +201,9 @@ Ringkasan kebijakan RLS pada FynFlow (`202612070002_rls_and_security_policies.sq
 
 ## 7. Supabase Storage
 
-Migrasi `20261210071315_workspace_snapshot_bucket.sql` menyediakan bucket privat `workspace-snapshots` untuk backend snapshot Excel di Vercel. Kebijakan restriktif mencegah akses bucket dan objek untuk `anon` dan `authenticated`, termasuk Administrator aplikasi yang mencoba akses langsung ke Storage. Unggah, verifikasi, dan unduh berjalan melalui server setelah pemeriksaan peran Administrator aktif. Gunakan [panduan backup dan pemulihan](MAINTENANCE.md#snapshot-impor-excel-di-supabase-storage).
+Migrasi `20261210071315_workspace_snapshot_bucket.sql` menyediakan bucket privat `workspace-snapshots` (`application/json`) untuk backend snapshot Excel di Vercel. Kebijakan restriktif mencegah akses bucket dan objek untuk `anon` dan `authenticated`, termasuk Administrator aplikasi yang mencoba akses langsung ke Storage. Unggah, verifikasi, dan unduh berjalan melalui server setelah pemeriksaan peran Administrator aktif. Gunakan [panduan backup dan pemulihan](MAINTENANCE.md#snapshot-impor-excel-di-supabase-storage).
+
+Migrasi `20261220000500_webpushr_supabase_storage.sql` menyediakan bucket privat terpisah **`webpushr-campaign-images`** (`image/webp`, batas `2 MB`) sebagai **default hosted image storage Webpushr (ADR-014)**. Kebijakan restriktif memblokir akses langsung `anon` dan `authenticated`; seluruh upload/download/remove memakai official Supabase Storage API dari server (`service_role`). Gambar draft tetap privat melalui `/api/workspace/webpushr/assets/[assetId]`, sedangkan gambar `published` (Phase 4) disalurkan lewat `/api/webpushr/images/[publicToken]`. Altare U3 dan generic S3-compatible tetap ditunda sebagai opsi masa depan.
 
 ---
 

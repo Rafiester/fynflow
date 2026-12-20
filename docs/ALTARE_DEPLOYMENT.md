@@ -32,6 +32,11 @@ Mulai dengan **satu slot, 4 GB RAM, 100% CPU dan 5 GB disk**. Beri ruang untuk d
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Build dan runtime, publik, wajib | Kunci publik untuk klien dengan RLS |
 | `SUPABASE_SECRET_KEY` | Runtime, rahasia, wajib | Kunci server untuk operasi administratif. `SUPABASE_SERVICE_ROLE_KEY` adalah fallback lama |
 | `WORKSPACE_DATA_DIR` | Runtime, server, wajib | Direktori persisten untuk snapshot, misalnya `/data` pada Docker Apps |
+| `WEBPUSHR_ASSET_DIR` | Runtime, server, wajib untuk gambar Webpushr | Dedicated persistent volume (mis. `/data/webpushr-assets`), di luar checkout, `public/`, dan `/tmp`, writable oleh user `node` (**Zero Supabase Storage**, ADR-013) |
+| `WEBPUSHR_ASSET_PUBLIC_BASE_URL` | Runtime, server, wajib saat Phase 4 delivery | Origin HTTPS publik terpercaya (bukan `localhost`) untuk URL `/api/webpushr/images/<token>` |
+| `WEBPUSHR_ASSET_MAX_STORAGE_MB` | Runtime, server, opsional | Kuota aplikasi gambar campaign Webpushr (default `500` MB; bukan klaim kapasitas disk Altare) |
+| `WEBPUSHR_ASSET_RETENTION_DAYS` | Runtime, server, opsional | Target retensi default setelah *verified delivery date* (default `30` hari; override dinamis di UI Admin *Image Storage*) |
+| `WEBPUSHR_CLEANUP_CRON_SECRET` | Runtime, server, wajib untuk cron cleanup | Dedicated Bearer secret (min. 16 karakter) untuk `POST /api/cron/webpushr-asset-cleanup` (terpisah dari Klaarin cron) |
 | `MAILJET_CREDENTIAL_ENCRYPTION_KEY` | Runtime, rahasia, wajib ketika memakai Mailjet dengan kunci v1 | Kunci base64 32 byte yang cocok dengan ciphertext yang sudah tersimpan |
 | `MAILJET_CREDENTIAL_ENCRYPTION_KEY_VERSION`, `MAILJET_CREDENTIAL_ENCRYPTION_KEY_V<n>` | Runtime, server, untuk rotasi | Pilih versi aktif dan pertahankan kunci untuk setiap versi ciphertext yang masih dipakai |
 | `PORT` | Lingkungan proses, sesuai host | App Hosting mengisinya. Next.js memakai 3000 bila kosong |
@@ -94,3 +99,14 @@ Klaarin masih memakai simulasi. Tidak ada job aktif yang perlu dipindahkan. Desa
 Audit npm terhadap lockfile juga melaporkan dependensi produksi dengan tingkat keparahan tinggi pada rantai pemrosesan Excel, ZIP, PowerPoint dan validasi. Tinjau cakupan advisori serta pembaruan yang kompatibel sebelum membuka layanan.
 
 Kelayakan produksi mensyaratkan staging pada layanan Altare yang dipilih, verifikasi disk lintas redeploy, HTTPS dan Auth, SSE, serta verifikasi migrasi data dan kunci. Panduan [Vercel](VERCEL_DEPLOYMENT.md) tetap tersedia sebagai alternatif dengan batasan penyimpanan dan durasi.
+
+## 7. Konfigurasi Volume Persisten Gambar Webpushr (ADR-013)
+
+Sesuai keputusan final owner (**Zero Supabase Storage** untuk gambar campaign Webpushr):
+
+- **Mount Volume:** Pada **Docker Apps**, pasang *Data folder* `/data` dan buat subdirektori `/data/webpushr-assets` yang dimiliki dan writable oleh user proses `node` (`0700`). Pastikan terpisah dari direktori kredensial dan backup.
+- **Fail-Closed:** Aplikasi menolak upload (`503`) di mode produksi apabila `WEBPUSHR_ASSET_DIR` belum diisi, menunjuk ke checkout/`public/`/`/tmp`, atau tidak ada.
+- **Verifikasi Restart & Redeploy (Wajib di Staging):** Unggah satu gambar draft → restart container → pastikan preview `/api/workspace/webpushr/assets/<id>` masih tampil → lakukan redeploy image baru → pastikan file tetap ada. **Jangan menganggap volume persisten sebelum pengujian staging lulus.**
+- **Batasan Multi-Instance:** Tanpa shared filesystem (NFS/volume bersama), beberapa replika aplikasi tidak akan melihat file `.webp` yang sama. Jalankan **satu instance aplikasi** untuk konsistensi aset gambar.
+- **Health Check & Backup:** Gunakan `GET /api/workspace/webpushr/assets` atau tab **Integration Center → Webpushr → Image Storage** (Administrator) untuk memeriksa kuota aplikasi, aksesibilitas/writeability direktori, aset orphan, dan rekonsiliasi read-only **Check Storage**. Sertakan `/data/webpushr-assets` dalam prosedur backup disk eksternal (terpisah dari backup JSON workspace dan `workspace-snapshots`).
+- **Scheduler Cleanup Otomatis (`02:00 WIB` / `19:00 UTC`, Belum Aktif Otomatis):** Simpan `webpushr_asset_cleanup_url` (`https://<domain>/api/cron/webpushr-asset-cleanup`) dan `webpushr_asset_cleanup_secret` (sama dengan `WEBPUSHR_CLEANUP_CRON_SECRET`) di Supabase Vault, lalu aktifkan cron template pada komentar akhir `20261220000400_webpushr_asset_cleanup.sql` secara manual setelah pengujian *Dry Run*. `pg_cron` hanya memicu HTTP endpoint terautentikasi; penghapusan binary `.webp` tetap dilakukan FynFlow pada `/data/webpushr-assets`.

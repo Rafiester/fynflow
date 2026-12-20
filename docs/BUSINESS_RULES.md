@@ -76,3 +76,16 @@ Tiga sumber data hidup berdampingan (`"excel" | "klaarin" | "manual"`):
 - Pemetaan proyek bersifat **eksplisit** (disetujui Administrator) — sistem **tidak pernah** menautkan proyek otomatis berdasarkan fuzzy matching.
 - Tugas privat (`isPrivate: true`) menghapus seluruh metadata (`payload: null`); deskripsi, komentar, lampiran, dan email tidak pernah disimpan.
 - `last_active_administrator` dilindungi oleh trigger DB PostgreSQL (`FOR SHARE`): administrator aktif terakhir tidak dapat dihapus, dinonaktifkan, atau diturunkan perannya.
+
+---
+
+## 7. Webpushr Approval Protection & Scheduling Eligibility (Phase 6.1)
+
+- **Provenance Immutable:** `source_approval_status` dari spreadsheet adalah deklarasi sumber yang tidak boleh diubah oleh role mana pun melalui endpoint edit biasa.
+- **Klasifikasi Approval:**
+  - `approved` impor → layak dijadwalkan hanya bila `source_approved_fingerprint` cocok dengan fingerprint SHA-256 konten & target koneksi saat ini.
+  - `pending` / `rejected` impor → **diblokir keras** di evaluator, `confirm_review`, `scheduleSingleCampaign()`, dan RPC DB `claim_webpushr_campaign_schedule()`.
+  - `missing` / `unknown` impor, manual draft, duplicate draft, atau legacy draft tanpa baseline fingerprint → membutuhkan `confirm_review` eksplisit oleh Admin/PM sebelum dijadwalkan.
+- **Perubahan Substantif vs Non-Substantif:** Mengubah `notificationTitle`, `notificationMessage`, `targetUrl`, `imageAssetId`, `audience`, atau `connectionFingerprint` menginvalidasi approval/review sebelumnya (`modified_after_approval`). Mengubah `campaignName`, `plannedDate`, `plannedTime`, `timezone`, atau `remarks` tidak menginvalidasi approval konten.
+- **Proteksi Gambar:** Status `needs_review`, `ambiguous`, `unmatched`, atau file fisik hilang memblokir scheduling hingga dikonfirmasi eksplisit (`confirm_image`) atau diselesaikan menjadi `no_image`.
+- **Bulk Scheduling Queue (Phase 6.2):** Memerlukan **keduanya** `WEBPUSHR_DELIVERY_ENABLED=true` dan `WEBPUSHR_BULK_DELIVERY_ENABLED=true`, pemrosesan sekuensial `>= 1100 ms` melalui `scheduleSingleCampaign()`, `bounded_serverless_resume` (bukan autonomous worker), *safe lease recovery* (hanya `submission_started=false` kembali ke `pending`; `submission_started=true` menjadi `unknown`), dan `retry` terbatas pada `failed` definitif. Lihat [features/WEBPUSHR_BULK_SCHEDULING.md](features/WEBPUSHR_BULK_SCHEDULING.md).

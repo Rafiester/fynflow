@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, Mail, Plug } from "lucide-react";
+import { Bell, HardDrive, Mail, Plug } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +32,7 @@ import { formatStatsRetrievedAt } from "@/features/mailjet/campaign-report-model
 import { useMailjet } from "@/features/mailjet/use-mailjet";
 import { useWebpushr } from "@/features/webpushr/use-webpushr";
 import { resolveWebpushrBadge } from "@/features/webpushr/webpushr-integration";
+import { useObjectStorage } from "@/features/object-storage/use-object-storage";
 
 const KlaarinProjectDirectoryCard = dynamic(
   () => import("@/features/klaarin/project-directory-card").then((m) => m.KlaarinProjectDirectoryCard),
@@ -68,6 +69,11 @@ const WebpushrWorkspace = dynamic(
   { ssr: false },
 );
 
+const ObjectStorageWorkspace = dynamic(
+  () => import("@/features/object-storage/object-storage-workspace").then((m) => m.ObjectStorageWorkspace),
+  { ssr: false },
+);
+
 const klaarinCenterTabs: { id: KlaarinCenterTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "projects", label: "Projects" },
@@ -94,7 +100,7 @@ function subscribePopState(callback: () => void) {
   return () => window.removeEventListener("popstate", callback);
 }
 
-type ProviderId = "klaarin" | "mailjet" | "webpushr";
+type ProviderId = "klaarin" | "mailjet" | "webpushr" | "object_storage";
 
 const countFormat = new Intl.NumberFormat("en-US");
 
@@ -114,9 +120,11 @@ function getServerHashSnapshot() {
 export function IntegrationCenter({
   localMailjet,
   localWebpushr = false,
+  localObjectStorage = false,
 }: {
   localMailjet: boolean;
   localWebpushr?: boolean;
+  localObjectStorage?: boolean;
 }) {
   const hash = useSyncExternalStore(
     subscribeHash,
@@ -137,6 +145,7 @@ export function IntegrationCenter({
   const [klaarinTab, setKlaarinTab] = useState<KlaarinTab>("projects");
   const [mailjetDirty, setMailjetDirty] = useState(false);
   const [webpushrDirty, setWebpushrDirty] = useState(false);
+  const [objectStorageDirty, setObjectStorageDirty] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<ProviderId | null>(null);
 
   const activeProvider: ProviderId =
@@ -145,7 +154,9 @@ export function IntegrationCenter({
       ? "mailjet"
       : hash === "#webpushr"
         ? "webpushr"
-        : "klaarin");
+        : hash === "#object-storage"
+          ? "object_storage"
+          : "klaarin");
   const activeKlaarinTab: KlaarinCenterTab =
     selectedKlaarinSection ?? parseKlaarinSectionTab(searchStr);
 
@@ -168,6 +179,7 @@ export function IntegrationCenter({
   const automationReadiness = resolveAutomationReadiness(automationOverview.data);
   const mailjet = useMailjet(undefined, localMailjet);
   const webpushr = useWebpushr(localWebpushr);
+  const objectStorage = useObjectStorage(localObjectStorage);
 
   function selectKlaarinSection(next: KlaarinCenterTab) {
     setSelectedKlaarinSection(next);
@@ -227,7 +239,8 @@ export function IntegrationCenter({
     if (next === activeProvider) return;
     if (
       (activeProvider === "mailjet" && mailjetDirty) ||
-      (activeProvider === "webpushr" && webpushrDirty)
+      (activeProvider === "webpushr" && webpushrDirty) ||
+      (activeProvider === "object_storage" && objectStorageDirty)
     ) {
       setPendingSwitch(next);
       return;
@@ -241,7 +254,9 @@ export function IntegrationCenter({
           ? "#mailjet"
           : next === "webpushr"
             ? "#webpushr"
-            : window.location.pathname,
+            : next === "object_storage"
+              ? "#object-storage"
+              : window.location.pathname,
       );
     }
   }
@@ -251,7 +266,12 @@ export function IntegrationCenter({
       value={activeProvider}
       activationMode="manual"
       onValueChange={(value) => {
-        if (value === "klaarin" || value === "mailjet" || value === "webpushr") {
+        if (
+          value === "klaarin" ||
+          value === "mailjet" ||
+          value === "webpushr" ||
+          value === "object_storage"
+        ) {
           handleSelectProvider(value);
         }
       }}
@@ -268,7 +288,7 @@ export function IntegrationCenter({
         </p>
       </header>
 
-      <TabsList aria-label="Integration providers" className="grid grid-cols-1 gap-3 overflow-visible border-0 p-0 sm:grid-cols-2 lg:grid-cols-3">
+      <TabsList aria-label="Integration providers" className="grid grid-cols-1 gap-3 overflow-visible border-0 p-0 sm:grid-cols-2 xl:grid-cols-4">
         <TabsTrigger
           value="klaarin"
           className="min-h-28 min-w-0 flex-col items-stretch justify-between rounded-panel border border-border bg-card p-3 text-left transition-colors hover:bg-muted data-[state=active]:border-status-info-border data-[state=active]:bg-status-info-surface/50"
@@ -439,6 +459,73 @@ export function IntegrationCenter({
             </div>
           </dl>
         </TabsTrigger>
+
+        <TabsTrigger
+          value="object_storage"
+          className="min-h-28 min-w-0 flex-col items-stretch justify-between rounded-panel border border-border bg-card p-3 text-left transition-colors hover:bg-muted data-[state=active]:border-status-neutral-border data-[state=active]:bg-muted/60"
+        >
+          {(() => {
+            const conns = objectStorage.query.data?.connections ?? [];
+            const connectedCount = conns.filter((c) => c.connectionStatus === "connected").length;
+            const badge =
+              objectStorage.available && objectStorage.query.isPending
+                ? { label: "Checking…", variant: "neutral" as const }
+                : connectedCount > 0
+                  ? { label: "Connected", variant: "success" as const }
+                  : conns.length > 0
+                    ? { label: "Configured", variant: "info" as const }
+                    : { label: "Optional", variant: "neutral" as const };
+            return (
+              <>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={cn(
+                        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border",
+                        activeProvider === "object_storage"
+                          ? "border-border bg-background text-foreground"
+                          : "border-border bg-muted/60 text-muted-foreground",
+                      )}
+                      aria-hidden="true"
+                    >
+                      <HardDrive className="size-4" />
+                    </span>
+                    <div>
+                      <div className="text-subsection font-semibold text-foreground">
+                        Object Storage
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        File &amp; Media Storage
+                      </div>
+                    </div>
+                  </div>
+                  <Badge variant={badge.variant}>{badge.label}</Badge>
+                </div>
+
+                <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 text-xs">
+                  <div className="min-w-0">
+                    <dt className="text-[11px] text-muted-foreground">Connections</dt>
+                    <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
+                      {conns.length} saved
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-[11px] text-muted-foreground">Active</dt>
+                    <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
+                      {connectedCount} verified
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-[11px] text-muted-foreground">Default</dt>
+                    <dd className="mt-0.5 truncate font-medium text-foreground">
+                      Optional
+                    </dd>
+                  </div>
+                </dl>
+              </>
+            );
+          })()}
+        </TabsTrigger>
       </TabsList>
 
       <TabsContent value={activeProvider}>
@@ -559,10 +646,16 @@ export function IntegrationCenter({
             mailjet={mailjet}
             onDirtyChange={setMailjetDirty}
           />
-        ) : (
+        ) : activeProvider === "webpushr" ? (
           <WebpushrWorkspace
             webpushr={webpushr}
+            local={localWebpushr}
             onDirtyChange={setWebpushrDirty}
+          />
+        ) : (
+          <ObjectStorageWorkspace
+            storage={objectStorage}
+            onDirtyChange={setObjectStorageDirty}
           />
         )}
       </TabsContent>
@@ -577,7 +670,11 @@ export function IntegrationCenter({
             <DialogTitle>Discard unsaved credentials?</DialogTitle>
             <DialogDescription>
               You have unsaved{" "}
-              {activeProvider === "webpushr" ? "Webpushr" : "Mailjet"} API
+              {activeProvider === "webpushr"
+                ? "Webpushr"
+                : activeProvider === "object_storage"
+                  ? "Object Storage"
+                  : "Mailjet"}{" "}
               credentials entered. Switching providers will clear those fields.
             </DialogDescription>
           </DialogHeader>
@@ -597,6 +694,7 @@ export function IntegrationCenter({
                 setPendingSwitch(null);
                 setMailjetDirty(false);
                 setWebpushrDirty(false);
+                setObjectStorageDirty(false);
                 if (target) {
                   setSelectedProvider(target);
                   if (typeof window !== "undefined") {
@@ -607,7 +705,9 @@ export function IntegrationCenter({
                         ? "#mailjet"
                         : target === "webpushr"
                           ? "#webpushr"
-                          : window.location.pathname,
+                          : target === "object_storage"
+                            ? "#object-storage"
+                            : window.location.pathname,
                     );
                   }
                 }

@@ -11,15 +11,16 @@ Dokumen ini adalah ringkasan cepat kondisi repository saat ini. Bedakan antara *
 | Metrik | Jumlah Aktual |
 |---|---|
 | Total file dalam `src/` | **239** |
-| Page routes (`page.tsx`) | **15** (11 dalam `(dashboard)/`, 3 auth, 1 root redirect, 1 `/design-system` dev-only) |
-| Route handlers (`route.ts`) | **22** (20 `/api/*` + 2 `/auth/*`) |
-| SQL Migrations (`supabase/migrations/`) | **23** (`202612070001` s.d. `20261220000100`) |
-| Tabel Database (dari SQL migrations) | **37** di `public` + **1** di `app_security` (**38 total**) |
-| Fungsi / RPC PostgreSQL | **24** (19 `public`, 5 `app_security`) |
-| Trigger Database | **15** |
-| Supabase Storage Bucket | **1** (`workspace-snapshots`, privat) |
-| File Automated Test (`*.test.{ts,tsx}`) | **45** *(+`task-directory.test.ts`, `webpushr.test.ts`, `webpushr/route.test.ts`)* |
-| Integrasi Aktif di Source Code | **3** (Klaarin MCP read-only, Mailjet REST API v3, Webpushr REST API v1 — *connection foundation*) |
+| Page routes (`page.tsx`) | **16** (12 dalam `(dashboard)/`, 3 auth, 1 root redirect, 1 `/design-system` dev-only) |
+| Route handlers (`route.ts`) | **36** (34 `/api/*` + 2 `/auth/*`) |
+| SQL Migrations (`supabase/migrations/`) | **32** (`202612070001` s.d. `20261220001000`) |
+| Tabel Database (dari SQL migrations) | **45** di `public` + **1** di `app_security` (**46 total**) |
+| Fungsi / RPC PostgreSQL | **26** (21 `public`, 5 `app_security`) |
+| Trigger Database | **19** |
+| Supabase Storage Bucket | **2** (`workspace-snapshots` privat JSON + `webpushr-campaign-images` privat WebP `<=2MB`, ADR-014) |
+| File Automated Test (`*.test.{ts,tsx}`) | **60** *(+`batches-ui.test.ts`, `batches-routes.test.ts`, `bulk-scheduling.test.ts`, `phase61-routes.test.ts`, `approval.test.ts`, `object-storage.test.ts`, `campaigns.test.ts`, `campaigns/route.test.ts`, `image-processing.test.ts`, `assets.test.ts`, `cleanup.test.ts`, `providers.test.ts`, `scheduling.test.ts`, `import.test.ts`, `matching.test.ts`, `review.test.ts`)* |
+| Real Dataset Offline Benchmark (Phase 5.4) | **16/16** extracted · **16/16** Push ZIP · **15/16** auto-matched (**93.8% coverage, 100.0% precision, 0 incorrect auto**) · **1** `needs_review` · **0** ambiguous/unmatched |
+| Integrasi Aktif di Source Code | **4** (Klaarin MCP read-only, Mailjet REST API v3, Webpushr REST API v1, Object Storage S3-compatible optional — **`aws4fetch` `1.0.20` SigV4 signer terpasang**, live provider unverified) |
 | Integrasi Rencana (Lanjutan) | **Webpushr Campaign Scheduler** (Phase 2+) |
 
 ---
@@ -32,9 +33,9 @@ Dokumen ini adalah ringkasan cepat kondisi repository saat ini. Bedakan antara *
   - Overview Dashboard (`/overview` — tab *Operations* live Klaarin + tab *Executive Summary* baseline).
   - Master Timeline (`/timeline` — W1–W4 WIB, hierarki 3 tingkat, View/Edit mode, TipTap notes, warna sel, manual override terlindungi, reorder, bulk deletion hierarkis).
   - Team Workload (`/workload` — tab *Klaarin Operational Workload* + tab *Historical Manual Baseline*).
-  - Push Notification Report (`/tools/push-notification-report` — CRUD, paste TSV, auto-derivasi, ranking Top/Bottom 3, PNG export, optimistic revision).
+  - Push Notification (`/tools/push-notification` — 3 tab: *Campaign Scheduler* dengan Table/Calendar View, impor `.xlsx`/TSV draft-only 5 langkah dengan **ZIP image import, WebP processing, deterministic asset matching & editable spreadsheet review grid**, aksi **`Match Images`** dan **`Bulk Edit`** untuk draft existing, thumbnail tabel 56×36 px, CRUD draft, upload/konversi WebP 500 px ke multi-provider storage (`Supabase Storage` default hosted / `Local Filesystem` dev, ADR-014), preview gambar & notifikasi Desktop/Mobile, fondasi endpoint publik token (`published` only), single campaign scheduling terkendali flag `WEBPUSHR_DELIVERY_ENABLED=false`, *Campaign History*, serta *Performance Report* existing; rute lama `/tools/push-notification-report` redirect ke `?tab=report`).
   - Email Marketing Report (`/tools/email-marketing-report` — sinkronisasi SSE Mailjet, 10 metrik, sanitasi HTML `parse5`, proxy SSRF `*.mjt.lu`, crop CTA, ekspor PNG/ZIP/PPTX native table).
-  - Integration Center (`/integration` — Klaarin hosted 5 tab MCP, Mailjet 2 bagian, Webpushr REST API v1 foundation; fallback mock Klaarin di mode lokal).
+  - Integration Center (`/integration` — Klaarin hosted 5 tab MCP, Mailjet 2 bagian, Webpushr REST API v1 dengan internal tabs *Configuration* & *Image Storage* Admin-only untuk monitoring kuota, retention preferences, manual cleanup/reconciliation, dan riwayat cleanup; fallback mock Klaarin di mode lokal).
   - User Management (`/users` — list, invite, edit role/name, activate/deactivate, resend invite, reset password, permanent delete, proteksi last-admin).
   - Settings (`/settings` — 7 tab lengkap termasuk backup JSON & migrasi lokal→Supabase).
   - Excel Processing (OOXML parser aman `JSZip` + `saxes`, VML/threaded comments, merge/replace transaksional, export executive/template/workload).
@@ -43,6 +44,7 @@ Dokumen ini adalah ringkasan cepat kondisi repository saat ini. Bedakan antara *
   - `POST /api/workspace/migrate` masih menulis snapshot ke filesystem lokal (`dataDirectory()/backups/`), sehingga gagal di lingkungan serverless tanpa `WORKSPACE_DATA_DIR`.
   - Stream progres SSE Mailjet bersifat per-proses (multi-instance Vercel fallback ke `sync_progress` DB).
   - `read_klaarin_cron_status()` membaca `net._http_response` secara global tanpa filter job.
+  - **Phase 6.1 Approval Protection, Phase 6.2 Bulk Scheduling Engine & Phase 6.3 Schedule All UI (Implemented & Offline-Verified):** Centralized eligibility evaluator (`eligibility.ts`), server-side SHA-256 content fingerprint (`content-fingerprint.ts`), immutable `source_approval_status`, `Review Changes` dialog, persistent queue (`20261220001000_webpushr_schedule_batches.sql`), `Schedule All` / `Schedule Selected (N)` UI, `Review Campaign Schedule` preflight + `Confirm Bulk Scheduling`, `BatchProgressDialog` dengan minimize/refresh recovery, `Scheduling Batches` di Campaign History, serta offline simulation terisolasi (`SIMULATION — No notifications will be sent.`). Live Supabase/Webpushr tetap **unverified** dengan dual flag `false`.
 - **Unverified (Live Production):**
   - Status deployment live (Altare.gg / Vercel), migrasi yang benar-benar sudah diterapkan di Supabase live, isi Vault secrets (`klaarin_daily_sync_url`, `klaarin_daily_sync_secret`), status eksekusi aktual `pg_cron`, dan ketersediaan kredensial live Mailjet/Klaarin **tidak dapat diverifikasi** dari Audit Phase 0 ini.
 
@@ -54,13 +56,12 @@ Dokumen ini adalah ringkasan cepat kondisi repository saat ini. Bedakan antara *
 |---|---|---|
 | `node -v` | OK | `v26.13.1` (note: `.node-version` = `24`, `package.json` `>=22`) |
 | `npm.cmd -v` | OK | `11.20.0` (`npm.ps1` diblokir oleh PowerShell ExecutionPolicy) |
-| `node_modules/` | **Tidak Ada** | Clean checkout belum menjalankan `npm install` (dilarang diubah di Phase 0) |
-| `.env.local` | **Tidak Ada** | Tidak ada konfigurasi env lokal |
-| `npm run lint` | **Blocked** | `'eslint' is not recognized` (`node_modules/` tidak tersedia) |
-| `npm run typecheck` | **Blocked** | `'tsc' is not recognized` (`node_modules/` tidak tersedia) |
-| `npm run test` | **Blocked** | `'vitest' is not recognized` (`node_modules/` tidak tersedia) |
-| `npm run build` | **Not Run** | Tidak dijalankan karena `node_modules/` tidak tersedia |
-| `git diff --check` | OK | Exit code `0` (clean working tree) |
+| `npm ci` | **PASS** | `769 packages` terinstal (41s); `package.json` & `package-lock.json` tidak berubah (`15 vulnerabilities` audit bawaan lockfile, tidak diubah). |
+| `npm run typecheck` | **PASS** | `0` error setelah memperbaiki 4 error TS pada Phase 0.1–2. |
+| Targeted Vitest | **PASS** | **9/9 file, 49/49 test PASS** (3.65s). Full test suite tidak dijalankan. |
+| `npm run build` | **PASS** | Next.js 16.5.0 Turbopack — `30/30` halaman & seluruh API route terkompilasi (25s). |
+| `npm run lint` | Not Run | Tidak dijalankan pada checkpoint validation ini. |
+| Live Supabase / External API | **Unverified** | Migrasi `20261220000100`/`20261220000200` belum diterapkan dan API live Webpushr belum diuji. |
 
 ---
 
@@ -68,8 +69,8 @@ Dokumen ini adalah ringkasan cepat kondisi repository saat ini. Bedakan antara *
 
 Ringkasan lengkap ada di [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md):
 
-1. **P0 — `TD-01` (`scheduled-sync.ts` / `task-directory.ts`) — *Implementation Fixed, Runtime Unverified*:** `syncTaskProject()` kini mengembalikan `Promise<TaskRun>` sehingga kegagalan task sync tidak lagi dihitung `succeeded` dan retry hanya dilakukan untuk error transien.
-2. **P0 — `TD-02` (`scheduled-sync.ts`) — *Implementation Fixed, Runtime Unverified*:** Referensi tabel diperbaiki ke `klaarin_project_directory`.
+1. **P0 — `TD-01` (`scheduled-sync.ts` / `task-directory.ts`) — *Verified by Targeted Unit/Route Tests*:** `syncTaskProject()` kini mengembalikan `Promise<TaskRun>`; regression test `task-directory.test.ts` & `klaarin-daily-sync/route.test.ts` lulus.
+2. **P0 — `TD-02` (`scheduled-sync.ts`) — *Verified by Targeted Route Test*:** Referensi tabel diperbaiki ke `klaarin_project_directory`; `schedule/route.test.ts` lulus.
 3. **P1 — SSR fallback sanitizer regex (`src/lib/utils/sanitize-html.ts:34-43`)**: Fallback saat `typeof window === "undefined"` rentan terhadap variasi atribut/tag.
 4. **P1 — `TD-04` (`admin/users/**`) — *Implementation Fixed, Runtime Unverified*:** Seluruh 4 panggilan `updateUserById()` kini menangani `{ error }` secara eksplisit tanpa false success maupun rollback akses nonaktif.
 5. **P1 — `TD-05` (`mock-reporting-repository.ts`) — *Implementation Fixed (Minimal), Runtime Unverified*:** Fallback `DEFAULT_ACTOR` diubah dari `"Morgan Lee (PM)"` menjadi `"Local Workspace"`. Penerusan nama user terautentikasi per mutasi masih opsional sebagai peningkatan berikutnya.

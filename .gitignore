@@ -50,6 +50,7 @@ backups/
 dumps/
 
 # Private reporting exports & internal data
+test-data/
 *.xlsx
 *.xls
 *.csv

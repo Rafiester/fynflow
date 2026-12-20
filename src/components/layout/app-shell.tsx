@@ -77,7 +77,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/overview", label: "Dashboard", icon: LayoutDashboard, section: "REPORTING" },
   { href: "/timeline", label: "Master Timeline", icon: CalendarRange, section: "REPORTING" },
   { href: "/workload", label: "Team Workload", icon: Users, section: "REPORTING" },
-  { href: "/tools/push-notification-report", label: "Push Notification Report", icon: Bell, section: "TOOLS" },
+  { href: "/tools/push-notification", label: "Push Notification", icon: Bell, section: "TOOLS" },
   { href: "/tools/email-marketing-report", label: "Email Marketing Report", icon: Mail, section: "TOOLS" },
   { href: "/integration", label: "Integration Center", icon: Plug, section: "SYSTEM" },
   {
@@ -103,9 +103,13 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
     title: "Team Workload",
     description: "Resource allocation and individual workload.",
   },
+  "/tools/push-notification": {
+    title: "Push Notification",
+    description: "Plan campaigns, manage delivery schedules, and review notification performance.",
+  },
   "/tools/push-notification-report": {
-    title: "Push Notification Report",
-    description: "Track and analyze notification performance.",
+    title: "Push Notification",
+    description: "Plan campaigns, manage delivery schedules, and review notification performance.",
   },
   "/tools/email-marketing-report": {
     title: "Email Marketing Report",

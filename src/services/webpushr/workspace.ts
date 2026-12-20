@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   DEFAULT_WEBPUSHR_AUDIENCE,
   DEFAULT_WEBPUSHR_DELIVERY_TIME,
@@ -162,6 +163,112 @@ async function readSavedCredentials(): Promise<WebpushrCredentials> {
 export async function loadHostedWebpushrStatus(permissions: WebpushrPermissions): Promise<WebpushrStatus> {
   const row = await readSafeRow();
   return toStatus(row, permissions);
+}
+
+export function computeConnectionFingerprint(
+  websiteUrl: string,
+  credentialScope: string,
+): string {
+  return createHash("sha256")
+    .update(`${websiteUrl}|${credentialScope}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+/**
+ * Trusted server-only loader returning decrypted credentials, website metadata,
+ * and a non-secret fingerprint for scheduling verification.
+ * Never returns credentials to any client route.
+ */
+export async function loadHostedWebpushrSchedulingConnection(): Promise<{
+  connected: boolean;
+  websiteName: string | null;
+  websiteUrl: string | null;
+  connectionFingerprint: string | null;
+  credentials: WebpushrCredentials | null;
+}> {
+  const db = requireDatabase();
+  const result = await db
+    .from(TABLE)
+    .select(SELECT_FULL)
+    .eq("workspace_id", WORKSPACE_ID)
+    .single();
+  if (result.error || !result.data) {
+    return {
+      connected: false,
+      websiteName: null,
+      websiteUrl: null,
+      connectionFingerprint: null,
+      credentials: null,
+    };
+  }
+  const row = result.data as ConnectionRow;
+  if (
+    !row.encrypted_credentials ||
+    !row.credential_scope ||
+    !row.verified_at ||
+    !row.website_url
+  ) {
+    return {
+      connected: false,
+      websiteName: row.website_name,
+      websiteUrl: row.website_url,
+      connectionFingerprint: null,
+      credentials: null,
+    };
+  }
+  const envelopeVersion = extractWebpushrEnvelopeVersion(row.encrypted_credentials);
+  if (
+    !envelopeVersion ||
+    (row.encryption_key_version && Number(envelopeVersion) !== row.encryption_key_version)
+  ) {
+    return {
+      connected: false,
+      websiteName: row.website_name,
+      websiteUrl: row.website_url,
+      connectionFingerprint: null,
+      credentials: null,
+    };
+  }
+  const key = webpushrEncryptionKey(envelopeVersion);
+  if (!key) {
+    return {
+      connected: false,
+      websiteName: row.website_name,
+      websiteUrl: row.website_url,
+      connectionFingerprint: null,
+      credentials: null,
+    };
+  }
+  try {
+    const credentials = decryptWebpushrCredentials(
+      row.encrypted_credentials,
+      key,
+      row.credential_scope,
+      envelopeVersion,
+    );
+    if (webpushrCredentialScope(credentials) !== row.credential_scope) {
+      throw new Error();
+    }
+    return {
+      connected: true,
+      websiteName: row.website_name,
+      websiteUrl: row.website_url,
+      connectionFingerprint: computeConnectionFingerprint(
+        row.website_url,
+        row.credential_scope,
+      ),
+      credentials,
+    };
+  } catch {
+    return {
+      connected: false,
+      websiteName: row.website_name,
+      websiteUrl: row.website_url,
+      connectionFingerprint: null,
+      credentials: null,
+    };
+  }
 }
 
 export async function testHostedWebpushrConnection(

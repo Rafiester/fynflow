@@ -21,9 +21,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { SectionMessage, Toast } from "@/components/ui/feedback";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthSession } from "@/hooks/use-auth-context";
 import { canConfigureIntegrations } from "@/lib/auth/permissions";
 import { formatTimestampJakarta } from "@/lib/utils/date";
+import { ImageStorageTab } from "./storage/image-storage-tab";
 import {
   DEFAULT_WEBPUSHR_AUDIENCE,
   DEFAULT_WEBPUSHR_DELIVERY_TIME,
@@ -91,9 +93,11 @@ function formatHostname(origin: string | null): string {
 
 export function WebpushrWorkspace({
   webpushr,
+  local = false,
   onDirtyChange,
 }: {
   webpushr: WebpushrHookState;
+  local?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { effectiveRole } = useAuthSession();
@@ -116,6 +120,7 @@ export function WebpushrWorkspace({
   const [disconnectDialogOpen, setDisconnectDialogOpen] = useState(false);
   const [inputError, setInputError] = useState("");
   const [prefError, setPrefError] = useState("");
+  const [innerTab, setInnerTab] = useState<"configuration" | "storage">("configuration");
   const [toast, setToast] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
   useEffect(() => {
@@ -153,7 +158,7 @@ export function WebpushrWorkspace({
     available,
     isPending: query.isPending,
     isError: query.isError,
-    lastTestErrorCode,
+    lastTestErrorCode: lastErrorCode,
   });
 
   const timezoneOptions = WEBPUSHR_COMMON_TIMEZONES.some((t) => t.value === timezone)
@@ -426,34 +431,55 @@ export function WebpushrWorkspace({
 
       <div className="flex flex-col gap-1">
         <h2 className="text-subsection font-semibold text-foreground">
-          Webpushr Configuration
+          Webpushr
         </h2>
         <p className="text-xs text-muted-foreground">
-          Connect your Webpushr account to manage push notification campaigns and delivery settings.
+          Connect your Webpushr account to manage push notification campaigns, delivery settings, and image storage.
         </p>
       </div>
 
-      {query.isError ? (
-        <SectionMessage tone="danger" role="alert">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>{query.error.message}</span>
-            <Button variant="outline" size="xs" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          </div>
-        </SectionMessage>
-      ) : null}
+      <Tabs
+        value={canConfigure ? innerTab : "configuration"}
+        onValueChange={(value) => {
+          if (value === "configuration" || (value === "storage" && canConfigure)) {
+            setInnerTab(value);
+          }
+        }}
+        className="w-full min-w-0 space-y-4"
+      >
+        <TabsList aria-label="Webpushr sections" className="gap-1">
+          <TabsTrigger value="configuration" className="min-h-9 px-3 text-table">
+            Configuration
+          </TabsTrigger>
+          {canConfigure ? (
+            <TabsTrigger value="storage" className="min-h-9 px-3 text-table">
+              Image Storage
+            </TabsTrigger>
+          ) : null}
+        </TabsList>
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+        <TabsContent value="configuration" className="mt-0 space-y-4">
+          {query.isError ? (
+            <SectionMessage tone="danger" role="alert">
+              <div className="flex flex-wrap items-center gap-2">
+                <span>{query.error.message}</span>
+                <Button variant="outline" size="xs" onClick={() => void query.refetch()}>
+                  Retry
+                </Button>
+              </div>
+            </SectionMessage>
+          ) : null}
+
+          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
         {/* Left: Connection Credentials & Website Configuration */}
-        <Card className="min-w-0 lg:col-span-7">
+        <Card className="flex min-w-0 flex-col lg:col-span-7">
           <CardHeader className="min-h-12 flex-row items-center justify-between gap-2 border-b border-border px-4 py-2.5">
             <CardTitle className="text-sm font-semibold">
               Connection &amp; Website Configuration
             </CardTitle>
             <Badge variant={badge.variant}>{badge.label}</Badge>
           </CardHeader>
-          <CardContent className="space-y-4 p-4">
+          <CardContent className="flex flex-1 flex-col gap-4 p-4">
             {!available ? (
               <p className="text-table text-muted-foreground">
                 Sign in with an active workspace account to view Webpushr connection status.
@@ -567,12 +593,12 @@ export function WebpushrWorkspace({
                 )}
               </div>
             ) : available && canConfigure ? (
-              <form onSubmit={handleSave} autoComplete="off" className="space-y-3.5">
+              <form onSubmit={handleSave} autoComplete="off" className="flex flex-1 flex-col gap-3.5">
                 {renderWebsiteFields("webpushr-connect")}
                 {renderCredentialFields("webpushr-connect")}
 
                 <p className="text-xs text-muted-foreground">
-                  Find your REST API Key and Authentication Token in Webpushr → Integration → API Keys.{" "}
+                  Find your credentials in Webpushr → Integration → API Keys.{" "}
                   <a
                     href="https://app.webpushr.com/"
                     target="_blank"
@@ -584,10 +610,10 @@ export function WebpushrWorkspace({
                   </a>
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  Webpushr API credentials are site-specific. Ensure the Website Name and URL match the credentials entered above — the authentication endpoint does not return the website domain.
+                  Make sure these credentials belong to the selected website. Domain is not verified automatically.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
                   <Button
                     variant="outline"
                     size="sm"
@@ -625,17 +651,14 @@ export function WebpushrWorkspace({
         </Card>
 
         {/* Right: Delivery Defaults */}
-        <Card className="min-w-0 lg:col-span-5">
+        <Card className="flex min-w-0 flex-col lg:col-span-5">
           <CardHeader className="min-h-12 flex-row items-center justify-between gap-2 border-b border-border px-4 py-2.5">
             <CardTitle className="text-sm font-semibold">
               Delivery Defaults
             </CardTitle>
-            <span className="text-[11px] font-medium text-muted-foreground">
-              Scheduler baseline
-            </span>
           </CardHeader>
-          <CardContent className="p-4">
-            <form onSubmit={handleSavePreferences} className="space-y-3.5">
+          <CardContent className="flex flex-1 flex-col p-4">
+            <form onSubmit={handleSavePreferences} className="flex flex-1 flex-col gap-3.5">
               <div className="space-y-1">
                 <label htmlFor="webpushr-timezone" className="block text-xs font-medium text-foreground">
                   Timezone
@@ -644,6 +667,7 @@ export function WebpushrWorkspace({
                   id="webpushr-timezone"
                   value={timezone}
                   disabled={!canConfigure || locked}
+                  className="h-9 w-full"
                   onChange={(event) => {
                     setPrefError("");
                     setTimezone(event.target.value);
@@ -661,14 +685,14 @@ export function WebpushrWorkspace({
                 <label htmlFor="webpushr-delivery-time" className="block text-xs font-medium text-foreground">
                   Delivery Time (24-hour)
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex w-full items-center gap-2">
                   <Input
                     id="webpushr-delivery-time"
                     type="time"
                     step={60}
                     value={deliveryTime}
                     disabled={!canConfigure || locked}
-                    className="tabular-nums"
+                    className="h-9 min-w-0 flex-1 tabular-nums"
                     onChange={(event) => {
                       setPrefError("");
                       setDeliveryTime(event.target.value);
@@ -686,16 +710,13 @@ export function WebpushrWorkspace({
                 <label htmlFor="webpushr-audience" className="block text-xs font-medium text-foreground">
                   Audience
                 </label>
-                <NativeSelect id="webpushr-audience" value={DEFAULT_WEBPUSHR_AUDIENCE} disabled>
+                <NativeSelect id="webpushr-audience" value={DEFAULT_WEBPUSHR_AUDIENCE} disabled className="h-9 w-full">
                   <option value={DEFAULT_WEBPUSHR_AUDIENCE}>All Subscribers</option>
                 </NativeSelect>
-                <p className="text-[11px] text-muted-foreground">
-                  All Subscribers is the only supported audience in this release.
-                </p>
               </div>
 
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Updating delivery defaults does not require re-entering your API credentials. Campaign scheduling will be added in a subsequent release.
+              <p className="text-xs text-muted-foreground">
+                These defaults apply to new campaigns.
               </p>
 
               {prefError ? (
@@ -705,19 +726,29 @@ export function WebpushrWorkspace({
               ) : null}
 
               {canConfigure ? (
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="sm"
-                  disabled={locked || !available}
-                >
-                  {busy === "update_preferences" ? "Saving…" : "Save Preferences"}
-                </Button>
+                <div className="mt-auto pt-2">
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    size="sm"
+                    disabled={locked || !available}
+                  >
+                    {busy === "update_preferences" ? "Saving…" : "Save Preferences"}
+                  </Button>
+                </div>
               ) : null}
             </form>
           </CardContent>
         </Card>
       </div>
+        </TabsContent>
+
+        {canConfigure ? (
+          <TabsContent value="storage" className="mt-0">
+            <ImageStorageTab local={local} />
+          </TabsContent>
+        ) : null}
+      </Tabs>
 
       {/* Replace Credentials Dialog */}
       <Dialog

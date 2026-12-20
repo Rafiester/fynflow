@@ -1,11 +1,35 @@
 import { z } from "zod";
+import { WEBPUSHR_SEND_AT_REGEX } from "@/features/webpushr/campaigns/scheduling-model";
 import type { WebpushrCredentials } from "@/features/webpushr/model";
 import { WebpushrError } from "./errors";
 
-// Official fixed Webpushr authentication endpoint (no send endpoints in Phase 1).
+// Official fixed Webpushr REST API v1 endpoints.
 const WEBPUSHR_AUTH_URL = "https://api.webpushr.com/v1/authentication";
+const WEBPUSHR_SEND_ALL_URL = "https://api.webpushr.com/v1/notification/send/all";
 const REQUEST_TIMEOUT_MS = 10_000;
+const SEND_REQUEST_TIMEOUT_MS = 15_000;
 const MIN_REQUEST_INTERVAL_MS = 1_000;
+
+export interface WebpushrSendAllPayload {
+  name: string;
+  title: string;
+  message: string;
+  target_url: string;
+  image?: string;
+  send_at: string;
+}
+
+export type WebpushrScheduleOutcome =
+  | { outcome: "accepted"; providerCampaignId: string }
+  | { outcome: "rejected"; errorCode: string; message: string }
+  | { outcome: "unknown"; errorCode: string; message: string };
+
+const sendResponseSchema = z.object({
+  status: z.enum(["success", "failure"]),
+  description: z.string().optional(),
+  type: z.string().optional(),
+  ID: z.union([z.number().int().positive(), z.string().min(1)]).optional(),
+});
 
 const authResponseSchema = z.discriminatedUnion("status", [
   z.object({
@@ -150,5 +174,145 @@ export class WebpushrClient {
     }
 
     return { verifiedAt: new Date().toISOString() };
+  }
+
+  /**
+   * Schedules a push notification to All Subscribers.
+   * Strictly requires a valid future `send_at` string — never falls back to instant delivery.
+   * Never retries automatically on ambiguous outcomes (timeout, network drop, 5xx, missing ID).
+   */
+  async sendScheduledPushToAll(
+    payload: WebpushrSendAllPayload,
+  ): Promise<WebpushrScheduleOutcome> {
+    if (!payload.send_at || !WEBPUSHR_SEND_AT_REGEX.test(payload.send_at)) {
+      return {
+        outcome: "rejected",
+        errorCode: "missing_send_at",
+        message: "A valid scheduled delivery time (send_at) is required. Instant delivery is disabled.",
+      };
+    }
+
+    const body: Record<string, string> = {
+      name: payload.name,
+      title: payload.title,
+      message: payload.message,
+      target_url: payload.target_url,
+      send_at: payload.send_at,
+    };
+    if (payload.image) {
+      body.image = payload.image;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SEND_REQUEST_TIMEOUT_MS);
+
+    let res: Response;
+    try {
+      res = await this.fetchImpl(WEBPUSHR_SEND_ALL_URL, {
+        method: "POST",
+        headers: {
+          webpushrKey: this.credentials.apiKey,
+          webpushrAuthToken: this.credentials.authToken,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(body),
+        redirect: "error",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+    } catch (error) {
+      const isAbort =
+        (error instanceof DOMException && error.name === "AbortError") ||
+        (error instanceof Error && error.name === "AbortError");
+      return {
+        outcome: "unknown",
+        errorCode: isAbort ? "timeout" : "network_error",
+        message: "Scheduling status is uncertain. Check Webpushr before submitting again.",
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        outcome: "rejected",
+        errorCode: "invalid_credentials",
+        message: "Webpushr rejected the saved API credentials.",
+      };
+    }
+    if (res.status === 429) {
+      return {
+        outcome: "rejected",
+        errorCode: "rate_limited",
+        message: "Webpushr rate limit reached (1 request per second). Try again shortly.",
+      };
+    }
+    if (res.status >= 500) {
+      return {
+        outcome: "unknown",
+        errorCode: "provider_5xx",
+        message: "Scheduling status is uncertain. Check Webpushr before submitting again.",
+      };
+    }
+
+    let raw: unknown;
+    try {
+      raw = await res.json();
+    } catch {
+      return {
+        outcome: res.ok ? "unknown" : "rejected",
+        errorCode: "malformed_response",
+        message: res.ok
+          ? "Scheduling status is uncertain. Check Webpushr before submitting again."
+          : "Webpushr rejected the scheduling request.",
+      };
+    }
+
+    const parsed = sendResponseSchema.safeParse(raw);
+    if (!parsed.success) {
+      return {
+        outcome: res.ok ? "unknown" : "rejected",
+        errorCode: "malformed_response",
+        message: res.ok
+          ? "Scheduling status is uncertain. Check Webpushr before submitting again."
+          : "Webpushr rejected the scheduling request.",
+      };
+    }
+
+    if (parsed.data.status === "failure") {
+      return {
+        outcome: "rejected",
+        errorCode:
+          parsed.data.type === "authentication_failure"
+            ? "invalid_credentials"
+            : "provider_rejected",
+        message:
+          parsed.data.type === "authentication_failure"
+            ? "Webpushr rejected the saved API credentials."
+            : "Webpushr rejected the scheduling request. Review campaign fields and try again.",
+      };
+    }
+
+    if (!res.ok) {
+      return {
+        outcome: "rejected",
+        errorCode: "http_error",
+        message: "Webpushr rejected the scheduling request.",
+      };
+    }
+
+    if (parsed.data.ID === undefined) {
+      return {
+        outcome: "unknown",
+        errorCode: "missing_provider_id",
+        message: "Scheduling status is uncertain. Check Webpushr before submitting again.",
+      };
+    }
+
+    return {
+      outcome: "accepted",
+      providerCampaignId: String(parsed.data.ID),
+    };
   }
 }

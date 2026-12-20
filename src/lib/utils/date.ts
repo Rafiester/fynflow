@@ -123,9 +123,10 @@ export function formatShortDate(isoDate: string): string {
   }).format(date);
 }
 
-export function formatTimestampJakarta(isoTimestamp: string): string {
+export function formatTimestampJakarta(isoTimestamp: string | null | undefined): string {
+  if (!isoTimestamp || !isoTimestamp.trim()) return "Never";
   const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) return isoTimestamp;
+  if (Number.isNaN(date.getTime()) || date.getTime() <= 0) return "Never";
   return new Intl.DateTimeFormat("en-GB", {
     day: "2-digit",
     month: "short",

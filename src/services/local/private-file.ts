@@ -22,11 +22,13 @@ export async function writePrivateJson(file: string, value: unknown) {
     if ((await readFile(temp, "utf8")) !== bytes)
       throw Error("Snapshot verification failed.");
     await rename(temp, file);
-    const directory = await open(dir, "r");
-    try {
-      await directory.sync();
-    } finally {
-      await directory.close();
+    if (process.platform !== "win32") {
+      const directory = await open(dir, "r");
+      try {
+        await directory.sync();
+      } finally {
+        await directory.close();
+      }
     }
   } finally {
     await rm(temp, { force: true });

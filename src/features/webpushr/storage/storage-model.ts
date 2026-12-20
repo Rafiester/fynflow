@@ -1,0 +1,195 @@
+import type { CampaignStatus } from "@/features/webpushr/campaigns/model";
+
+export type StorageProvider = "filesystem" | "supabase" | "object_storage";
+
+export interface StorageProviderOptionInfo {
+  provider: StorageProvider;
+  label: string;
+  available: boolean;
+  bucketName: string | null;
+  reason: string | null;
+}
+
+export interface StorageProviderCheckResult {
+  provider: StorageProvider;
+  configured: boolean;
+  available: boolean;
+  readVerified: boolean;
+  writeVerified: boolean;
+  bucketName: string | null;
+  errorMessage: string | null;
+  checkedAt: string;
+}
+
+export const RETENTION_PERIOD_OPTIONS = [
+  { value: "7", days: 7, label: "7 days" },
+  { value: "14", days: 14, label: "14 days" },
+  { value: "30", days: 30, label: "30 days" },
+  { value: "60", days: 60, label: "60 days" },
+  { value: "90", days: 90, label: "90 days" },
+  { value: "never", days: null, label: "Never" },
+] as const;
+
+export type AllowedRetentionDays = 7 | 14 | 30 | 60 | 90 | null;
+
+export type AssetLifecycleStatus =
+  | "protected"
+  | "available"
+  | "expired"
+  | "unreferenced"
+  | "missing_file"
+  | "deleting";
+
+export type CleanupScope = "all" | "expired" | "orphan" | "selected";
+export type CleanupTrigger = "manual" | "scheduled" | "dry_run";
+export type CleanupRunStatus = "succeeded" | "partial" | "failed" | "skipped";
+
+export interface ManagedAssetReference {
+  campaignId: string;
+  campaignName: string;
+  status: CampaignStatus;
+  deliveredAt: string | null;
+}
+
+/** Client-safe DTO — never exposes filesystem path, storage key, public token, or secrets. */
+export interface ManagedAssetItem {
+  id: string;
+  fileName: string;
+  mimeType: "image/webp";
+  width: number;
+  height: number;
+  sizeBytes: number;
+  storageProvider: StorageProvider;
+  storageBucket: string | null;
+  storageConnectionId?: string | null;
+  visibility: "private" | "published";
+  previewUrl: string;
+  uploadedAt: string;
+  uploadedByName: string | null;
+  orphanedAt: string | null;
+  deletionState: "active" | "deleting" | "deleted" | "failed";
+  referenceCount: number;
+  references: ManagedAssetReference[];
+  verifiedDeliveredAt: string | null;
+  expiresAt: string | null;
+  lifecycleStatus: AssetLifecycleStatus;
+  eligibleForCleanup: boolean;
+  cleanupCategory: "expired" | "orphan" | null;
+  protectionReason: string | null;
+}
+
+export interface AssetOverviewStats {
+  storageUsedBytes: number;
+  storageLimitBytes: number;
+  availableQuotaBytes: number;
+  usagePercent: number;
+  totalImages: number;
+  protectedImages: number;
+  unreferencedImages: number;
+  expiredImages: number;
+  missingFiles: number;
+  reclaimableBytes: number;
+  byProvider: {
+    supabase: { count: number; bytes: number };
+    filesystem: { count: number; bytes: number };
+    object_storage: { count: number; bytes: number };
+  };
+}
+
+export interface AssetRetentionSettings {
+  storageProvider: StorageProvider;
+  storageConnectionId?: string | null;
+  cleanupEnabled: boolean;
+  imageRetentionDays: AllowedRetentionDays;
+  orphanRetentionDays: number;
+  cleanupSchedule: "daily";
+  cleanupTime: string;
+  cleanupTimezone: string;
+  lastCleanupAt: string | null;
+  lastCleanupStatus: CleanupRunStatus | null;
+  lastCleanupError: string | null;
+  lastStorageCheckAt: string | null;
+  lastStorageCheckStatus: "verified" | "read_only" | "failed" | null;
+  lastStorageCheckError: string | null;
+  updatedAt: string;
+}
+
+export interface StorageHealthStatus {
+  storageConfigured: boolean;
+  storageAccessible: boolean;
+  storageWritable: boolean;
+  automaticCleanupEnabled: boolean;
+  schedulerConfigured: boolean;
+  nextScheduledCleanupAt: string | null;
+  lastSuccessfulCleanupAt: string | null;
+  lastCleanupError: string | null;
+  errorMessage: string | null;
+}
+
+export interface CleanupRunRecord {
+  id: string;
+  trigger: CleanupTrigger;
+  status: CleanupRunStatus;
+  imagesEvaluated: number;
+  imagesDeleted: number;
+  protectedSkipped: number;
+  failedDeletions: number;
+  storageReclaimedBytes: number;
+  durationMs: number;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+}
+
+export interface CleanupPreviewResult {
+  scope: CleanupScope;
+  eligibleCount: number;
+  reclaimableBytes: number;
+  protectedSkipped: number;
+  items: {
+    id: string;
+    fileName: string;
+    category: "expired" | "orphan";
+    sizeBytes: number;
+  }[];
+}
+
+export interface CleanupExecuteResult {
+  run: CleanupRunRecord;
+  items: {
+    id: string;
+    fileName: string;
+    outcome: "deleted" | "skipped" | "failed";
+    reason?: string;
+    reclaimedBytes?: number;
+  }[];
+}
+
+export interface StorageReconciliationReport {
+  checkedAt: string;
+  missingFiles: { id: string; fileName: string; sizeBytes: number }[];
+  untrackedFilesCount: number;
+  untrackedFilesBytes: number;
+  sizeMismatches: {
+    id: string;
+    fileName: string;
+    metadataBytes: number;
+    actualBytes: number;
+  }[];
+  unreferencedAssets: { id: string; fileName: string; sizeBytes: number }[];
+  incompleteDeletions: {
+    id: string;
+    fileName: string;
+    deletionState: string;
+    deletionError: string | null;
+  }[];
+}
+
+export interface AssetManagementResponse {
+  overview: AssetOverviewStats;
+  assets: ManagedAssetItem[];
+  settings: AssetRetentionSettings;
+  health: StorageHealthStatus;
+  history: CleanupRunRecord[];
+  providers: StorageProviderOptionInfo[];
+}

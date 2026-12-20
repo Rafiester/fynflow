@@ -137,6 +137,7 @@ Hasil audit langsung terhadap kode sumber FynFlow menunjukkan kompatibilitas dan
 | **Report PNG, Batch ZIP & PowerPoint (`.pptx`)** | Browser (`<canvas>`, `jszip`, `pptxgenjs`) | **Ya** | Berjalan di browser pengguna; tidak terpengaruh batas memori/disk serverless Vercel. Ekspor batch besar (>30 kampanye) bergantung pada RAM browser pengguna. |
 | **Mailjet Campaign Sync (`POST /api/workspace/mailjet`)** | Vercel Serverless Function (`runtime = "nodejs"`, `maxDuration = 300`) | **Ya, dengan catatan durasi & paket** | Lihat rincian di bawah. |
 | **Penyimpanan Kredensial Mailjet** | Supabase PostgreSQL (`public.mailjet_connection`) | **Ya** | Mode penyimpanan `.local/` hanya aktif pada `NODE_ENV=development` loopback. Di Vercel, filesystem bersifat *ephemeral/read-only*, sehingga Supabase + `MAILJET_CREDENTIAL_ENCRYPTION_KEY` **wajib** aktif. |
+| **Webpushr Campaign Images (Phase 3.4)** | Supabase Storage privat (`webpushr-campaign-images`) | **Ya** | Default hosted memakai Supabase Storage (ADR-014); tidak memerlukan Altare/mounted disk/`WEBPUSHR_ASSET_DIR`. Opsi `Local Filesystem` otomatis dinonaktifkan saat `VERCEL=1`. Batas WebP teroptimasi `2 MB` berada di bawah batas payload `4.5 MB` Vercel. |
 
 ### Catatan Penting Durasi Serverless (`maxDuration = 300`) & SSE pada Vercel
 

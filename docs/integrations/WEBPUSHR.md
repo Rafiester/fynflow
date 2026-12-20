@@ -1,7 +1,7 @@
 # Integrasi Webpushr (REST API v1 — Phase 1 Foundation) — FynFlow
 
-> Terakhir diperbarui: **2026-12-20** · Status: **Implementation Complete (Pending Runtime Verification)**  
-> **Batas Phase 1:** Hanya koneksi, enkripsi kredensial, metadata website, dan default delivery settings. Fitur campaign scheduling, pengiriman instan, bulk import, konversi WebP, storage gambar, campaign history, dan sync performa **belum diimplementasikan** (lihat [../proposals/WEBPUSHR_INTEGRATION.md](../proposals/WEBPUSHR_INTEGRATION.md)).
+> Terakhir diperbarui: **2026-12-20** · Status: **Implementation Complete — Targeted Validation Passed (Live Supabase & Webpushr Unverified)**
+> **Batas Implementasi Saat Ini:** Phase 1 (koneksi & enkripsi), Phase 2 (draft campaign, Table/Calendar View, Campaign History), Phase 3.1 (WebP 500 px + preview Desktop/Mobile), Phase 3.2 (filesystem storage & metadata), Phase 3.3 (Image Storage tab, retensi, cleanup & reconciliation), Phase 3.4 (**ADR-014**: Supabase Storage privat `webpushr-campaign-images` + adapter multi-provider), dan **Phase 4 (single campaign scheduling API `POST /v1/notification/send/all`, atomic claim RPC, distributed rate limit 1 req/s, publikasi gambar HTTPS terkendali, konfirmasi eksplisit, `schedule_unknown` recovery, dilindungi feature flag `WEBPUSHR_DELIVERY_ENABLED=false`)** sudah diimplementasikan (lihat [../features/PUSH_NOTIFICATION_CAMPAIGNS.md](../features/PUSH_NOTIFICATION_CAMPAIGNS.md)). Live scheduling **belum diaktifkan** dan **belum diuji ke production**; Send Now, bulk scheduling, Excel/ZIP import, serta sync performa/delivery status otomatis (Phase 5+) **belum diimplementasikan**.
 
 ---
 
@@ -79,7 +79,7 @@
 - **Configuration Required:** Pastikan `WEBPUSHR_CREDENTIAL_ENCRYPTION_KEY` tepat 44 karakter Base64 (32 byte) dan migrasi `20261220000100_webpushr_connection.sql` sudah diterapkan di Supabase.
 - **Verification Failed (422):** Pastikan REST API Key dan Authentication Token dari *Webpushr → Integration → API Keys* valid dan tidak ada spasi tambahan.
 - **Rate Limited (429):** Tunggu ≥1 detik sebelum mengulang Test Connection.
-- **Keterbatasan Saat Ini:** Runtime tests belum dieksekusi (`node_modules/` tidak tersedia), single active website per workspace, audience hanya `All Subscribers`.
+- **Keterbatasan Saat Ini:** Migrasi Supabase live & pemanggilan Webpushr API live belum diverifikasi; single active website per workspace; audience hanya `All Subscribers`.
 
 ---
 
@@ -92,3 +92,6 @@
 - **Migration:** `supabase/migrations/20261220000100_webpushr_connection.sql`
 - **Tests:** `src/services/webpushr/webpushr.test.ts`, `src/app/api/workspace/webpushr/route.test.ts`
 - **Dampak perubahan:** Terisolasi pada tab Webpushr (`/integration#webpushr`); tidak memengaruhi Klaarin, Mailjet, atau Push Notification Report.
+- **Object Storage Binding (Phase 5.6):** Tab *Image Storage* mendukung opsi ke-3 **`Object Storage`** beserta dropdown **`Storage Connection`** (default tetap `Supabase Storage` di hosted dan `Local Filesystem` di dev; lihat [OBJECT_STORAGE.md](OBJECT_STORAGE.md)).
+- **Scheduling Eligibility Gate (Phase 6.1):** `readCampaignSchedulingReadiness()` dan `scheduleSingleCampaign()` wajib menghitung ulang SHA-256 content fingerprint server-side serta menolak campaign `pending`, `rejected`, `modified_after_approval`, unconfirmed image, maupun legacy tanpa baseline **sebelum** rate-limit claim, atomic claim, image publication, atau pemanggilan Webpushr API.
+- **Bulk Scheduling Queue (Phase 6.2):** Engine antrean persisten PostgreSQL (`bulk-scheduling.ts`, migrasi `20261220001000_webpushr_schedule_batches.sql`) menggunakan ulang `scheduleSingleCampaign()` secara sekuensial dengan dual flag (`WEBPUSHR_DELIVERY_ENABLED=false`, `WEBPUSHR_BULK_DELIVERY_ENABLED=false`). Lihat [../features/WEBPUSHR_BULK_SCHEDULING.md](../features/WEBPUSHR_BULK_SCHEDULING.md).

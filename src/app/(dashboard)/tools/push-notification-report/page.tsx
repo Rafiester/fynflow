@@ -1,21 +1,22 @@
-import type { Metadata } from "next";
-import {
-  currentReportPeriod,
-  periodSchema,
-} from "@/features/push-notifications/model";
-import { PushNotificationReportView } from "@/features/push-notifications/report-view";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Push Notification Report" };
-
-export default async function PushNotificationReportPage({
+export default async function PushNotificationReportRedirectPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const period = periodSchema.safeParse((await searchParams).period);
-  return (
-    <PushNotificationReportView
-      initialPeriod={period.success ? period.data : currentReportPeriod()}
-    />
-  );
+  const incoming = await searchParams;
+  const next = new URLSearchParams();
+  next.set("tab", "report");
+
+  for (const [key, value] of Object.entries(incoming)) {
+    if (key === "tab" || value === undefined) continue;
+    if (Array.isArray(value)) {
+      for (const item of value) next.append(key, item);
+    } else {
+      next.set(key, value);
+    }
+  }
+
+  redirect(`/tools/push-notification?${next.toString()}`);
 }

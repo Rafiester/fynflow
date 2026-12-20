@@ -11,7 +11,7 @@ Panduan standar arsitektur integrasi berdasarkan pola **Klaarin MCP** dan **Mail
 - **Source:** `src/features/integration/integration-center.tsx`
 - Saat ini menggunakan hardcoded binary union `type ProviderId = "klaarin" | "mailjet"` dengan grid `sm:grid-cols-2`, routing hash (`#mailjet` vs pathname), dan unsaved-changes guard khusus `mailjetDirty`.
 - Workspace setiap provider di-lazy-load dengan `next/dynamic(..., { ssr: false })`.
-- **Rekomendasi Sebelum Provider ke-3:** Refactor ke **declarative provider registry** (`{ id, name, category, badge, Component, supportsLocal }`) dengan grid `lg:grid-cols-3`, hash routing generik (`#<providerId>`), dan guard `dirtyProvider`.
+- **Status Provider Saat Ini:** Integration Center kini mendukung **4 provider**: **Klaarin**, **Mailjet**, **Webpushr**, dan **Object Storage** opsional (S3-compatible — lihat [OBJECT_STORAGE.md](OBJECT_STORAGE.md)), dengan grid responsif 4 kolom pada desktop lebar (`xl:grid-cols-4`).
 
 ---
 

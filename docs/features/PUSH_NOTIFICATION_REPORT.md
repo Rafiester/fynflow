@@ -5,7 +5,8 @@
 ## Ringkasan & Tujuan Bisnis
 Modul pelaporan performa push notification bulanan (`/tools/push-notification-report`) untuk mencatat metrik pengiriman/interaksi, memvalidasi konsistensi data, menghitung **Workbook CTR** & peringkat **Top 3 / Bottom 3**, serta mengekspor visual PNG siap presentasi.
 
-> **Batas Fitur Saat Ini:** Modul ini **hanya** menangani *reporting*. Fitur penjadwalan dan pengiriman kampanye Webpushr belum tersedia (lihat [../proposals/WEBPUSHR_INTEGRATION.md](../proposals/WEBPUSHR_INTEGRATION.md)).
+> **Navigasi Terbaru (Phase 2):** Modul ini kini berada di dalam menu **`Push Notification`** pada tab **`Performance Report`** (`/tools/push-notification?tab=report`, mode `embedded`). Rute lama `/tools/push-notification-report` otomatis mengarahkan ke sana dengan mempertahankan parameter `period`. Manajemen draft campaign tersedia di [PUSH_NOTIFICATION_CAMPAIGNS.md](PUSH_NOTIFICATION_CAMPAIGNS.md).
+> **Batas Pengiriman:** Pengiriman & penjadwalan push notification Webpushr live belum tersedia (lihat [../proposals/WEBPUSHR_INTEGRATION.md](../proposals/WEBPUSHR_INTEGRATION.md)).
 
 ## Perilaku Utama
 - **Periode:** `YYYY-MM` (`Asia/Jakarta`), resolved dari `?period=` → `localStorage` → SSR `initialPeriod`.

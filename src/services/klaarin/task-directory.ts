@@ -121,8 +121,9 @@ export async function syncTaskProject(
   }
   try {
     onProgress(initial as TaskRun);
-    const tasks = await readKlaarinTasks(token, workspaceId, mapping.external_project_id, scope, (pages, retrieved) =>
-      changeRun({ stage: "retrieving", pages, retrieved }));
+    const tasks = await readKlaarinTasks(token, workspaceId, mapping.external_project_id, scope, async (pages, retrieved) => {
+      await changeRun({ stage: "retrieving", pages, retrieved });
+    });
     await changeRun({ stage: "processing" });
     const records = tasks.map(storedTask);
     if (Buffer.byteLength(JSON.stringify(records)) > 4 * 1024 * 1024)

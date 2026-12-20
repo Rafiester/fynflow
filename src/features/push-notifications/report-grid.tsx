@@ -1,7 +1,7 @@
 "use client";
 
 import { DataTable } from "@/components/ui/table";
-import { AlertCircle, AlertTriangle, Bell, ClipboardPaste, Trash2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, Bell, Trash2 } from "lucide-react";
 import { useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
@@ -196,23 +196,11 @@ export function ReportGrid({
     return (
       <ReportEmptyState
         icon={Bell}
-        title="No notifications yet"
+        title="No notifications yet."
         description={
           editable
             ? "Paste spreadsheet data to start building your report."
             : "This period has no saved notifications."
-        }
-        action={
-          editable && onPasteAction ? (
-            <Button
-              size="sm"
-              className="h-[32px] gap-1.5 rounded-[7px] px-3 text-xs font-medium"
-              onClick={onPasteAction}
-            >
-              <ClipboardPaste className="size-3.5" aria-hidden="true" />
-              <span>Paste Data</span>
-            </Button>
-          ) : undefined
         }
       />
     );

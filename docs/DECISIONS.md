@@ -92,3 +92,27 @@ Keputusan arsitektur penting yang ditemukan langsung dari implementasi, migrasi,
 - **Context:** Rebranding dari PM Cortex ke FynFlow terjadi setelah ada data pengguna, `localStorage`, migrasi SQL, dan ciphertext Mailjet.
 - **Decision:** Tidak mengganti nama paket `pm-cortex`, nama file M1, kunci `localStorage`, maupun AAD `pm-cortex:mailjet:...`.
 - **Rationale:** Kompatibilitas mundur penuh tanpa risiko memutus dekripsi kredensial atau preferensi browser.
+
+### ADR-013: Zero Supabase Storage untuk Gambar Campaign Webpushr (Filesystem Persisten)
+- **Status:** Superseded by **ADR-014** *(riwayat keputusan dipertahankan)*
+- **Context:** Gambar notifikasi Webpushr berukuran kecil (WebP maks 500 px / 2 MB) dan memerlukan penyimpanan sementara tanpa menambah subscription/ketergantungan object storage baru maupun membebani Supabase Storage.
+- **Decision:** **Zero Supabase Storage** untuk gambar campaign Webpushr. Binary `.webp` disimpan pada direktori filesystem persisten terdedikasi (`WEBPUSHR_ASSET_DIR`, mis. `/data/webpushr-assets` di Altare atau `.local/webpushr-assets` di lokal), sedangkan Supabase PostgreSQL hanya menyimpan metadata, checksum SHA-256, `public_token`, dan referensi `image_asset_id`. Bucket privat `workspace-snapshots` tetap dipertahankan tanpa perubahan.
+- **Rationale:** Keputusan awal owner pada Phase 3.2 sebelum kebutuhan deployment serverless/Vercel tanpa persistent disk dievaluasi ulang.
+- **Consequences:** Digantikan oleh ADR-014 pada Phase 3.4; implementasi filesystem tetap dipertahankan sebagai adapter opsional.
+- **Related:** [ALTARE_DEPLOYMENT.md](ALTARE_DEPLOYMENT.md), [reference/STORAGE_LIFECYCLE.md](reference/STORAGE_LIFECYCLE.md), [features/PUSH_NOTIFICATION_CAMPAIGNS.md](features/PUSH_NOTIFICATION_CAMPAIGNS.md).
+
+### ADR-014: Supabase Storage sebagai Default Hosted Image Storage Webpushr (Multi-Provider)
+- **Status:** Accepted (Active — Owner Decision, Phase 3.4)
+- **Context:** Deployment hosted tanpa persistent disk (termasuk Vercel serverless) tidak cocok mengandalkan filesystem lokal, sementara owner ingin tetap menjaga fleksibilitas penyimpanan lokal untuk development maupun host ber-volume persisten.
+- **Decision:** Menggantikan ADR-013: **Supabase Storage privat (`webpushr-campaign-images`, `image/webp`, maks `2 MB`, server-side only via official Storage API)** menjadi default hosted image storage untuk Webpushr. Adapter **`filesystem`** tetap dipertahankan untuk local loopback development dan host ber-volume persisten (`WEBPUSHR_ASSET_DIR`). Administrator dapat memilih provider (`"supabase" | "filesystem"`) di UI tanpa migrasi file otomatis; setiap aset selalu dibaca/dihapus dari provider asalnya (`storage_provider`, `storage_bucket`). Altare U3, MinIO, AWS S3, Cloudflare R2, dan generic S3-compatible ditunda sebagai opsi masa depan. Bucket privat `workspace-snapshots` tidak diubah.
+- **Rationale:** Menghilangkan ketergantungan wajib terhadap persistent mounted disk di produksi tanpa menambah subscription/dependency baru, sambil tetap menjaga gambar draft privat di balik autentikasi dan URL publik stabil lewat proxy server `/api/webpushr/images/[publicToken]`.
+- **Consequences:** Tidak ada silent fallback antarprovider; lingkungan serverless menonaktifkan opsi filesystem. Deployment hosted wajib menerapkan migrasi `20261220000500_webpushr_supabase_storage.sql`.
+- **Related:** [SUPABASE_SETUP.md](SUPABASE_SETUP.md), [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md), [integrations/WEBPUSHR.md](integrations/WEBPUSHR.md), [reference/STORAGE_LIFECYCLE.md](reference/STORAGE_LIFECYCLE.md).
+
+### ADR-015: Optional Object Storage Integration (S3-Compatible) & Pluggable SigV4 Signer
+- **Status:** Accepted (Active — Owner Decision, Phase 5.6)
+- **Context:** Owner memiliki bucket Altare U3 dan menginginkan dukungan S3-compatible (Altare U3, AWS S3, Cloudflare R2, MinIO, Custom S3) sebagai provider integrasi independen tanpa membuang default Supabase Storage maupun Local Filesystem, dan tanpa menginstal AWS SDK penuh.
+- **Decision:** Menambahkan **Object Storage** sebagai provider keempat opsional di Integration Center (`/integration#object-storage`) dengan tabel server-only `object_storage_connections` (`20261220000800_object_storage_connections.sql`), enkripsi provider-specific AES-256-GCM (`OBJECT_STORAGE_CREDENTIAL_ENCRYPTION_KEY`), dan adapter `object_storage` pada `AssetStorageAdapter`. **Supabase Storage** tetap default hosted dan **Local Filesystem** tetap default lokal. Karena repository belum memiliki dependency SigV4, signing diekspos melalui interface `S3RequestSigner` (fail-closed) tanpa menulis kriptografi SigV4 manual; dependency ringan yang direkomendasikan adalah **`aws4fetch`**.
+- **Rationale:** Menjaga aplikasi tetap ringan, aman terhadap SSRF/redirect leakage, tidak terikat satu host deployment, serta menjaga histori ADR-013 dan ADR-014 tetap utuh.
+- **Consequences:** Penambahan koneksi tidak pernah mengganti provider default secara otomatis. Aset yang sudah tersimpan tetap terikat pada `storage_provider` + `storage_connection_id` asal; perubahan lokasi diblokir bila ada aset terkelola. Live testing membutuhkan persetujuan instalasi `aws4fetch`.
+- **Related:** [integrations/OBJECT_STORAGE.md](integrations/OBJECT_STORAGE.md), [integrations/PROVIDER_ARCHITECTURE.md](integrations/PROVIDER_ARCHITECTURE.md), [reference/STORAGE_LIFECYCLE.md](reference/STORAGE_LIFECYCLE.md).

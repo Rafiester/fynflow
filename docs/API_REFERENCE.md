@@ -1,6 +1,6 @@
 # API Reference — FynFlow
 
-> Terakhir diverifikasi: **2026-12-20** · Total: **22 route handlers** (20 `/api/*` + 2 `/auth/*`)
+> Terakhir diverifikasi: **2026-12-21** · Total: **31 route handlers** (29 `/api/*` + 2 `/auth/*`)
 
 > **Penting:** `src/proxy.ts` **melewatkan seluruh `/api/*`**. Setiap route handler wajib memvalidasi autentikasi, status aktif, role, dan (untuk mutasi admin Klaarin) CSRF Origin secara mandiri. Seluruh payload contoh di dokumen ini adalah **data sintetis**.
 
@@ -32,6 +32,15 @@
 | 20 | `/api/workspace/klaarin/schedule` | `GET`, `POST` | `administrator` (+ Origin check on `POST`) | `nodejs` / `60s` |
 | 21 | `/api/cron/klaarin-daily-sync` | `POST` | Bearer `KLAARIN_CRON_SECRET` (`timingSafeEqual`) | `nodejs` / `60s` |
 | 22 | `/api/workspace/webpushr` | `GET`, `POST` | Local loopback / Active (`GET`: all; `POST`: `administrator` only) | `nodejs` |
+| 23 | `/api/workspace/webpushr/campaigns` | `GET`, `POST` | Local loopback / Active (`GET`: all; `POST`: `administrator` & `project_manager`; mendukung `create_draft`, `update_draft`, `duplicate_draft`, `delete_draft`, `bulk_delete_drafts`, `attach_draft_images`, `bulk_update_drafts`) | `nodejs` |
+| 24 | `/api/workspace/webpushr/assets` | `GET`, `POST` | Local loopback / Active (`GET`: `administrator` storage summary; `POST`: `administrator` & `project_manager` multipart WebP `<=2MB`) | `nodejs` |
+| 25 | `/api/workspace/webpushr/assets/[assetId]` | `GET`, `DELETE` | Local loopback / Active (`GET`: all roles private preview/`?meta=1`; `DELETE`: `administrator` unreferenced only) | `nodejs` |
+| 26 | `/api/webpushr/images/[publicToken]` | `GET` | Publik (*hanya `visibility='published'`, non-deleted, non-expired*; `404` untuk draft/invalid) | `nodejs` |
+| 27 | `/api/workspace/webpushr/assets/management` | `GET`, `PUT`, `POST` | Local loopback / `administrator` only (`GET`: overview+byProvider+assets+settings+health+history+providers; `PUT`: retention prefs; `POST`: `preview_cleanup`, `execute_cleanup`, `reconcile_storage`, `test_storage`, `save_provider`) | `nodejs` |
+| 28 | `/api/cron/webpushr-asset-cleanup` | `POST` | Bearer `WEBPUSHR_CLEANUP_CRON_SECRET` (`timingSafeEqual`; body `{ mode?: "dry_run"\|"execute" }`) | `nodejs` / `60s` |
+| 29 | `/api/workspace/webpushr/campaigns/[campaignId]/schedule` | `GET`, `POST` | Local loopback (`GET` only; `POST` blocked) / Active (`GET`: all; `POST`: `administrator` & `project_manager` + `WEBPUSHR_DELIVERY_ENABLED=true`, Origin check, `action: "schedule"\|"reconcile_unknown"`) | `nodejs` / `40s` |
+| 30 | `/api/workspace/webpushr/campaigns/import` | `POST` | Local loopback / Active (`administrator` & `project_manager`, Origin check, `Cache-Control: private, no-store`, maks `200` baris/batch, idempotent `(batchId, rowKey)`, optional `imageAssetId`, selalu `status="draft"`) | `nodejs` |
+| 31 | `/api/workspace/object-storage` | `GET`, `POST` | Local loopback / Active (`GET`: all active, safe metadata only; `POST`: `administrator` only, Origin check, `test_draft`, `create`, `update`, `replace_credentials`, `test`, `disconnect`, `enable`, `delete`) | `nodejs` |
 
 ---
 
@@ -173,6 +182,39 @@
   - `{ action: "update_preferences", websiteName?, websiteUrl?, timezone, defaultDeliveryTime, defaultAudience }` → tidak memerlukan input ulang credentials.
   - `{ action: "disconnect" }` → hapus koneksi Webpushr dari FynFlow saja.
 - **Errors:** `400`, `403`, `415`, `422` (invalid credentials), `429` (rate limit 1 req/s), `502`/`504` (provider unavailable/timeout), `503` (missing encryption key / storage error).
+
+---
+
+### `GET / POST /api/workspace/webpushr/campaigns`
+- **Source:** `src/app/api/workspace/webpushr/campaigns/route.ts` (`runtime = "nodejs"`) · **Test:** `route.test.ts`
+- **Auth:** Local loopback atau hosted active (`GET`: all active roles; `POST`: `administrator` & `project_manager`, `403` untuk `management_viewer`, Origin check pada `POST` hosted).
+- **Headers:** `Cache-Control: private, no-store`. `POST` wajib `Content-Type: application/json` (`415`).
+- **`GET`:** `?id=<uuid>` (detail 1 campaign) atau `?period=YYYY-MM|all&scope=scheduler|history|all&timezone=<IANA>` → `{ campaigns, period, timezone, summary }`.
+- **`POST`** (discriminated union `campaignActionSchema`; field `status` ditolak dari client):
+  - `{ action: "create_draft", draft }` → `201 { campaign, message }` (status dipaksa `draft`, `providerCampaignId: null`).
+  - `{ action: "update_draft", id, revision, draft }` → `200 { campaign, message }` (`409` bila non-draft atau revisi stale).
+  - `{ action: "duplicate_draft", id }` → `201 { campaign, message }` (ID baru, ` (Copy)`, `draft`, `providerCampaignId: null`).
+  - `{ action: "delete_draft", id, revision? }` → `200 { deleted: true, message }` (`409` bila non-draft atau revisi stale).
+  - `{ action: "bulk_delete_drafts", items: { id, revision? }[] }` → `200 { deletedIds, skipped, message }`.
+  - `{ action: "attach_draft_images", items }` → `200 { updatedIds, skipped, message }` (mengganti gambar menginvalidasi review konten sebelumnya).
+  - `{ action: "bulk_update_drafts", items }` → `200 { updatedIds, conflicts, failed, message }` (perubahan substantif menginvalidasi review; perubahan tanggal/waktu/nama/remarks mempertahankan approval konten).
+  - `{ action: "confirm_review", id, revision, confirmed: true, reason?, confirmImage? }` → `200 { campaign, message }` (server menghitung ulang SHA-256 `reviewed_content_fingerprint`; menolak `pending`/`rejected` dengan `400`; tidak pernah memodifikasi `source_approval_status`).
+  - `{ action: "confirm_image", id, revision, resolution: "confirm_current" | "confirm_no_image" }` → `200 { campaign, message }`.
+- **Errors:** `400`, `403`, `404`, `409`, `415`, `500`, `503`.
+
+### Bulk Scheduling Queue Endpoints (`/api/workspace/webpushr/batches/**` — Phase 6.2)
+Hosted Supabase only (`403` di local loopback), `Cache-Control: private, no-store`, CSRF Origin check pada `POST`. Mutasi memerlukan `administrator`/`project_manager` (`canEditTimeline()`); `confirm`, `process`, `resume`, `retry` wajib **keduanya** `WEBPUSHR_DELIVERY_ENABLED=true` dan `WEBPUSHR_BULK_DELIVERY_ENABLED=true`.
+- `POST /api/workspace/webpushr/batches/preflight` — Validasi bulk server-side + ringkasan (tanpa publikasi gambar / call provider).
+- `POST /api/workspace/webpushr/batches` — Membuat batch `pending_confirmation` idempoten berdasarkan `operationId`.
+- `GET /api/workspace/webpushr/batches` — Daftar batch terpaginasi (`?limit=&offset=&activeOnly=true`) untuk Batch History & refresh recovery (Viewer boleh baca).
+- `POST /api/workspace/webpushr/batches/simulate` — Simulasi offline terisolasi (local dev atau `WEBPUSHR_ALLOW_SIMULATION=true`; tanpa kredensial, DB produksi, maupun panggilan eksternal).
+- `GET /api/workspace/webpushr/batches/[batchId]` — Status batch, items, dan `hasMore` (`executionModel: "bounded_serverless_resume"`).
+- `POST /api/workspace/webpushr/batches/[batchId]/confirm` — Konfirmasi eksplisit (`confirmed: true`) → `queued`.
+- `POST /api/workspace/webpushr/batches/[batchId]/process` — Bounded sequential step (`maxDuration: 60`, default `20 s` / `10` item); panggil ulang bila `hasMore: true`.
+- `POST /api/workspace/webpushr/batches/[batchId]/pause` — Jeda pengambilan item baru.
+- `POST /api/workspace/webpushr/batches/[batchId]/resume` — Lanjutkan batch `paused` setelah validasi ulang izin, flag, dan koneksi.
+- `POST /api/workspace/webpushr/batches/[batchId]/stop` — Batalkan hanya item `pending` (belum disubmit).
+- `POST /api/workspace/webpushr/batches/[batchId]/retry` — Retry eksplisit hanya item `failed` (definitive rejection).
 
 ---
 

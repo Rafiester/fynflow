@@ -12,6 +12,7 @@
 | `react` / `react-dom` / `react-is` | `^19.2.0` | UI runtime | Seluruh aplikasi |
 | `@supabase/ssr` | `^0.12.7` | SSR cookie session Supabase Auth | `src/proxy.ts`, `src/lib/supabase/server.ts`, `browser.ts` |
 | `@supabase/supabase-js` | `^2.120.0` | PostgreSQL Data API, RPC, Storage, Admin Auth API | `src/lib/supabase/`, `src/services/supabase/`, `src/app/api/admin/` |
+| `aws4fetch` | `^1.0.20` | AWS Signature Version 4 request signer (signing-only, zero deps) untuk S3-compatible Object Storage | `src/services/object-storage/client.ts` |
 | `@modelcontextprotocol/sdk` | `1.32.2` | Klaarin MCP Streamable HTTP Client | `src/services/klaarin/mcp.ts` |
 | `@tanstack/react-query` | `^5.90.0` | Cache & async state server | `use-reporting-store.tsx`, dashboard, workload, Klaarin, Mailjet |
 | `@tanstack/react-table` | `^8.21.3` | Primitif tabel | Tabel laporan / workspace |

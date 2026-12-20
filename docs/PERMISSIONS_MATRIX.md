@@ -61,6 +61,34 @@ FynFlow memiliki tiga peran otoritatif di `public.app_role` (`public.user_profil
 | **Konfigurasi, Test, Replace Credentials, Update Preferences, Disconnect Webpushr (`POST /api/workspace/webpushr`)** | UI | Allow | Deny | Deny | `canConfigureIntegrations()` |
 | | Server | Allow | Deny (`403`) | Deny (`403`) | `canConfigureIntegrations(role)` + Origin check |
 | | DB | Server-only | Server-only | Server-only | `webpushr_connection` (`service_role` only) |
+| **Object Storage Connections — Lihat Metadata Aman (`GET /api/workspace/object-storage`)** | UI | Allow | Allow (read-only) | Allow (read-only) | `integration-center.tsx`, `object-storage-workspace.tsx` |
+| | Server | Allow | Allow (tanpa secret) | Allow (tanpa secret) | `requireActiveUser()` (redacted summary) |
+| **Object Storage — Add, Edit, Test, Rotate, Disconnect, Delete (`POST /api/workspace/object-storage`)** | UI | Allow | Deny | Deny | `canConfigureIntegrations()` |
+| | Server | Allow | Deny (`403`) | Deny (`403`) | `canConfigureIntegrations(role)` + Origin check + dependency guard |
+| | DB | Server-only | Server-only | Server-only | `object_storage_connections` (`service_role` only) |
+| **Lihat Push Notification Scheduler & History (`GET /api/workspace/webpushr/campaigns`)** | UI | Allow | Allow | Allow | `push-notification-workspace.tsx` |
+| | Server | Allow | Allow | Allow | `requireActiveUser()` |
+| | DB | Allow (SELECT) | Allow (SELECT) | Allow (SELECT) | RLS `webpushr_campaigns_active_select` |
+| **Create, Edit, Duplicate, Delete, Bulk Delete, Attach Images & Bulk Edit Draft Campaign (`POST /api/workspace/webpushr/campaigns`)** | UI | Allow | Allow | Deny | `canEditTimeline()` |
+| | Server | Allow | Allow | Deny (`403`) | `canEditTimeline(role)` + Origin check + draft-only guard |
+| | DB | Server-only | Server-only | Deny | Direct client write/delete revoked; mutations via `service_role` |
+| **Import Draft Campaigns dari Excel/TSV (`POST /api/workspace/webpushr/campaigns/import`)** | UI | Allow | Allow | Deny | `canEditTimeline()` (`Import Campaigns` di `campaign-scheduler.tsx`) |
+| | Server | Allow | Allow | Deny (`403`) | `canEditTimeline(role)` + Origin check + draft-only & maks `200` baris/batch |
+| | DB | Server-only | Server-only | Deny | `webpushr_campaign_import_batches` & insert `webpushr_campaigns` via `service_role` |
+| **Lihat / Preview Gambar Campaign (`GET /api/workspace/webpushr/assets/[assetId]`)** | UI | Allow | Allow | Allow | `CampaignTable` / `CampaignEditor` |
+| | Server | Allow | Allow | Allow | `resolveAssetAccess()` + local loopback guard |
+| **Upload Gambar Draft WebP (`POST /api/workspace/webpushr/assets`)** | UI | Allow | Allow | Deny | `CampaignEditor` |
+| | Server | Allow | Allow | Deny (`403`) | `canEditTimeline(role)` + Origin check + validasi WebP `<=2MB`/`<=500px` |
+| **Image Storage Management, Retention, Cleanup & Check Storage (`GET/PUT/POST /api/workspace/webpushr/assets/management`, `DELETE .../assets/[assetId]`)** | UI | Allow | Deny (tab disembunyikan) | Deny (tab disembunyikan) | `canConfigureIntegrations()` di `webpushr-integration.tsx` |
+| | Server | Allow | Deny (`403`) | Deny (`403`) | `canConfigureIntegrations(role)` + Origin check + eligibility guard |
+| | DB | Server-only | Server-only | Server-only | `webpushr_asset_settings` & `webpushr_asset_cleanup_runs` (`service_role` only) |
+| **Trigger Cron Cleanup Gambar Webpushr (`POST /api/cron/webpushr-asset-cleanup`)** | Server | Bearer `WEBPUSHR_CLEANUP_CRON_SECRET` (`timingSafeEqual`) | Deny | Deny | Tidak memakai sesi user; fail-closed bila secret kosong |
+| **Review Modified Approved Content & Confirm Image (`confirm_review`, `confirm_image` pada `POST /api/workspace/webpushr/campaigns`)** | UI | Allow (kecuali `pending`/`rejected`) | Allow (kecuali `pending`/`rejected`) | Deny | `canEditTimeline()`; tidak mengubah `source_approval_status` |
+| **Ubah `source_approval_status` Asli Melalui API Edit** | Server | Deny (semua role) | Deny (semua role) | Deny (semua role) | Immutable provenance; ditolak oleh Zod `.strict()` & diabaikan oleh patch DB |
+| **Schedule Single Webpushr Campaign & Manual Reconciliation (`POST /api/workspace/webpushr/campaigns/[campaignId]/schedule`)** | UI | Allow (draft siap + checkbox konfirmasi) | Allow (draft siap + checkbox konfirmasi) | Deny | `canEditTimeline()` di `campaign-editor.tsx` |
+| **Bulk Scheduling Queue (`POST /api/workspace/webpushr/batches/**`, `GET .../batches`, `GET .../batches/[batchId]`)** | UI/Server | Allow (`GET` & `POST`; wajib dual flag utk eksekusi live) | Allow (`GET` & `POST`; wajib dual flag utk eksekusi live) | `GET` Allow / `POST` Deny (`403`) | `canEditTimeline()` + Origin check + `WEBPUSHR_DELIVERY_ENABLED` & `WEBPUSHR_BULK_DELIVERY_ENABLED` (hosted only) |
+| | Server | Allow (wajib `WEBPUSHR_DELIVERY_ENABLED=true`, hosted only) | Allow (wajib `WEBPUSHR_DELIVERY_ENABLED=true`, hosted only) | Deny (`403`) | `canEditTimeline(role)` + Origin check + feature flag + atomic RPC claim |
+| | DB | Server-only | Server-only | Server-only | `webpushr_campaign_schedule_attempts`, `webpushr_api_rate_limit`, RPC `claim_webpushr_campaign_schedule()` (`service_role` only) |
 | **Trigger Cron Klaarin (`POST /api/cron/klaarin-daily-sync`)** | Server | Bearer `KLAARIN_CRON_SECRET` (`timingSafeEqual`) | Deny | Deny | Tidak memakai sesi user |
 | **Akses `/users` & Admin User API (`/api/admin/users/**`)** | UI | Allow | Deny (nav tersembunyi + redirect) | Deny (nav tersembunyi + redirect) | `app-shell.tsx`, `proxy.ts`, `users/page.tsx` |
 | | Server | Allow | Deny (`403`) | Deny (`403`) | `requireActiveUser(["administrator"])` |

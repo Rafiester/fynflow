@@ -13,8 +13,11 @@ export const DialogClose = RadixDialog.Close;
 export function DialogContent({
   className,
   children,
+  showCloseButton = true,
   ...props
-}: React.ComponentPropsWithoutRef<typeof RadixDialog.Content>) {
+}: React.ComponentPropsWithoutRef<typeof RadixDialog.Content> & {
+  showCloseButton?: boolean;
+}) {
   return (
     <RadixDialog.Portal>
       <RadixDialog.Overlay className="pm-dialog-overlay fixed inset-0 z-50 bg-(--scrim)" />
@@ -27,11 +30,13 @@ export function DialogContent({
         {...props}
       >
         {children}
-        <RadixDialog.Close asChild>
-          <IconButton label="Close dialog" className="absolute top-3 right-3 sm:top-4 sm:right-4">
-            <X className="size-4" aria-hidden="true" />
-          </IconButton>
-        </RadixDialog.Close>
+        {showCloseButton ? (
+          <RadixDialog.Close asChild>
+            <IconButton label="Close dialog" className="absolute top-3 right-3 sm:top-4 sm:right-4">
+              <X className="size-4" aria-hidden="true" />
+            </IconButton>
+          </RadixDialog.Close>
+        ) : null}
       </RadixDialog.Content>
     </RadixDialog.Portal>
   );

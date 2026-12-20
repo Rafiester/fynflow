@@ -1,6 +1,6 @@
 # Skema Database — FynFlow
 
-> Terakhir diverifikasi: **2026-12-20** · Direkonstruksi dari **23 migrasi SQL** di `supabase/migrations/`.
+> Terakhir diverifikasi: **2026-12-21** · Direkonstruksi dari **30 migrasi SQL** di `supabase/migrations/`.
 > **Catatan:** Kondisi live database produksi (migrasi yang benar-benar sudah diterapkan, isi Vault secrets, status `pg_cron`, dan default ACL Supabase live) **tidak dapat diverifikasi** dari repository saja.
 
 ---
@@ -11,11 +11,13 @@
   - `app_role`: `'administrator'`, `'project_manager'`, `'management_viewer'`
   - `account_status`: `'invited'`, `'active'`, `'deactivated'`
 - **Skema Non-Ekspos `app_security`:** 1 tabel (`deleted_timeline_activities`, *tanpa RLS*) + 7 fungsi helper/trigger.
-- **Skema `public`:** **37 tabel** (semua mengaktifkan RLS):
+- **Skema `public`:** **45 tabel** (semua mengaktifkan RLS):
   - **17 tabel Core & Reporting:** `user_profiles`, `workspace_settings`, `projects`, `activity_statuses` (seed: `Not Started`, `On Progress`, `Staging`, `Live`, `Pending`), `project_integrations`, `activity_groups`, `project_aliases`, `timeline_rows`, `timeline_entries`, `klaarin_tasks`, `task_mappings`, `team_members`, `time_entries`, `manual_overrides`, `import_batches`, `sync_logs`, `audit_logs`.
-  - **6 tabel Push, Mailjet & Webpushr:** `push_notification_reports`, `mailjet_connection`, `mailjet_campaigns`, `mailjet_account_snapshots`, `mailjet_creatives`, `webpushr_connection` *(server-only)*.
+  - **14 tabel Push, Mailjet, Webpushr & Object Storage:** `push_notification_reports`, `mailjet_connection`, `mailjet_campaigns`, `mailjet_account_snapshots`, `mailjet_creatives`, `webpushr_connection` *(server-only)*, `webpushr_campaigns` *(select-only untuk user aktif; write/delete server-only; FK nullable `image_asset_id`; `delivered_at`, `scheduled_at`, `scheduled_by`, `connection_fingerprint`, metadata `import_*` & `image_reference_*`)*, `webpushr_campaign_assets` *(FK nullable `storage_connection_id`)*, `webpushr_asset_settings` *(FK nullable `storage_connection_id`)*, `webpushr_asset_cleanup_runs`, `webpushr_campaign_schedule_attempts` *(server-only; unique `operation_id` + active lock)*, `webpushr_api_rate_limit` *(server-only)*, `webpushr_campaign_import_batches` *(server-only)*, `object_storage_connections` *(server-only; unique `(workspace_id, name)`; kredensial AES-256-GCM)*.
   - **14 tabel Klaarin Operational (Server-Only):** `klaarin_mcp_connection`, `klaarin_task_project_links`, `klaarin_task_directory`, `klaarin_task_sync_runs`, `klaarin_teams`, `klaarin_team_members`, `klaarin_team_memberships`, `klaarin_time_entries`, `klaarin_workload_snapshots`, `klaarin_calendar_holidays`, `klaarin_workload_sync_runs`, `klaarin_scheduled_sync_runs`, `klaarin_project_directory`, `klaarin_project_sync_runs`.
-- **Storage Bucket:** `workspace-snapshots` (`public = false`, `allowed_mime_types = ['application/json']`, server-only via restrictive RLS pada `storage.objects` & `storage.buckets`).
+- **Storage Buckets (2):**
+  1. `workspace-snapshots` (`public = false`, `allowed_mime_types = ['application/json']`, server-only via restrictive RLS).
+  2. `webpushr-campaign-images` (`public = false`, `allowed_mime_types = ['image/webp']`, `file_size_limit = 2097152`, server-only via restrictive RLS, ADR-014).
 - **Ekstensi:** `pgcrypto`, `pg_cron` (`pg_catalog`), `pg_net` (`extensions`).
 
 ---
@@ -76,6 +78,15 @@ erDiagram
 | 21 | `20261210163652_klaarin_project_directory.sql` | Tabel `klaarin_project_directory`, `klaarin_project_sync_runs`; RPC `approve_klaarin_project_link()`, `unlink_klaarin_project_link()`, `register_klaarin_project()` |
 | 22 | `20261211023000_manual_override_cell_color.sql` | Kolom `manual_overrides.cell_color` + check constraint (`NULL`, `'none'`, atau `^#[0-9A-Fa-f]{6}$`) |
 | 23 | `20261220000100_webpushr_connection.sql` | Tabel server-only `webpushr_connection` (singleton `'default'`, website metadata, `encrypted_credentials`, `encryption_key_version`, `credential_scope`, default delivery settings `Asia/Jakarta` / `11:00` / `all_subscribers`, trigger `updated_at`, RLS tanpa policy, `service_role` only) |
+| 30 | `20261220000800_object_storage_connections.sql` | Tabel server-only `object_storage_connections` (multiple connections, unique `(workspace_id, name)`, RLS `service_role` only, encrypted creds), FK nullable `storage_connection_id` (`ON DELETE RESTRICT`) dan CHECK `'object_storage'` pada `webpushr_campaign_assets` & `webpushr_asset_settings` |
+| 31 | `20261220000900_webpushr_approval_protection.sql` | Kolom proteksi approval (`source_provenance`, `source_approved_fingerprint`, `reviewed_content_fingerprint`, `original_title`/`message`/`target_url`/`image_asset_id`, `review_status`, `reviewed_by`, `reviewed_at`, `review_reason`, `image_review_status`) pada `webpushr_campaigns` + update RPC atomik `claim_webpushr_campaign_schedule()` (9 parameter, blokir `approval_blocked`/`review_required`/`image_review_required`). Draft legacy tidak di-auto-approve. |
+| 32 | `20261220001000_webpushr_schedule_batches.sql` | Tabel server-only `webpushr_schedule_batches` & `webpushr_schedule_batch_items` (RLS `service_role` only, `operation_id` unik, partial unique index reservasi aktif `(campaign_id)` untuk `processing`/`unknown`, flag `submission_started`) + RPC atomik `recompute_webpushr_batch_counters()` & `claim_next_webpushr_batch_item()`. |
+| 24 | `20261220000200_webpushr_campaigns.sql` | Tabel `webpushr_campaigns` (UUID PK, `workspace_id = 'default'`, `planned_at timestamptz`, `timezone`, `audience = 'all_subscribers'`, `status` enum check, nullable `provider_campaign_id`, FK `created_by`/`updated_by -> user_profiles`, `revision uuid`, 2 index, trigger `updated_at`, RLS select-only bagi user aktif; write/delete `service_role` only) |
+| 25 | `20261220000300_webpushr_campaign_assets.sql` | Tabel metadata `webpushr_campaign_assets` (`storage_key` unik tervalidasi, `public_token` unik, `original_filename`, `mime_type='image/webp'`, `width<=500`, `size_bytes<=2MB`, SHA-256 `checksum`, `visibility`, `published_at`, `expires_at`, `deleted_at`, trigger `updated_at`, RLS select-only user aktif) + kolom FK nullable `webpushr_campaigns.image_asset_id` (`ON DELETE SET NULL`). Zero Supabase Storage. |
+| 26 | `20261220000400_webpushr_asset_cleanup.sql` | Kolom lifecycle `orphaned_at`, `deletion_state`, `deletion_error`, `deletion_started_at`, `last_reconciled_at` pada `webpushr_campaign_assets`; kolom `delivered_at` terverifikasi pada `webpushr_campaigns`; tabel server-only `webpushr_asset_settings` & `webpushr_asset_cleanup_runs` (unique partial lock `status='running'`, template `pg_cron` non-aktif). |
+| 27 | `20261220000500_webpushr_supabase_storage.sql` | Bucket privat `webpushr-campaign-images` (`image/webp`, maks `2 MB`, restrictive RLS `anon`/`authenticated`); kolom `storage_provider` (default `'filesystem'` utk record lama) & `storage_bucket` pada `webpushr_campaign_assets`; kolom `storage_provider` (default `'supabase'`) & `last_storage_check_*` pada `webpushr_asset_settings` (ADR-014). |
+| 28 | `20261220000600_webpushr_campaign_scheduling.sql` | Status `scheduling` & `schedule_unknown`, kolom `scheduled_at`/`scheduled_by`/`connection_fingerprint`/`last_schedule_error*` pada `webpushr_campaigns`; tabel server-only `webpushr_campaign_schedule_attempts` & `webpushr_api_rate_limit`; RPC atomik `claim_webpushr_campaign_schedule()` & `claim_webpushr_rate_slot()`. |
+| 29 | `20261220000700_webpushr_campaign_imports.sql` | Metadata impor (`import_batch_id`, `import_row_key`, `source_*`, `remarks`, `image_reference_*`, `imported_at`/`imported_by`) + partial unique index idempotency `(workspace_id, import_batch_id, import_row_key)` pada `webpushr_campaigns`; tabel server-only `webpushr_campaign_import_batches` (RLS `service_role` only). |
 
 ---
 
@@ -98,7 +109,7 @@ erDiagram
   - *Workspace (`authenticated`/`service_role`):* `workspace_records_revision` (`authenticated`, `service_role`), `save_workspace_edits` (`authenticated` saja), `migrate_workspace_snapshot` (`service_role`).
   - *Mailjet (`service_role`):* `commit_mailjet_campaign_sync`.
   - *Klaarin (`service_role`):* `finish_klaarin_task_sync`, `read_klaarin_task_directory`, `trigger_klaarin_daily_sync` (`postgres` + `service_role`), `read_klaarin_cron_status`, `approve_klaarin_project_link`, `unlink_klaarin_project_link`, `register_klaarin_project`.
-- **Triggers (15):** 11× `trg_<table>_updated_at` (termasuk `webpushr_connection`; *`team_members` tidak punya trigger*), `reject_deleted_timeline_activity` (`timeline_rows`), 2× `protect_excel_source` (`timeline_entries`, `timeline_rows`), `protect_last_active_administrator` (`user_profiles`).
+- **Triggers (19):** 15× `trg_<table>_updated_at` (termasuk `webpushr_connection`, `webpushr_campaigns`, `webpushr_campaign_assets`, `webpushr_asset_settings`, & `webpushr_campaign_schedule_attempts`; *`team_members` tidak punya trigger*), `reject_deleted_timeline_activity` (`timeline_rows`), 2× `protect_excel_source` (`timeline_entries`, `timeline_rows`), `protect_last_active_administrator` (`user_profiles`).
 
 ---
 

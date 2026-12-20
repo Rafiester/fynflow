@@ -1,7 +1,7 @@
 # Proposal: Webpushr Integration & Campaign Scheduler
 
-> **Status: Phase 1 (Integration Center Foundation) Implemented — Pending Runtime Verification; Phase 2+ (Campaign Scheduler, Image Pipeline, Delivery Sync) Planned — Not Implemented**
-> Terakhir diperbarui: **2026-12-20** · Untuk dokumentasi teknis Phase 1 yang sudah terimplementasi, lihat [../integrations/WEBPUSHR.md](../integrations/WEBPUSHR.md).
+> **Status: Phase 1 (Integration Center) & Phase 2 (Campaign Management Foundation) Implemented — Pending Runtime Verification; Phase 3+ (Delivery API, Bulk Import, WebP Image Pipeline, Sync) Planned — Not Implemented**
+> Terakhir diperbarui: **2026-12-20** · Dokumentasi implementasi aktual: [../integrations/WEBPUSHR.md](../integrations/WEBPUSHR.md) dan [../features/PUSH_NOTIFICATION_CAMPAIGNS.md](../features/PUSH_NOTIFICATION_CAMPAIGNS.md).
 
 Dokumen ini merangkum kebutuhan owner, aset existing yang dapat digunakan kembali, kandidat desain arsitektur, risiko, serta pertanyaan terbuka sebelum implementasi Webpushr dimulai.
 
