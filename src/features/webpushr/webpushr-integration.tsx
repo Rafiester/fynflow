@@ -19,7 +19,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input, NativeSelect } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { SectionMessage, Toast } from "@/components/ui/feedback";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthSession } from "@/hooks/use-auth-context";
@@ -663,22 +670,25 @@ export function WebpushrWorkspace({
                 <label htmlFor="webpushr-timezone" className="block text-xs font-medium text-foreground">
                   Timezone
                 </label>
-                <NativeSelect
-                  id="webpushr-timezone"
+                <Select
                   value={timezone}
                   disabled={!canConfigure || locked}
-                  className="h-9 w-full"
-                  onChange={(event) => {
+                  onValueChange={(nextTz) => {
                     setPrefError("");
-                    setTimezone(event.target.value);
+                    setTimezone(nextTz);
                   }}
                 >
-                  {timezoneOptions.map((tz) => (
-                    <option key={tz.value} value={tz.value}>
-                      {tz.label}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  <SelectTrigger id="webpushr-timezone" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {timezoneOptions.map((tz) => (
+                      <SelectItem key={tz.value} value={tz.value}>
+                        {tz.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1">
@@ -710,9 +720,14 @@ export function WebpushrWorkspace({
                 <label htmlFor="webpushr-audience" className="block text-xs font-medium text-foreground">
                   Audience
                 </label>
-                <NativeSelect id="webpushr-audience" value={DEFAULT_WEBPUSHR_AUDIENCE} disabled className="h-9 w-full">
-                  <option value={DEFAULT_WEBPUSHR_AUDIENCE}>All Subscribers</option>
-                </NativeSelect>
+                <Select value={DEFAULT_WEBPUSHR_AUDIENCE} disabled>
+                  <SelectTrigger id="webpushr-audience" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={DEFAULT_WEBPUSHR_AUDIENCE}>All Subscribers</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <p className="text-xs text-muted-foreground">

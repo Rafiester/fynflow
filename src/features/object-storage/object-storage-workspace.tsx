@@ -3,22 +3,26 @@
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
-  Eye,
-  EyeOff,
+  ChevronDown,
+  ChevronUp,
+  CircleDashed,
   HardDrive,
   Info,
   KeyRound,
+  LoaderCircle,
   MoreHorizontal,
   Pencil,
   PlugZap,
   Plus,
   Power,
+  RefreshCw,
   Trash2,
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Checkbox,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -34,8 +38,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { SectionMessage, Toast } from "@/components/ui/feedback";
-import { Input, NativeSelect } from "@/components/ui/input";
+import { SectionMessage, Skeleton, Toast } from "@/components/ui/feedback";
+import {
+  FormField,
+  FormSection,
+  Input,
+  PasswordInput,
+} from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { TableViewport } from "@/components/ui/table";
 import { formatTimestampJakarta } from "@/lib/utils/date";
 import { formatBytes } from "@/features/webpushr/images/image-validation";
@@ -49,6 +65,7 @@ import {
   type ObjectStorageConnectionSummary,
   type ObjectStorageErrorCategory,
   type ObjectStorageProvider,
+  type ObjectStorageStageResult,
   type ObjectStorageTestResult,
 } from "./model";
 import { useObjectStorage } from "./use-object-storage";
@@ -77,33 +94,49 @@ function errorCategoryBadgeVariant(category: ObjectStorageErrorCategory) {
   }
 }
 
-function StageRow({
-  label,
-  passed,
-  failed,
-}: {
-  label: string;
-  passed: boolean;
-  failed?: boolean;
-}) {
+type StageStatus = "not_tested" | "testing" | "verified" | "failed" | "not_verified";
+
+function resolveStageStatus(
+  stageKey: keyof ObjectStorageStageResult,
+  result: ObjectStorageTestResult | null,
+  testing: boolean,
+): StageStatus {
+  if (testing) return "testing";
+  if (!result) return "not_tested";
+  if (result.stages[stageKey]) return "verified";
+  if (!result.ok && result.failedStage === stageKey) return "failed";
+  return "not_verified";
+}
+
+function StageRow({ label, status }: { label: string; status: StageStatus }) {
   return (
-    <div className="flex items-center justify-between gap-2 text-xs">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="inline-flex items-center gap-1 font-medium text-foreground">
-        {passed ? (
+    <div className="flex items-center justify-between gap-2 rounded-control border border-border/60 bg-input-bg px-2.5 py-1.5 text-table">
+      <span className="text-text-secondary">{label}</span>
+      <span className="inline-flex items-center gap-1.5 text-[12px] font-medium">
+        {status === "verified" ? (
           <>
             <CheckCircle2 className="size-3.5 text-status-success-icon" aria-hidden="true" />
-            <span>OK</span>
+            <span className="text-status-success-foreground">Verified</span>
           </>
-        ) : failed ? (
+        ) : status === "failed" ? (
           <>
-            <XCircle className="size-3.5 text-destructive" aria-hidden="true" />
-            <span className="text-destructive">Failed</span>
+            <XCircle className="size-3.5 text-status-danger-icon" aria-hidden="true" />
+            <span className="text-status-danger-foreground">Failed</span>
+          </>
+        ) : status === "testing" ? (
+          <>
+            <LoaderCircle className="size-3.5 motion-safe:animate-spin text-link" aria-hidden="true" />
+            <span className="text-link">Testing…</span>
+          </>
+        ) : status === "not_verified" ? (
+          <>
+            <CircleDashed className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <span className="text-muted-foreground">Not verified</span>
           </>
         ) : (
           <>
-            <XCircle className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span className="text-muted-foreground">Not verified</span>
+            <CircleDashed className="size-3.5 text-text-supporting" aria-hidden="true" />
+            <span className="text-helper-text">Not tested</span>
           </>
         )}
       </span>
@@ -111,69 +144,107 @@ function StageRow({
   );
 }
 
-function TestResultPanel({ result }: { result: ObjectStorageTestResult }) {
-  const category =
-    result.diagnostics?.category ?? errorCodeCategory(result.errorCode);
-  const diagParts: string[] = [];
-  if (result.diagnostics?.stage) diagParts.push(`Stage: ${result.diagnostics.stage}`);
-  if (typeof result.diagnostics?.httpStatus === "number") {
-    diagParts.push(`HTTP ${result.diagnostics.httpStatus}`);
+const VERIFICATION_STAGES: { key: keyof ObjectStorageStageResult; label: string }[] = [
+  { key: "connection", label: "Connection" },
+  { key: "authentication", label: "Authentication" },
+  { key: "bucketAccess", label: "Bucket Access" },
+  { key: "read", label: "Read" },
+  { key: "write", label: "Write" },
+  { key: "delete", label: "Delete" },
+];
+
+function VerificationPanel({
+  result,
+  testing = false,
+}: {
+  result: ObjectStorageTestResult | null;
+  testing?: boolean;
+}) {
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+
+  const category = result
+    ? (result.diagnostics?.category ?? errorCodeCategory(result.errorCode))
+    : null;
+  const diagEntries: { label: string; value: string }[] = [];
+  if (result?.diagnostics?.stage) {
+    diagEntries.push({ label: "Failed stage", value: result.diagnostics.stage });
   }
-  if (result.diagnostics?.providerErrorCode) {
-    diagParts.push(`Provider: ${result.diagnostics.providerErrorCode}`);
+  if (typeof result?.diagnostics?.httpStatus === "number") {
+    diagEntries.push({ label: "HTTP status", value: String(result.diagnostics.httpStatus) });
   }
-  if (result.diagnostics?.networkErrorCode) {
-    diagParts.push(`Network: ${result.diagnostics.networkErrorCode}`);
+  if (result?.diagnostics?.providerErrorCode) {
+    diagEntries.push({ label: "Provider code", value: result.diagnostics.providerErrorCode });
+  }
+  if (result?.diagnostics?.networkErrorCode) {
+    diagEntries.push({ label: "Network code", value: result.diagnostics.networkErrorCode });
+  }
+  if (result?.errorCode) {
+    diagEntries.push({ label: "Error code", value: result.errorCode });
   }
 
   return (
-    <div className="space-y-1.5 rounded-panel border border-border bg-muted/25 p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {!result.ok && category ? (
-          <Badge variant={errorCategoryBadgeVariant(category)}>
-            {errorCategoryLabel(category)}
-          </Badge>
-        ) : result.ok ? (
-          <Badge variant="success">Verified</Badge>
-        ) : null}
-        <p className="font-medium text-foreground">{result.message}</p>
-      </div>
-      {diagParts.length > 0 ? (
-        <p className="font-mono text-[11px] text-muted-foreground">
-          {diagParts.join(" · ")}
+    <div className="space-y-2.5 rounded-panel border border-border bg-surface/60 p-3">
+      {result ? (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-start gap-2">
+            {result.ok ? (
+              <Badge variant="success">Verified</Badge>
+            ) : category ? (
+              <Badge variant={errorCategoryBadgeVariant(category)}>
+                {errorCategoryLabel(category)}
+              </Badge>
+            ) : null}
+            <p className="min-w-0 flex-1 text-table font-medium leading-snug text-foreground">
+              {result.message}
+            </p>
+          </div>
+          {!result.ok && diagEntries.length > 0 ? (
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowDiagnostics((prev) => !prev)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-compact text-[12px] font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {showDiagnostics ? (
+                  <ChevronUp className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                )}
+                <span>{showDiagnostics ? "Hide diagnostic details" : "Show diagnostic details"}</span>
+              </button>
+              {showDiagnostics ? (
+                <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-control border border-border bg-input-bg px-3 py-2 text-[12px]">
+                  {diagEntries.map((item) => (
+                    <div key={item.label} className="min-w-0">
+                      <dt className="text-[11px] text-helper-text">{item.label}</dt>
+                      <dd className="truncate font-mono text-[11px] font-medium text-foreground">
+                        {item.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : testing ? (
+        <p className="text-table text-text-secondary">
+          Running endpoint, authentication, bucket access, and probe verification…
         </p>
-      ) : null}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-1">
-        <StageRow
-          label="Connection"
-          passed={result.stages.connection}
-          failed={!result.ok && result.failedStage === "connection"}
-        />
-        <StageRow
-          label="Authentication"
-          passed={result.stages.authentication}
-          failed={!result.ok && result.failedStage === "authentication"}
-        />
-        <StageRow
-          label="Bucket Access"
-          passed={result.stages.bucketAccess}
-          failed={!result.ok && result.failedStage === "bucketAccess"}
-        />
-        <StageRow
-          label="Read"
-          passed={result.stages.read}
-          failed={!result.ok && result.failedStage === "read"}
-        />
-        <StageRow
-          label="Write"
-          passed={result.stages.write}
-          failed={!result.ok && result.failedStage === "write"}
-        />
-        <StageRow
-          label="Delete"
-          passed={result.stages.delete}
-          failed={!result.ok && result.failedStage === "delete"}
-        />
+      ) : (
+        <p className="text-[12px] text-helper-text">
+          Run Test Connection to verify endpoint reachability, credentials, and bucket permissions.
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        {VERIFICATION_STAGES.map((stage) => (
+          <StageRow
+            key={stage.key}
+            label={stage.label}
+            status={resolveStageStatus(stage.key, result, testing)}
+          />
+        ))}
       </div>
     </div>
   );
@@ -187,8 +258,14 @@ export function ObjectStorageWorkspace({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const data = storage.query.data;
+  const isLoading = storage.query.isLoading;
+  const isError = storage.query.isError;
+  const queryError = storage.query.error;
   const connections = data?.connections ?? [];
   const canConfigure = data?.canConfigure ?? false;
+  const databaseReady = data?.databaseReady ?? true;
+  const encryptionConfigured = data?.encryptionConfigured ?? true;
+  const canSaveNewConnection = canConfigure && databaseReady && encryptionConfigured;
 
   const [toast, setToast] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -212,8 +289,6 @@ export function ObjectStorageWorkspace({
   const [forcePathStyle, setForcePathStyle] = useState(true);
   const [accessKeyId, setAccessKeyId] = useState("");
   const [secretAccessKey, setSecretAccessKey] = useState("");
-  const [showAccessKey, setShowAccessKey] = useState(false);
-  const [showSecretKey, setShowSecretKey] = useState(false);
   const [formTestResult, setFormTestResult] = useState<ObjectStorageTestResult | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -250,8 +325,6 @@ export function ObjectStorageWorkspace({
     setForcePathStyle(preset.defaultForcePathStyle);
     setAccessKeyId("");
     setSecretAccessKey("");
-    setShowAccessKey(false);
-    setShowSecretKey(false);
     setFormTestResult(null);
     setFormError(null);
     setFormOpen(true);
@@ -370,6 +443,20 @@ export function ObjectStorageWorkspace({
 
   const activePreset = getObjectStoragePreset(provider);
   const locationLocked = Boolean(editing?.hasAssets);
+  const isTestingDraft = storage.busy === "test_draft";
+  const saveBlockedReason = !editing && !databaseReady
+    ? "Database table public.object_storage_connections is missing. You can still run Test Connection to verify credentials and endpoint reachability."
+    : !editing && !encryptionConfigured
+      ? (
+          <>
+            Set{" "}
+            <code className="font-mono text-[11px]">
+              OBJECT_STORAGE_<wbr />CREDENTIAL_<wbr />ENCRYPTION_KEY
+            </code>{" "}
+            on the server before saving encrypted credentials. Test Connection remains available.
+          </>
+        )
+      : null;
 
   return (
     <div className="space-y-4">
@@ -382,8 +469,8 @@ export function ObjectStorageWorkspace({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-subsection font-semibold text-foreground">Object Storage</h3>
-          <p className="text-xs text-muted-foreground">
-            Manage storage connections for your workspace.
+          <p className="text-support text-helper-text">
+            Manage S3-compatible storage connections for your workspace.
           </p>
         </div>
         {canConfigure ? (
@@ -394,9 +481,48 @@ export function ObjectStorageWorkspace({
         ) : null}
       </div>
 
-      {data && !data.encryptionConfigured && canConfigure ? (
+      {data && !canConfigure ? (
+        <SectionMessage tone="info">
+          Only administrators can add, test, or modify Object Storage connections.
+        </SectionMessage>
+      ) : null}
+
+      {isError ? (
+        <SectionMessage tone="danger" role="alert" className="flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="font-medium">Could not load Object Storage configuration.</p>
+            <p className="text-[12px] opacity-90">
+              {queryError instanceof Error ? queryError.message : "An unexpected error occurred."}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => void storage.query.refetch()}
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            <span>Retry</span>
+          </Button>
+        </SectionMessage>
+      ) : null}
+
+      {data && !databaseReady && canConfigure ? (
         <SectionMessage tone="warning">
-          Set <code className="font-mono text-xs">OBJECT_STORAGE_CREDENTIAL_ENCRYPTION_KEY</code> (32-byte base64) on the server before saving encrypted credentials. Other integrations are unaffected.
+          <p className="font-medium">Database setup required for saving connections.</p>
+          <p className="mt-0.5 text-[12px]">
+            {data.setupError ??
+              "Apply standalone migration 20261221000600_object_storage_standalone.sql before saving connections (no Webpushr tables required). You can still open Add Connection to run Test Connection."}
+          </p>
+        </SectionMessage>
+      ) : null}
+
+      {data && !encryptionConfigured && canConfigure ? (
+        <SectionMessage tone="warning">
+          Set{" "}
+          <code className="font-mono text-[11px]">
+            OBJECT_STORAGE_<wbr />CREDENTIAL_<wbr />ENCRYPTION_KEY
+          </code>{" "}
+          (32-byte base64) on the server before saving encrypted credentials. Other integrations are unaffected.
         </SectionMessage>
       ) : null}
 
@@ -406,11 +532,17 @@ export function ObjectStorageWorkspace({
         </SectionMessage>
       ) : null}
 
-      {connections.length === 0 ? (
+      {isLoading ? (
+        <div className="space-y-2 rounded-panel border border-border bg-card p-6">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+          <Skeleton className="mt-3 h-9 w-36" />
+        </div>
+      ) : !isError && connections.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-panel border border-dashed border-border bg-card px-6 py-12 text-center">
           <HardDrive className="mb-2 size-7 text-muted-foreground" aria-hidden="true" />
-          <p className="text-sm font-medium text-foreground">No storage connections yet.</p>
-          <p className="mt-1 max-w-md text-xs text-muted-foreground">
+          <p className="text-body font-medium text-foreground">No storage connections yet.</p>
+          <p className="mt-1 max-w-md text-support text-helper-text">
             Supabase Storage and Local Filesystem continue to work without an Object Storage connection. Add Altare U3, AWS S3, Cloudflare R2, MinIO, or another S3-compatible bucket when ready.
           </p>
           {canConfigure ? (
@@ -420,10 +552,10 @@ export function ObjectStorageWorkspace({
             </Button>
           ) : null}
         </div>
-      ) : (
+      ) : !isError ? (
         <div className="overflow-hidden rounded-panel border border-border bg-card">
           <TableViewport label="Object Storage connections">
-            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[820px] border-collapse text-left text-table">
               <thead className="border-b border-border bg-surface text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2.5">Connection Name</th>
@@ -445,7 +577,7 @@ export function ObjectStorageWorkspace({
                         {conn.name}
                       </td>
                       <td className="px-3 py-2.5 text-muted-foreground">{preset.shortLabel}</td>
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-foreground">{conn.bucket}</td>
+                      <td className="px-3 py-2.5 font-mono text-[12px] text-foreground">{conn.bucket}</td>
                       <td className="px-3 py-2.5 text-muted-foreground">{conn.region}</td>
                       <td className="px-3 py-2.5">
                         <Badge variant={connectionBadgeVariant(conn.connectionStatus)}>
@@ -466,7 +598,7 @@ export function ObjectStorageWorkspace({
                             </IconButton>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem onSelect={() => setDetailsTarget(conn)} className="gap-2 text-xs">
+                            <DropdownMenuItem onSelect={() => setDetailsTarget(conn)}>
                               <Info className="size-3.5" aria-hidden="true" />
                               <span>View Details</span>
                             </DropdownMenuItem>
@@ -481,12 +613,11 @@ export function ObjectStorageWorkspace({
                                       notify(res.data.result.ok ? "success" : "danger", res.data.result.message);
                                     }
                                   }}
-                                  className="gap-2 text-xs"
                                 >
                                   <PlugZap className="size-3.5" aria-hidden="true" />
                                   <span>Test Connection</span>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => openEditDialog(conn)} className="gap-2 text-xs">
+                                <DropdownMenuItem onSelect={() => openEditDialog(conn)}>
                                   <Pencil className="size-3.5" aria-hidden="true" />
                                   <span>Edit Connection</span>
                                 </DropdownMenuItem>
@@ -498,7 +629,6 @@ export function ObjectStorageWorkspace({
                                     setRotateResult(null);
                                     setCredsTarget(conn);
                                   }}
-                                  className="gap-2 text-xs"
                                 >
                                   <KeyRound className="size-3.5" aria-hidden="true" />
                                   <span>Replace Credentials</span>
@@ -512,7 +642,6 @@ export function ObjectStorageWorkspace({
                                     if (!res.ok) notify("danger", res.error);
                                     else notify("success", conn.enabled ? "Connection disconnected." : "Connection enabled.");
                                   }}
-                                  className="gap-2 text-xs"
                                 >
                                   <Power className="size-3.5" aria-hidden="true" />
                                   <span>{conn.enabled ? "Disconnect" : "Enable"}</span>
@@ -520,7 +649,7 @@ export function ObjectStorageWorkspace({
                                 <DropdownMenuItem
                                   disabled={!conn.canDelete}
                                   onSelect={() => setDeleteTarget(conn)}
-                                  className="gap-2 text-xs text-destructive focus:text-destructive"
+                                  className="text-destructive focus:text-destructive"
                                 >
                                   <Trash2 className="size-3.5" aria-hidden="true" />
                                   <span>Delete Connection</span>
@@ -537,23 +666,26 @@ export function ObjectStorageWorkspace({
             </table>
           </TableViewport>
         </div>
-      )}
+      ) : null}
 
-      {/* Add / Edit Connection Dialog */}
+      {/* Add / Edit Connection Dialog — Reference Implementation */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[88dvh] max-w-[600px] flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="mb-0 shrink-0 border-b border-border px-5 py-4 pr-12">
             <DialogTitle>{editing ? "Edit Storage Connection" : "Add Storage Connection"}</DialogTitle>
-            <DialogDescription className="text-xs">
-              Credentials are encrypted server-side with AES-256-GCM and never sent back to your browser.
+            <DialogDescription className="text-[13px]">
+              Credentials are encrypted server-side with AES-256-GCM and never returned to the browser.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3 text-xs">
+          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5" data-lenis-prevent>
             {formError ? (
               <SectionMessage tone="danger" role="alert">
                 {formError}
               </SectionMessage>
+            ) : null}
+            {saveBlockedReason ? (
+              <SectionMessage tone="warning">{saveBlockedReason}</SectionMessage>
             ) : null}
             {locationLocked ? (
               <SectionMessage tone="info">
@@ -561,182 +693,183 @@ export function ObjectStorageWorkspace({
               </SectionMessage>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="space-y-1 sm:col-span-2">
-                <span className="font-medium text-foreground">Connection Name *</span>
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Altare U3 - FynFlow"
-                  className="h-9"
-                />
-              </label>
+            <FormSection title="Connection Details">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField label="Connection Name" htmlFor="obj-conn-name" required className="sm:col-span-2">
+                  <Input
+                    id="obj-conn-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Altare U3 - FynFlow"
+                  />
+                </FormField>
 
-              <label className="space-y-1">
-                <span className="font-medium text-foreground">Provider *</span>
-                <NativeSelect
-                  value={provider}
-                  disabled={locationLocked}
-                  onChange={(e) => handleProviderChange(e.target.value as ObjectStorageProvider)}
-                  className="h-9 w-full"
-                >
-                  {OBJECT_STORAGE_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-
-              {activePreset.regions.length > 0 ? (
-                <label className="space-y-1">
-                  <span className="font-medium text-foreground">Location</span>
-                  <NativeSelect
-                    value={locationId}
+                <FormField label="Provider" htmlFor="obj-provider" required>
+                  <Select
+                    value={provider}
                     disabled={locationLocked}
-                    onChange={(e) => handleLocationChange(e.target.value)}
-                    className="h-9 w-full"
+                    onValueChange={(v) => handleProviderChange(v as ObjectStorageProvider)}
                   >
-                    {activePreset.regions.map((reg) => (
-                      <option key={reg.id} value={reg.id}>
-                        {reg.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </label>
-              ) : (
-                <label className="space-y-1">
-                  <span className="font-medium text-foreground">Region *</span>
+                    <SelectTrigger id="obj-provider">
+                      <SelectValue placeholder="Select provider" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {OBJECT_STORAGE_PRESETS.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+
+                {activePreset.regions.length > 0 ? (
+                  <FormField label="Location" htmlFor="obj-location">
+                    <Select
+                      value={locationId}
+                      disabled={locationLocked}
+                      onValueChange={handleLocationChange}
+                    >
+                      <SelectTrigger id="obj-location">
+                        <SelectValue placeholder="Select location" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {activePreset.regions.map((reg) => (
+                          <SelectItem key={reg.id} value={reg.id} description={reg.endpoint}>
+                            {reg.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                ) : (
+                  <FormField label="Region" htmlFor="obj-region" required>
+                    <Input
+                      id="obj-region"
+                      value={region}
+                      disabled={locationLocked}
+                      onChange={(e) => setRegion(e.target.value)}
+                      placeholder={activePreset.defaultRegion}
+                    />
+                  </FormField>
+                )}
+
+                <FormField label="Endpoint URL" htmlFor="obj-endpoint" required className="sm:col-span-2">
                   <Input
-                    value={region}
+                    id="obj-endpoint"
+                    value={endpoint}
                     disabled={locationLocked}
-                    onChange={(e) => setRegion(e.target.value)}
-                    placeholder={activePreset.defaultRegion}
-                    className="h-9"
+                    onChange={(e) => setEndpoint(e.target.value)}
+                    placeholder="https://u3-asia.altare.global"
+                    className="font-mono text-table"
                   />
-                </label>
-              )}
+                </FormField>
 
-              <label className="space-y-1 sm:col-span-2">
-                <span className="font-medium text-foreground">Endpoint URL *</span>
-                <Input
-                  value={endpoint}
-                  disabled={locationLocked}
-                  onChange={(e) => setEndpoint(e.target.value)}
-                  placeholder="https://u3-asia.altare.global"
-                  className="h-9 font-mono text-xs"
-                />
-              </label>
+                {activePreset.regions.length > 0 ? (
+                  <FormField label="Signing Region" htmlFor="obj-signing-region" required>
+                    <Input
+                      id="obj-signing-region"
+                      value={region}
+                      disabled={locationLocked}
+                      onChange={(e) => setRegion(e.target.value)}
+                      className="font-mono text-table"
+                    />
+                  </FormField>
+                ) : null}
 
-              {activePreset.regions.length > 0 ? (
-                <label className="space-y-1">
-                  <span className="font-medium text-foreground">Signing Region *</span>
+                <FormField label="Bucket Name" htmlFor="obj-bucket" required>
                   <Input
-                    value={region}
+                    id="obj-bucket"
+                    value={bucket}
                     disabled={locationLocked}
-                    onChange={(e) => setRegion(e.target.value)}
-                    className="h-9 font-mono text-xs"
+                    onChange={(e) => setBucket(e.target.value)}
+                    placeholder="fynflow-assets"
+                    className="font-mono text-table"
                   />
-                </label>
-              ) : null}
+                </FormField>
 
-              <label className="space-y-1">
-                <span className="font-medium text-foreground">Bucket Name *</span>
-                <Input
-                  value={bucket}
-                  disabled={locationLocked}
-                  onChange={(e) => setBucket(e.target.value)}
-                  placeholder="my-bucket-name"
-                  className="h-9 font-mono text-xs"
-                />
-              </label>
+                <FormField
+                  label="Object Prefix"
+                  htmlFor="obj-prefix"
+                  optional
+                  helperText="Optional folder prefix inside the bucket."
+                  className={activePreset.regions.length > 0 ? "sm:col-span-2" : undefined}
+                >
+                  <Input
+                    id="obj-prefix"
+                    value={objectPrefix}
+                    disabled={locationLocked}
+                    onChange={(e) => setObjectPrefix(e.target.value)}
+                    placeholder="fynflow"
+                    className="font-mono text-table"
+                  />
+                </FormField>
 
-              <label className="space-y-1">
-                <span className="font-medium text-foreground">Object Prefix</span>
-                <Input
-                  value={objectPrefix}
-                  disabled={locationLocked}
-                  onChange={(e) => setObjectPrefix(e.target.value)}
-                  placeholder="fynflow"
-                  className="h-9 font-mono text-xs"
-                />
-              </label>
-
-              <label className="inline-flex cursor-pointer items-center gap-2 self-end pb-2 sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={forcePathStyle}
-                  onChange={(e) => setForcePathStyle(e.target.checked)}
-                  className="size-3.5 accent-primary"
-                />
-                <span>Use path-style addressing (recommended for Altare U3, R2, MinIO)</span>
-              </label>
-            </div>
-
-            {!editing ? (
-              <div className="space-y-2.5 border-t border-border pt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Access Credentials
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="space-y-1">
-                    <span className="font-medium text-foreground">Access Key ID *</span>
-                    <div className="relative">
-                      <Input
-                        type={showAccessKey ? "text" : "password"}
-                        value={accessKeyId}
-                        onChange={(e) => setAccessKeyId(e.target.value)}
-                        autoComplete="off"
-                        className="h-9 pr-9 font-mono text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowAccessKey((p) => !p)}
-                        aria-label={showAccessKey ? "Hide access key" : "Show access key"}
-                        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground"
-                      >
-                        {showAccessKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                      </button>
-                    </div>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-foreground">Secret Access Key *</span>
-                    <div className="relative">
-                      <Input
-                        type={showSecretKey ? "text" : "password"}
-                        value={secretAccessKey}
-                        onChange={(e) => setSecretAccessKey(e.target.value)}
-                        autoComplete="off"
-                        className="h-9 pr-9 font-mono text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecretKey((p) => !p)}
-                        aria-label={showSecretKey ? "Hide secret key" : "Show secret key"}
-                        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground"
-                      >
-                        {showSecretKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                      </button>
-                    </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="obj-path-style"
+                    className="inline-flex min-h-target cursor-pointer items-center gap-2.5 text-body text-foreground select-none"
+                  >
+                    <Checkbox
+                      id="obj-path-style"
+                      checked={forcePathStyle}
+                      onCheckedChange={(checked) => setForcePathStyle(checked === true)}
+                    />
+                    <span>Use path-style addressing (recommended for Altare U3, R2, MinIO)</span>
                   </label>
                 </div>
               </div>
+            </FormSection>
+
+            {!editing ? (
+              <FormSection
+                title="Access Credentials"
+                description="Masked by default and never exposed after saving."
+              >
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FormField label="Access Key ID" htmlFor="obj-access-key" required>
+                    <PasswordInput
+                      id="obj-access-key"
+                      value={accessKeyId}
+                      onChange={(e) => setAccessKeyId(e.target.value)}
+                      toggleLabelShow="Show access key"
+                      toggleLabelHide="Hide access key"
+                      placeholder="Paste access key ID"
+                    />
+                  </FormField>
+                  <FormField label="Secret Access Key" htmlFor="obj-secret-key" required>
+                    <PasswordInput
+                      id="obj-secret-key"
+                      value={secretAccessKey}
+                      onChange={(e) => setSecretAccessKey(e.target.value)}
+                      toggleLabelShow="Show secret key"
+                      toggleLabelHide="Hide secret key"
+                      placeholder="Paste secret access key"
+                    />
+                  </FormField>
+                </div>
+              </FormSection>
             ) : null}
 
-            {formTestResult ? <TestResultPanel result={formTestResult} /> : null}
+            {!editing ? (
+              <FormSection title="Connection Verification">
+                <VerificationPanel result={formTestResult} testing={isTestingDraft} />
+              </FormSection>
+            ) : null}
           </div>
 
-          <DialogFooter className="justify-between">
+          <DialogFooter className="mt-0 shrink-0 justify-between bg-dialog-surface px-5 py-3.5">
             <div>
               {!editing ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
+                  loading={isTestingDraft}
                   disabled={Boolean(storage.busy) || !endpoint || !bucket || !accessKeyId || !secretAccessKey}
                   onClick={() => void handleTestDraft()}
                 >
-                  <PlugZap className="size-3.5" aria-hidden="true" />
+                  {!isTestingDraft ? <PlugZap className="size-4" aria-hidden="true" /> : null}
                   <span>Test Connection</span>
                 </Button>
               ) : null}
@@ -747,12 +880,13 @@ export function ObjectStorageWorkspace({
               </Button>
               <Button
                 size="sm"
+                loading={storage.busy === "create" || storage.busy === "update"}
                 disabled={
                   Boolean(storage.busy) ||
                   !name.trim() ||
                   !endpoint.trim() ||
                   !bucket.trim() ||
-                  (!editing && (!accessKeyId.trim() || !secretAccessKey.trim()))
+                  (!editing && (!accessKeyId.trim() || !secretAccessKey.trim() || !canSaveNewConnection))
                 }
                 onClick={() => void handleSaveForm()}
               >
@@ -768,32 +902,30 @@ export function ObjectStorageWorkspace({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Replace Credentials</DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               {credsTarget?.name} · Existing key {credsTarget?.accessKeyMask ?? "not configured"}. Active credentials are preserved if verification fails.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-xs">
-            {rotateError ? <SectionMessage tone="danger">{rotateError}</SectionMessage> : null}
-            <label className="block space-y-1">
-              <span className="font-medium text-foreground">New Access Key ID *</span>
-              <Input
-                type="password"
+          <div className="space-y-4">
+            {rotateError ? <SectionMessage tone="danger" role="alert">{rotateError}</SectionMessage> : null}
+            <FormField label="New Access Key ID" htmlFor="rotate-access-key" required>
+              <PasswordInput
+                id="rotate-access-key"
                 value={rotateKeyId}
                 onChange={(e) => setRotateKeyId(e.target.value)}
-                autoComplete="off"
-                className="h-9 font-mono text-xs"
+                toggleLabelShow="Show new access key"
+                toggleLabelHide="Hide new access key"
               />
-            </label>
-            <label className="block space-y-1">
-              <span className="font-medium text-foreground">New Secret Access Key *</span>
-              <Input
-                type="password"
+            </FormField>
+            <FormField label="New Secret Access Key" htmlFor="rotate-secret-key" required>
+              <PasswordInput
+                id="rotate-secret-key"
                 value={rotateSecret}
                 onChange={(e) => setRotateSecret(e.target.value)}
-                autoComplete="off"
-                className="h-9 font-mono text-xs"
+                toggleLabelShow="Show new secret key"
+                toggleLabelHide="Hide new secret key"
               />
-            </label>
+            </FormField>
             {rotateResult ? (
               <SectionMessage tone={rotateResult.ok ? "success" : "info"}>
                 {rotateResult.message}
@@ -806,6 +938,7 @@ export function ObjectStorageWorkspace({
             </Button>
             <Button
               size="sm"
+              loading={storage.busy === "replace_credentials"}
               disabled={Boolean(storage.busy) || !rotateKeyId.trim() || !rotateSecret.trim()}
               onClick={() => void handleRotateSave()}
             >
@@ -820,75 +953,75 @@ export function ObjectStorageWorkspace({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{detailsTarget?.name}</DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Safe metadata only. Secrets are never exposed to the browser.
             </DialogDescription>
           </DialogHeader>
           {detailsTarget ? (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-table">
               <div>
-                <dt className="text-muted-foreground">Provider</dt>
+                <dt className="text-[12px] text-helper-text">Provider</dt>
                 <dd className="font-medium text-foreground">{getObjectStoragePreset(detailsTarget.provider).label}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Status</dt>
+                <dt className="text-[12px] text-helper-text">Status</dt>
                 <dd className="font-medium text-foreground">{statusBadgeLabel(detailsTarget.connectionStatus)}</dd>
               </div>
               <div className="col-span-2">
-                <dt className="text-muted-foreground">Endpoint</dt>
-                <dd className="break-all font-mono text-[11px] text-foreground">{detailsTarget.endpoint}</dd>
+                <dt className="text-[12px] text-helper-text">Endpoint</dt>
+                <dd className="break-all font-mono text-[12px] text-foreground">{detailsTarget.endpoint}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Bucket</dt>
-                <dd className="font-mono text-[11px] text-foreground">{detailsTarget.bucket}</dd>
+                <dt className="text-[12px] text-helper-text">Bucket</dt>
+                <dd className="font-mono text-[12px] text-foreground">{detailsTarget.bucket}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Region</dt>
+                <dt className="text-[12px] text-helper-text">Region</dt>
                 <dd className="font-medium text-foreground">{detailsTarget.region}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Access Key</dt>
-                <dd className="font-mono text-[11px] text-foreground">{detailsTarget.accessKeyMask ?? "Not set"}</dd>
+                <dt className="text-[12px] text-helper-text">Access Key</dt>
+                <dd className="font-mono text-[12px] text-foreground">{detailsTarget.accessKeyMask ?? "Not set"}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Path-style</dt>
+                <dt className="text-[12px] text-helper-text">Path-style</dt>
                 <dd className="font-medium text-foreground">{detailsTarget.forcePathStyle ? "Enabled" : "Virtual-hosted"}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Referenced Assets</dt>
+                <dt className="text-[12px] text-helper-text">Referenced Assets</dt>
                 <dd className="tabular-nums font-medium text-foreground">{detailsTarget.usage.referencedAssets}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Protected Assets</dt>
+                <dt className="text-[12px] text-helper-text">Protected Assets</dt>
                 <dd className="tabular-nums font-medium text-foreground">{detailsTarget.usage.protectedAssets}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">FynFlow Usage</dt>
+                <dt className="text-[12px] text-helper-text">FynFlow Usage</dt>
                 <dd className="tabular-nums font-medium text-foreground">{formatBytes(detailsTarget.usage.managedBytes)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Active Bindings</dt>
+                <dt className="text-[12px] text-helper-text">Active Bindings</dt>
                 <dd className="font-medium text-foreground">
                   {detailsTarget.usage.usedBy.length > 0 ? detailsTarget.usage.usedBy.join(", ") : "None"}
                 </dd>
               </div>
               {detailsTarget.lastErrorCode ? (
                 <div className="col-span-2 flex flex-wrap items-center gap-2">
-                  <dt className="text-muted-foreground">Last Error</dt>
+                  <dt className="text-[12px] text-helper-text">Last Error</dt>
                   <dd className="flex flex-wrap items-center gap-1.5">
                     {errorCodeCategory(detailsTarget.lastErrorCode) ? (
                       <Badge variant={errorCategoryBadgeVariant(errorCodeCategory(detailsTarget.lastErrorCode)!)}>
                         {errorCategoryLabel(errorCodeCategory(detailsTarget.lastErrorCode)!)}
                       </Badge>
                     ) : null}
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="font-mono text-[12px] text-muted-foreground">
                       {detailsTarget.lastErrorCode}
                     </span>
                   </dd>
                 </div>
               ) : null}
               {detailsTarget.deleteBlockReason ? (
-                <div className="col-span-2 rounded-control border border-border bg-muted/30 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                <div className="col-span-2 rounded-control border border-border bg-muted/30 px-2.5 py-2 text-[12px] text-muted-foreground">
                   Deletion protected: {detailsTarget.deleteBlockReason}
                 </div>
               ) : null}
@@ -907,11 +1040,11 @@ export function ObjectStorageWorkspace({
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Connection Test — {savedTestTarget?.name}</DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Sanitized diagnostic result. Credentials and authorization headers are never logged or displayed.
             </DialogDescription>
           </DialogHeader>
-          {savedTestTarget ? <TestResultPanel result={savedTestTarget.result} /> : null}
+          {savedTestTarget ? <VerificationPanel result={savedTestTarget.result} /> : null}
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setSavedTestTarget(null)}>
               Close
@@ -925,7 +1058,7 @@ export function ObjectStorageWorkspace({
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Delete storage connection?</DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               This removes the saved configuration for <strong>{deleteTarget?.name}</strong> from FynFlow. Physical objects inside the bucket are never deleted.
             </DialogDescription>
           </DialogHeader>

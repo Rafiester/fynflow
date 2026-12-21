@@ -60,7 +60,7 @@ import type {
   WeekBucketNumber,
 } from "@/types/domain";
 import { Button } from "@/components/ui/button";
-import { Input, NativeSelect } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -1349,19 +1349,19 @@ export function MasterTimelineView() {
             />
           </div>
 
-          <NativeSelect
-            aria-label="Filter by project"
-            value={projectFilter}
-            onChange={(e) => setProjectFilter(e.target.value)}
-            className="h-8 max-w-[210px] text-[13px]"
-          >
-            <option value="all">All Projects</option>
-            {timelineProjects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {getDisplayProjectName(p)}
-              </option>
-            ))}
-          </NativeSelect>
+          <Select value={projectFilter} onValueChange={setProjectFilter}>
+            <SelectTrigger aria-label="Filter by project" fieldSize="compact" className="w-[190px] max-w-[210px] text-[13px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Projects</SelectItem>
+              {timelineProjects.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {getDisplayProjectName(p)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
           <Popover>
             <PopoverTrigger asChild>
@@ -1370,7 +1370,7 @@ export function MasterTimelineView() {
                 variant="outline"
                 size="sm"
                 aria-label="Select reporting month range"
-                className="h-8 gap-1.5 rounded-[6px] px-2.5 text-[13px] font-medium tabular-nums"
+                className="h-control-compact min-h-control-compact gap-1.5 rounded-control px-2.5 text-[13px] font-medium tabular-nums"
               >
                 <CalendarRange className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                 <span>{dateRangeDisplay}</span>
@@ -1384,59 +1384,59 @@ export function MasterTimelineView() {
                   <div className="space-y-1">
                     <span className="text-[11px] text-muted-foreground">Start month &amp; year</span>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <NativeSelect
-                        aria-label="Start month"
-                        value={startMonth}
-                        onChange={(e) => setStartMonth(Number(e.target.value))}
-                        className="h-8 text-xs"
-                      >
-                        {MONTH_OPTIONS.map((m) => (
-                          <option key={m.value} value={m.value}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                      <NativeSelect
-                        aria-label="Start year"
-                        value={startYear}
-                        onChange={(e) => setStartYear(Number(e.target.value))}
-                        className="h-8 text-xs"
-                      >
-                        {yearOptions.map((y) => (
-                          <option key={y} value={y}>
-                            {y}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                      <Select value={String(startMonth)} onValueChange={(v) => setStartMonth(Number(v))}>
+                        <SelectTrigger aria-label="Start month" fieldSize="compact" className="text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {MONTH_OPTIONS.map((m) => (
+                            <SelectItem key={m.value} value={String(m.value)}>
+                              {m.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Select value={String(startYear)} onValueChange={(v) => setStartYear(Number(v))}>
+                        <SelectTrigger aria-label="Start year" fieldSize="compact" className="text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {yearOptions.map((y) => (
+                            <SelectItem key={y} value={String(y)}>
+                              {y}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                   <div className="space-y-1">
                     <span className="text-[11px] text-muted-foreground">End month &amp; year</span>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <NativeSelect
-                        aria-label="End month"
-                        value={endMonth}
-                        onChange={(e) => setEndMonth(Number(e.target.value))}
-                        className="h-8 text-xs"
-                      >
-                        {MONTH_OPTIONS.map((m) => (
-                          <option key={m.value} value={m.value}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                      <NativeSelect
-                        aria-label="End year"
-                        value={endYear}
-                        onChange={(e) => setEndYear(Number(e.target.value))}
-                        className="h-8 text-xs"
-                      >
-                        {yearOptions.map((y) => (
-                          <option key={y} value={y}>
-                            {y}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                      <Select value={String(endMonth)} onValueChange={(v) => setEndMonth(Number(v))}>
+                        <SelectTrigger aria-label="End month" fieldSize="compact" className="text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {MONTH_OPTIONS.map((m) => (
+                            <SelectItem key={m.value} value={String(m.value)}>
+                              {m.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Select value={String(endYear)} onValueChange={(v) => setEndYear(Number(v))}>
+                        <SelectTrigger aria-label="End year" fieldSize="compact" className="text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {yearOptions.map((y) => (
+                            <SelectItem key={y} value={String(y)}>
+                              {y}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </div>

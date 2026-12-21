@@ -121,7 +121,7 @@ export function formatShortSectionLabel(section: PricingSection): string {
     case "Website Development Breakdown":
       return "Website Development";
     case "Website Server Hosting & 3rd Party":
-      return "Server & 3rd Party";
+      return "Server & Third Party";
     case "Website Maintenance":
       return "Website Maintenance";
     case "Website Maintenance Breakdown":
@@ -131,6 +131,15 @@ export function formatShortSectionLabel(section: PricingSection): string {
     default:
       return section;
   }
+}
+
+/**
+ * Formats a markup percentage cleanly (e.g. 0 -> "0%", 2.5 -> "2.5%", 12.75 -> "12.75%").
+ */
+export function formatMarkupPct(pct: number): string {
+  if (!Number.isFinite(pct) || pct <= 0) return "0%";
+  const rounded = Math.round(pct * 100) / 100;
+  return `${Number(rounded.toFixed(2))}%`;
 }
 
 /**

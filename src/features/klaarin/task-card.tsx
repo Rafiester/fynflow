@@ -6,13 +6,13 @@ import { ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionMessage } from "@/components/ui/feedback";
+import { Input, NativeSelect, SearchInput } from "@/components/ui/input";
 import { formatTimestampJakarta, JAKARTA_TIMEZONE } from "@/lib/utils/date";
 import { invalidateKlaarinOperationalQueries } from "@/lib/query/cache-invalidation";
 import { klaarinErrorMessage, type KlaarinConnectionSummary } from "./connection-model";
 import { taskPageSize, taskSyncScope, type TaskDirectory, type TaskRun, type TaskSyncScope, type VisibleTask } from "./task-model";
 
 const endpoint = "/api/workspace/klaarin/tasks";
-const field = "min-h-8 min-w-0 rounded-control border border-input bg-background px-2 py-1 text-xs text-foreground [color-scheme:light] dark:[color-scheme:dark]";
 const timestamp = (value: string | null) => value ? formatTimestampJakarta(value) : "—";
 const calendar = new Intl.DateTimeFormat("en-GB", {
   timeZone: JAKARTA_TIMEZONE, year: "numeric", month: "short", day: "2-digit",
@@ -197,20 +197,20 @@ export function KlaarinTaskCard({ accountId, connection, onOpenProjects }: {
         </details>
       )}
 
-      <form onSubmit={sync} className="flex flex-wrap items-end gap-2 border-y border-border py-3 text-xs">
-        <label className="grid min-w-40 gap-1">Synchronization scope
-          <select className={field} value={scopeProject} onChange={(event) => setScopeProject(event.target.value)} disabled={active}>
+      <form onSubmit={sync} className="flex flex-wrap items-end gap-2.5 border-y border-border py-3 text-table">
+        <label className="grid min-w-44 gap-1 text-[12px] font-medium text-label-text">Synchronization scope
+          <NativeSelect fieldSize="compact" className="w-full" value={scopeProject} onChange={(event) => setScopeProject(event.target.value)} disabled={active}>
             <option value="">All mapped projects</option>
             {linked.map((link) => <option key={link.project_id} value={link.project_id}>{link.localName}</option>)}
-          </select>
+          </NativeSelect>
         </label>
-        <label className="grid gap-1">Deadline from (WIB)
-          <input type="date" className={field} value={deadlineFrom} onChange={(event) => setDeadlineFrom(event.target.value)} disabled={active} />
+        <label className="grid gap-1 text-[12px] font-medium text-label-text">Deadline from (WIB)
+          <Input type="date" fieldSize="compact" className="[color-scheme:light] dark:[color-scheme:dark]" value={deadlineFrom} onChange={(event) => setDeadlineFrom(event.target.value)} disabled={active} />
         </label>
-        <label className="grid gap-1">Deadline through (WIB)
-          <input type="date" className={field} value={deadlineTo} min={deadlineFrom || undefined} onChange={(event) => setDeadlineTo(event.target.value)} disabled={active} />
+        <label className="grid gap-1 text-[12px] font-medium text-label-text">Deadline through (WIB)
+          <Input type="date" fieldSize="compact" className="[color-scheme:light] dark:[color-scheme:dark]" value={deadlineTo} min={deadlineFrom || undefined} onChange={(event) => setDeadlineTo(event.target.value)} disabled={active} />
         </label>
-        <Button size="sm" type="submit" loading={active} disabled={!connected || !linked.length || Boolean(savedRun)}>Sync Tasks</Button>
+        <Button size="xs" type="submit" loading={active} disabled={!connected || !linked.length || Boolean(savedRun)}>Sync Tasks</Button>
       </form>
       {active || savedRun ? (
         <div className="space-y-1 text-xs" role="status">
@@ -233,27 +233,27 @@ export function KlaarinTaskCard({ accountId, connection, onOpenProjects }: {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-2 text-xs">
-        <label className="grid min-w-40 flex-1 gap-1">Search task names
-          <input type="search" className={field} maxLength={100} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+      <div className="flex flex-wrap items-end gap-2.5 text-table">
+        <label className="grid min-w-44 flex-1 gap-1 text-[12px] font-medium text-label-text">Search task names
+          <SearchInput fieldSize="compact" maxLength={100} value={search} placeholder="Search tasks…" onChange={(event) => { setSearch(event.target.value); setPage(1); }} onClear={() => { setSearch(""); setPage(1); }} />
         </label>
-        <label className="grid gap-1">Project
-          <select className={field} value={projectId} onChange={(event) => { setProjectId(event.target.value); setStatus(""); setAssigneeId(""); setPage(1); }}>
+        <label className="grid gap-1 text-[12px] font-medium text-label-text">Project
+          <NativeSelect fieldSize="compact" value={projectId} onChange={(event) => { setProjectId(event.target.value); setStatus(""); setAssigneeId(""); setPage(1); }}>
             <option value="">All projects</option>
             {linked.map((link) => <option key={link.project_id} value={link.project_id}>{link.localName}</option>)}
-          </select>
+          </NativeSelect>
         </label>
-        <label className="grid gap-1">Status
-          <select className={field} value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+        <label className="grid gap-1 text-[12px] font-medium text-label-text">Status
+          <NativeSelect fieldSize="compact" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
             <option value="">All statuses</option>
             {data?.statuses.map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
+          </NativeSelect>
         </label>
-        <label className="grid gap-1">Assignee
-          <select className={field} value={assigneeId} onChange={(event) => { setAssigneeId(event.target.value); setPage(1); }}>
+        <label className="grid gap-1 text-[12px] font-medium text-label-text">Assignee
+          <NativeSelect fieldSize="compact" value={assigneeId} onChange={(event) => { setAssigneeId(event.target.value); setPage(1); }}>
             <option value="">All assignees</option>
             {data?.assignees.map(({ id, name }) => <option key={id} value={id}>{name ?? id}</option>)}
-          </select>
+          </NativeSelect>
         </label>
       </div>
 

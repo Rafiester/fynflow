@@ -112,6 +112,19 @@ async function readLocalAll(file: string): Promise<StoredObjectStorageConnection
   }
 }
 
+function isMissingRelationError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const e = error as { code?: unknown; message?: unknown };
+  const code = typeof e.code === "string" ? e.code : "";
+  const msg = typeof e.message === "string" ? e.message.toLowerCase() : "";
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    msg.includes("does not exist") ||
+    msg.includes("could not find the table")
+  );
+}
+
 export async function listRawConnections(
   opts: ObjectStorageStoreOptions,
 ): Promise<StoredObjectStorageConnection[]> {
@@ -125,8 +138,15 @@ export async function listRawConnections(
     .eq("workspace_id", WORKSPACE_ID)
     .order("created_at", { ascending: false });
   if (error) {
+    if (isMissingRelationError(error)) {
+      throw new ObjectStorageError(
+        "Database table public.object_storage_connections is not available yet. Apply standalone migration 20261221000600_object_storage_standalone.sql before saving connections.",
+        503,
+        "migration_required",
+      );
+    }
     throw new ObjectStorageError(
-      "Could not load Object Storage connections. Verify migration 20261220000800.",
+      "Could not load Object Storage connections. Verify standalone migration 20261221000600_object_storage_standalone.sql.",
       503,
       "storage_error",
     );
@@ -339,6 +359,13 @@ export async function createConnectionRecord(
         `A storage connection named "${record.name}" already exists.`,
         409,
         "duplicate_name",
+      );
+    }
+    if (isMissingRelationError(error)) {
+      throw new ObjectStorageError(
+        "Database table public.object_storage_connections is not available yet. Apply standalone migration 20261221000600_object_storage_standalone.sql before saving connections.",
+        503,
+        "migration_required",
       );
     }
     throw new ObjectStorageError("Could not save Object Storage connection.", 500, "storage_error");

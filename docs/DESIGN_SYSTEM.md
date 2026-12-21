@@ -43,9 +43,18 @@ Setiap palet di `src/app/design-tokens.css` mendefinisikan token `foreground`, `
 
 - **Spacing Scale:** `0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80` px (dalam `rem`).
 - **Responsive `--page-gutter`:** `16px` (`<48rem`) → `24px` (`>=48rem`) → `32px` (`>=80rem`).
-- **Border Radius:** `--corner-compact 4px`, `--corner-control 6px`, `--corner-panel 8px`, `--corner-dialog 12px`.
-- **Dimensi Layout:** `--control-compact 32px`, `--control-standard 36px`, `--control-large 40px`, `--target-min 24px`, `--row-standard 40px`, `--shell-header 56px`, `--sidebar-width 248px`, `--sidebar-collapsed 60px`.
-- **Motion:** `control 125ms`, `popover 150ms`, `dialog 180ms`, `layout 200ms`, `--ease-standard: cubic-bezier(0.22, 1, 0.36, 1)`. `prefers-reduced-motion: reduce` menonaktifkan animasi secara global (`globals.css:222`).
+- **Border Radius:** `--corner-compact 4px`, `--corner-control 7px`, `--corner-panel 8px`, `--corner-dropdown 8px`, `--corner-dialog 12px`.
+- **Dimensi Layout:** `--control-compact 34px`, `--control-standard 38px`, `--control-large 44px`, `--control-px 12px`, `--target-min 24px`, `--row-standard 40px`, `--shell-header 56px`, `--sidebar-width 248px`, `--sidebar-collapsed 60px`.
+- **Motion:** `control 125ms`, `popover 150ms`, `dialog 180ms`, `layout 200ms`, `--ease-standard: cubic-bezier(0.22, 1, 0.36, 1)`. `prefers-reduced-motion: reduce` menonaktifkan animasi secara global.
+
+### Token & Primitif Form Global (`src/app/design-tokens.css` & `src/components/ui/`)
+- **Token Semantik Form (Light & Dark):** `--input-bg`, `--input-border`, `--input-border-hover`, `--input-border-focus`, `--input-focus-ring`, `--input-disabled-{bg,border,text}`, `--input-readonly-{bg,border}`, `--input-placeholder`, `--label-text`, `--helper-text`, `--input-error-{border,bg,ring}`, `--input-success-{border,icon}`, `--dropdown-{bg,border,shadow,hover,selected,selected-text}`, `--checkbox-{border,hover-border,accent}`, `--switch-{track,thumb}-bg`.
+- **Focus & Autofill Hygiene (`src/app/globals.css`):** Satu focus border + outer ring `3px` (`--input-focus-ring` / `--input-error-ring`) tanpa double outline browser; `-webkit-autofill` selaras tema Light/Dark; spinner bawaan `input[type="number"]` disembunyikan.
+- **Shared Primitives:**
+  - `src/components/ui/input.tsx`: `fieldClassName`, `Input` (sizes `compact`/`default`/`large`, leading/trailing icon, prefix/suffix, success state), `PasswordInput`, `NumericInput`, `SearchInput` (clear button, Escape clear, loading spinner), `Textarea` (opsional `showCount`), `NativeSelect` (styled `appearance-none` + chevron), `FormField`, `FormSection`.
+  - `src/components/ui/select.tsx`: Radix `Select` (`SelectLabel`, `SelectSeparator`, icon & description per item) + searchable `Combobox` (keyboard navigation Arrow/Enter/Escape, grouping, `aria-controls`).
+  - `src/components/ui/controls.tsx`: Radix `Checkbox` (checked + indeterminate), `RadioGroup`/`RadioGroupItem`, `Switch`, `DropdownMenu`, dan `Popover` berbasis token `--dropdown-*`.
+- **Reference Implementation:** `ObjectStorageWorkspace` (`Add Storage Connection` dialog — `Connection Details`, `Access Credentials`, `Connection Verification` dengan 5 status stage: *Not tested*, *Testing…*, *Verified*, *Failed*, *Not verified* dan expandable diagnostic details).
 
 ---
 

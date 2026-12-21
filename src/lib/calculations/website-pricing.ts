@@ -2,6 +2,18 @@ import type { PricingCatalogItem, PricingSection } from "@/features/pricing/mode
 
 export type PricingBillingBucket = "one_time" | "monthly" | "yearly";
 
+export type PricingFrequency =
+  | { kind: "one_time" }
+  | { kind: "monthly"; months: number }
+  | { kind: "yearly" };
+
+export const FREQUENCY_MONTH_PRESETS = [1, 2, 3, 6, 12] as const;
+
+export const MARKUP_PRESETS = [0, 3, 5, 10, 15, 20, 30] as const;
+
+export const MAX_MARKUP_PCT = 1000;
+export const MAX_CUSTOM_MONTHS = 120;
+
 export interface SelectedPricingLine {
   id: string;
   itemKey: string | null; // null for custom ad-hoc items
@@ -11,58 +23,75 @@ export interface SelectedPricingLine {
   name: string;
   /** Optional custom item description (does not affect calculation). */
   description?: string;
+  /** Original billing model string from Master Pricing (kept immutable). */
   billingModel: string;
+  /** Original billing bucket classified from Master Pricing (kept immutable). */
   billingBucket: PricingBillingBucket;
+  /** Active independent frequency for this simulation line. */
+  frequency: PricingFrequency;
   /** Authoritative price from Master Pricing (never mutated by override). */
   masterUnitPrice: number;
   /** Active override price, or null when using masterUnitPrice. */
   overrideUnitPrice: number | null;
+  /** Independent item quantity (separate from frequency). */
   quantity: number;
+  /** Independent item markup percentage (0–1000, up to 2 decimal places). */
+  markupPct: number;
+  /** Reference price snapshot from when a custom package was saved. */
+  snapshotUnitPrice?: number;
+  /** True when a catalog item referenced by a custom package is no longer in Master Pricing. */
+  masterUnavailable?: boolean;
 }
 
-export interface CalculatorBaseSelection {
-  mode: "none" | "package" | "custom";
-  itemKey: string | null;
-  category: string;
-  name: string;
-  masterUnitPrice: number;
-  overrideUnitPrice: number | null;
-  billingBucket: PricingBillingBucket;
+export interface FrequencyRateInfo {
+  /** Human-readable short table label (e.g. "One-Time", "3 mo", "Yearly"). */
+  shortLabel: string;
+  /** Full period label for dropdown / breakdowns (e.g. "3 Months"). */
+  periodLabel: string;
+  /** Number of periods applied when not pro-rated. */
+  multiplier: number;
+  /** True when a yearly master price is converted to monthly or monthly to yearly. */
+  isConverted: boolean;
+  /** Transparent explanation of any price basis conversion. */
+  conversionNote: string | null;
+  /** Exact base cost for 1 unit (before quantity) in integer IDR. */
+  unitPeriodCost: number;
+}
+
+export interface LinePricingResult {
+  effectiveUnitPrice: number;
+  quantity: number;
+  frequency: PricingFrequency;
+  frequencyInfo: FrequencyRateInfo;
+  baseCost: number;
+  markupPct: number;
+  markupAmount: number;
+  finalSubtotal: number;
 }
 
 export interface BucketSummary {
   bucket: PricingBillingBucket;
   label: string;
-  modalSubtotal: number;
+  baseCost: number;
   markupAmount: number;
   finalTotal: number;
   itemCount: number;
 }
 
 export interface WebsitePricingSummary {
-  baseModal: number;
-  addOnsModal: number;
-  totalModal: number;
-  markupPct: number;
-  markupAmount: number;
+  catalogItemsCost: number;
+  customItemsCost: number;
+  totalCost: number;
+  totalMarkup: number;
   finalPrice: number;
   itemCount: number;
+  lineResults: Record<string, LinePricingResult>;
   buckets: {
     one_time: BucketSummary;
     monthly: BucketSummary;
     yearly: BucketSummary;
   };
 }
-
-export const EMPTY_BASE_SELECTION: CalculatorBaseSelection = {
-  mode: "none",
-  itemKey: null,
-  category: "",
-  name: "",
-  masterUnitPrice: 0,
-  overrideUnitPrice: null,
-  billingBucket: "one_time",
-};
 
 const BUCKET_LABELS: Record<PricingBillingBucket, string> = {
   one_time: "One-Time",
@@ -71,13 +100,25 @@ const BUCKET_LABELS: Record<PricingBillingBucket, string> = {
 };
 
 /**
- * Classifies free-text Excel billing model into deterministic recurring buckets.
+ * Classifies free-text Excel billing model into deterministic billing buckets.
  */
 export function classifyBillingBucket(billingModel: string): PricingBillingBucket {
   const lower = billingModel.trim().toLowerCase();
   if (lower.includes("year") || lower.includes("annual")) return "yearly";
   if (lower.includes("month") || lower.includes("/mo")) return "monthly";
   return "one_time";
+}
+
+/**
+ * Maps Master Pricing billing bucket to the safe default simulation frequency.
+ * Yearly items default to native "yearly" (1× annual price, NEVER ×12).
+ */
+export function defaultFrequencyForBillingBucket(
+  bucket: PricingBillingBucket,
+): PricingFrequency {
+  if (bucket === "monthly") return { kind: "monthly", months: 1 };
+  if (bucket === "yearly") return { kind: "yearly" };
+  return { kind: "one_time" };
 }
 
 /**
@@ -89,11 +130,33 @@ export function toSafeIdr(value: number): number {
 }
 
 /**
+ * Normalizes a markup percentage to 2 decimal places (basis point precision).
+ */
+export function normalizeMarkupPct(markupPct: number): number {
+  if (!Number.isFinite(markupPct) || markupPct <= 0) return 0;
+  const clamped = Math.min(markupPct, MAX_MARKUP_PCT);
+  return Math.round(clamped * 100) / 100;
+}
+
+/**
+ * Parses a raw percentage input string safely ("10", "2.5", "12.75").
+ * Returns null when empty or invalid.
+ */
+export function parseMarkupPctInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!/^\d{1,4}(\.\d{1,2})?$/.test(trimmed)) return null;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < 0 || num > MAX_MARKUP_PCT) return null;
+  return Math.round(num * 100) / 100;
+}
+
+/**
  * Applies markup percentage using basis points (0.01% precision) to avoid floating-point drift.
  */
 export function computeMarkupAmount(modalIdr: number, markupPct: number): number {
   const safeModal = toSafeIdr(modalIdr);
-  const safePct = Number.isFinite(markupPct) && markupPct > 0 ? markupPct : 0;
+  const safePct = normalizeMarkupPct(markupPct);
   const bps = Math.round(safePct * 100);
   if (bps === 0 || safeModal === 0) return 0;
   return Math.round((safeModal * bps) / 10_000);
@@ -106,9 +169,192 @@ export function getEffectiveUnitPrice(
   return toSafeIdr(overrideUnitPrice !== null ? overrideUnitPrice : masterUnitPrice);
 }
 
+export function normalizeFrequency(frequency: PricingFrequency): PricingFrequency {
+  if (frequency.kind === "monthly") {
+    const months = Math.max(
+      1,
+      Math.min(
+        MAX_CUSTOM_MONTHS,
+        Math.trunc(Number.isFinite(frequency.months) ? frequency.months : 1),
+      ),
+    );
+    return { kind: "monthly", months };
+  }
+  return frequency;
+}
+
+export function getFrequencyShortLabel(frequency: PricingFrequency): string {
+  const norm = normalizeFrequency(frequency);
+  if (norm.kind === "one_time") return "One-Time";
+  if (norm.kind === "yearly") return "Yearly";
+  return `${norm.months} mo`;
+}
+
+export function getFrequencyPeriodLabel(frequency: PricingFrequency): string {
+  const norm = normalizeFrequency(frequency);
+  if (norm.kind === "one_time") return "One-Time";
+  if (norm.kind === "yearly") return "Yearly (12 mo)";
+  return norm.months === 1 ? "1 Month" : `${norm.months} Months`;
+}
+
+export function frequencyEquals(a: PricingFrequency, b: PricingFrequency): boolean {
+  const na = normalizeFrequency(a);
+  const nb = normalizeFrequency(b);
+  if (na.kind !== nb.kind) return false;
+  if (na.kind === "monthly" && nb.kind === "monthly") return na.months === nb.months;
+  return true;
+}
+
+/**
+ * Resolves the effective period cost and transparent conversion note for a given
+ * unit price, original Master Pricing bucket, and active simulation frequency.
+ * Prevents double multiplication (e.g. yearly price × 12) and silent conversions.
+ */
+export function resolveFrequencyRate(input: {
+  masterBillingBucket: PricingBillingBucket;
+  unitPrice: number;
+  frequency: PricingFrequency;
+}): FrequencyRateInfo {
+  const unitPrice = toSafeIdr(input.unitPrice);
+  const freq = normalizeFrequency(input.frequency);
+
+  if (freq.kind === "one_time") {
+    return {
+      shortLabel: "One-Time",
+      periodLabel: "One-Time",
+      multiplier: 1,
+      isConverted: false,
+      conversionNote: null,
+      unitPeriodCost: unitPrice,
+    };
+  }
+
+  if (freq.kind === "yearly") {
+    if (input.masterBillingBucket === "yearly") {
+      return {
+        shortLabel: "Yearly",
+        periodLabel: "Yearly (12 mo)",
+        multiplier: 1,
+        isConverted: false,
+        conversionNote: null,
+        unitPeriodCost: unitPrice,
+      };
+    }
+    if (input.masterBillingBucket === "monthly") {
+      return {
+        shortLabel: "Yearly",
+        periodLabel: "Yearly (12 mo)",
+        multiplier: 12,
+        isConverted: true,
+        conversionNote: "Monthly rate × 12 months",
+        unitPeriodCost: unitPrice * 12,
+      };
+    }
+    return {
+      shortLabel: "Yearly",
+      periodLabel: "Yearly (12 mo)",
+      multiplier: 1,
+      isConverted: false,
+      conversionNote: null,
+      unitPeriodCost: unitPrice,
+    };
+  }
+
+  const months = freq.months;
+  const shortLabel = `${months} mo`;
+  const periodLabel = months === 1 ? "1 Month" : `${months} Months`;
+
+  if (input.masterBillingBucket === "yearly") {
+    if (months === 12) {
+      return {
+        shortLabel,
+        periodLabel,
+        multiplier: 1,
+        isConverted: true,
+        conversionNote: "12 mo equals 1× annual rate (no ×12 multiplication).",
+        unitPeriodCost: unitPrice,
+      };
+    }
+    const proRated = Math.round((unitPrice * months) / 12);
+    return {
+      shortLabel,
+      periodLabel,
+      multiplier: 1,
+      isConverted: true,
+      conversionNote: `Pro-rated from yearly rate: (annual price ÷ 12) × ${months} mo`,
+      unitPeriodCost: proRated,
+    };
+  }
+
+  return {
+    shortLabel,
+    periodLabel,
+    multiplier: months,
+    isConverted: false,
+    conversionNote: null,
+    unitPeriodCost: unitPrice * months,
+  };
+}
+
+/**
+ * Computes exact integer-IDR pricing for a single item.
+ * - Base Cost = effective unit-period cost × quantity
+ * - Markup Amount = round(Base Cost × markupPct)
+ * - Final Subtotal = Base Cost + Markup Amount
+ */
+export function calculateLinePricing(input: {
+  masterUnitPrice: number;
+  overrideUnitPrice: number | null;
+  quantity: number;
+  masterBillingBucket: PricingBillingBucket;
+  frequency: PricingFrequency;
+  markupPct: number;
+}): LinePricingResult {
+  const effectiveUnitPrice = getEffectiveUnitPrice(
+    input.masterUnitPrice,
+    input.overrideUnitPrice,
+  );
+  const quantity = Math.max(
+    1,
+    Math.trunc(Number.isFinite(input.quantity) ? input.quantity : 1),
+  );
+  const frequency = normalizeFrequency(input.frequency);
+  const frequencyInfo = resolveFrequencyRate({
+    masterBillingBucket: input.masterBillingBucket,
+    unitPrice: effectiveUnitPrice,
+    frequency,
+  });
+  const baseCost = toSafeIdr(frequencyInfo.unitPeriodCost * quantity);
+  const markupPct = normalizeMarkupPct(input.markupPct);
+  const markupAmount = computeMarkupAmount(baseCost, markupPct);
+
+  return {
+    effectiveUnitPrice,
+    quantity,
+    frequency,
+    frequencyInfo,
+    baseCost,
+    markupPct,
+    markupAmount,
+    finalSubtotal: baseCost + markupAmount,
+  };
+}
+
+/**
+ * Maps active frequency into display breakdown bucket (one_time / monthly / yearly).
+ */
+export function frequencyToBreakdownBucket(
+  frequency: PricingFrequency,
+): PricingBillingBucket {
+  if (frequency.kind === "monthly") return "monthly";
+  if (frequency.kind === "yearly") return "yearly";
+  return "one_time";
+}
+
 /**
  * Adds a Master Pricing catalog item to the selected list without creating duplicates.
- * If the itemKey already exists, increments its quantity by 1.
+ * If the itemKey already exists, increments its quantity by 1 and preserves existing
+ * frequency, price override, and markup configuration.
  */
 export function addCatalogItemToLines(
   lines: readonly SelectedPricingLine[],
@@ -123,6 +369,7 @@ export function addCatalogItemToLines(
       idx === existingIdx ? { ...line, quantity: line.quantity + 1 } : line,
     );
   }
+  const billingBucket = classifyBillingBucket(item.billingModel);
   return [
     ...lines,
     {
@@ -133,66 +380,31 @@ export function addCatalogItemToLines(
       category: item.category,
       name: item.scope,
       billingModel: item.billingModel,
-      billingBucket: classifyBillingBucket(item.billingModel),
+      billingBucket,
+      frequency: defaultFrequencyForBillingBucket(billingBucket),
       masterUnitPrice: toSafeIdr(item.modalPrice),
       overrideUnitPrice: null,
       quantity: 1,
+      markupPct: 0,
     },
   ];
 }
 
-function normalizeOverlapText(value: string): string {
-  return value.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
 /**
- * Detects selected add-ons that may duplicate the selected Base Website Package
- * (e.g., selecting "Landing Page" as base AND adding "Landing Page" from Development Breakdown).
- */
-export function findBasePackageOverlaps(
-  base: CalculatorBaseSelection,
-  lines: readonly SelectedPricingLine[],
-): SelectedPricingLine[] {
-  if (base.mode !== "package") return [];
-  const baseCat = normalizeOverlapText(base.category);
-  const baseName = normalizeOverlapText(base.name);
-  if (!baseCat) return [];
-
-  return lines.filter((line) => {
-    if (line.isCustom) return false;
-    const lineCat = normalizeOverlapText(line.category);
-    const lineName = normalizeOverlapText(line.name);
-    if (lineCat === baseCat) return true;
-    // Also detect exact scope match between Development Package and Development Breakdown.
-    if (
-      line.section === "Website Development Breakdown" &&
-      lineName.length > 0 &&
-      baseName.includes(lineName)
-    ) {
-      return true;
-    }
-    return false;
-  });
-}
-
-/**
- * Pure realtime pricing calculation engine.
- * - Total Modal = Base Package + Σ (Effective Item Price × Quantity)
- * - Markup Amount = Total Modal × Markup % (integer basis points)
- * - Final Price = Total Modal + Markup Amount
- * Separates One-Time, Monthly, and Yearly buckets accurately.
+ * Pure realtime per-item pricing calculation engine (NO base package, NO global markup).
+ * - Total Cost = Σ Line Base Cost
+ * - Total Markup = Σ Line Markup (integer rounded per line first)
+ * - Final Project Price = Total Cost + Total Markup === Σ displayed Final Subtotals
  */
 export function calculateWebsitePricing(input: {
-  base: CalculatorBaseSelection;
   lines: readonly SelectedPricingLine[];
-  markupPct: number;
 }): WebsitePricingSummary {
-  const safeMarkupPct =
-    Number.isFinite(input.markupPct) && input.markupPct >= 0
-      ? Math.round(input.markupPct * 100) / 100
-      : 0;
-
-  const bucketModal: Record<PricingBillingBucket, number> = {
+  const bucketCost: Record<PricingBillingBucket, number> = {
+    one_time: 0,
+    monthly: 0,
+    yearly: 0,
+  };
+  const bucketMarkup: Record<PricingBillingBucket, number> = {
     one_time: 0,
     monthly: 0,
     yearly: 0,
@@ -203,35 +415,44 @@ export function calculateWebsitePricing(input: {
     yearly: 0,
   };
 
-  let baseModal = 0;
-  if (input.base.mode !== "none") {
-    baseModal = getEffectiveUnitPrice(
-      input.base.masterUnitPrice,
-      input.base.overrideUnitPrice,
-    );
-    bucketModal[input.base.billingBucket] += baseModal;
-    bucketCount[input.base.billingBucket] += 1;
-  }
+  const lineResults: Record<string, LinePricingResult> = {};
+  let catalogItemsCost = 0;
+  let customItemsCost = 0;
+  let totalMarkup = 0;
 
-  let addOnsModal = 0;
   for (const line of input.lines) {
-    const qty = Math.max(1, Math.trunc(Number.isFinite(line.quantity) ? line.quantity : 1));
-    const unit = getEffectiveUnitPrice(line.masterUnitPrice, line.overrideUnitPrice);
-    const subtotal = unit * qty;
-    addOnsModal += subtotal;
-    bucketModal[line.billingBucket] += subtotal;
-    bucketCount[line.billingBucket] += 1;
+    const res = calculateLinePricing({
+      masterUnitPrice: line.masterUnitPrice,
+      overrideUnitPrice: line.overrideUnitPrice,
+      quantity: line.quantity,
+      masterBillingBucket: line.billingBucket,
+      frequency: line.frequency,
+      markupPct: line.markupPct,
+    });
+    lineResults[line.id] = res;
+
+    if (line.isCustom) {
+      customItemsCost += res.baseCost;
+    } else {
+      catalogItemsCost += res.baseCost;
+    }
+    totalMarkup += res.markupAmount;
+
+    const bucket = frequencyToBreakdownBucket(res.frequency);
+    bucketCost[bucket] += res.baseCost;
+    bucketMarkup[bucket] += res.markupAmount;
+    bucketCount[bucket] += 1;
   }
 
   const makeBucket = (bucket: PricingBillingBucket): BucketSummary => {
-    const modalSubtotal = toSafeIdr(bucketModal[bucket]);
-    const markupAmount = computeMarkupAmount(modalSubtotal, safeMarkupPct);
+    const cost = toSafeIdr(bucketCost[bucket]);
+    const markup = toSafeIdr(bucketMarkup[bucket]);
     return {
       bucket,
       label: BUCKET_LABELS[bucket],
-      modalSubtotal,
-      markupAmount,
-      finalTotal: modalSubtotal + markupAmount,
+      baseCost: cost,
+      markupAmount: markup,
+      finalTotal: cost + markup,
       itemCount: bucketCount[bucket],
     };
   };
@@ -242,20 +463,16 @@ export function calculateWebsitePricing(input: {
     yearly: makeBucket("yearly"),
   };
 
-  const totalModal = baseModal + addOnsModal;
-  const markupAmount =
-    buckets.one_time.markupAmount +
-    buckets.monthly.markupAmount +
-    buckets.yearly.markupAmount;
+  const totalCost = catalogItemsCost + customItemsCost;
 
   return {
-    baseModal,
-    addOnsModal,
-    totalModal,
-    markupPct: safeMarkupPct,
-    markupAmount,
-    finalPrice: totalModal + markupAmount,
-    itemCount: (input.base.mode !== "none" ? 1 : 0) + input.lines.length,
+    catalogItemsCost,
+    customItemsCost,
+    totalCost,
+    totalMarkup,
+    finalPrice: totalCost + totalMarkup,
+    itemCount: input.lines.length,
+    lineResults,
     buckets,
   };
 }

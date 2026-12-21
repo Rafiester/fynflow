@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { PricingCatalogItem } from "@/features/pricing/model";
 import {
   addCatalogItemToLines,
+  calculateLinePricing,
   calculateWebsitePricing,
   classifyBillingBucket,
   computeMarkupAmount,
-  EMPTY_BASE_SELECTION,
-  findBasePackageOverlaps,
+  defaultFrequencyForBillingBucket,
+  parseMarkupPctInput,
+  resolveFrequencyRate,
   type SelectedPricingLine,
 } from "./website-pricing";
 
@@ -32,267 +34,220 @@ function makeCatalogItem(
   };
 }
 
-describe("Phase 10.2 Website Pricing calculation engine", () => {
-  it("classifies billing buckets accurately", () => {
-    expect(classifyBillingBucket("One-Time")).toBe("one_time");
-    expect(classifyBillingBucket("One-Time Setup")).toBe("one_time");
-    expect(classifyBillingBucket("Per Integration")).toBe("one_time");
-    expect(classifyBillingBucket("Add-On (per language)")).toBe("one_time");
-    expect(classifyBillingBucket("Monthly")).toBe("monthly");
-    expect(classifyBillingBucket("Monthly (Est.)")).toBe("monthly");
-    expect(classifyBillingBucket("Yearly")).toBe("yearly");
-    expect(classifyBillingBucket("Annual Retainer")).toBe("yearly");
-  });
-
-  it("returns zero totals for empty simulation with default 0% markup", () => {
-    const res = calculateWebsitePricing({
-      base: EMPTY_BASE_SELECTION,
-      lines: [],
-      markupPct: 0,
-    });
-    expect(res.totalModal).toBe(0);
-    expect(res.markupAmount).toBe(0);
-    expect(res.finalPrice).toBe(0);
-    expect(res.itemCount).toBe(0);
-  });
-
-  it("prevents duplicate catalog items by incrementing quantity and keeps master price immutable", () => {
-    const item = makeCatalogItem();
-    const first = addCatalogItemToLines([], item, () => "line-1");
-    expect(first).toHaveLength(1);
-    expect(first[0]?.quantity).toBe(1);
-
-    const second = addCatalogItemToLines(first, item, () => "line-2");
-    expect(second).toHaveLength(1);
-    expect(second[0]?.quantity).toBe(2);
-    expect(second[0]?.masterUnitPrice).toBe(7_000_000);
-    expect(item.modalPrice).toBe(7_000_000);
-  });
-
-  it("separates one-time, monthly, and yearly totals with exact integer markup and overrides", () => {
+describe("Website Pricing calculation engine (Phase 10.7.4)", () => {
+  it("passes the exact per-item acceptance test with zero base package", () => {
     const lines: SelectedPricingLine[] = [
       {
-        id: "l1",
-        itemKey: "dev::seo",
+        id: "uiux",
+        itemKey: "dev::uiux",
         isCustom: false,
         section: "Website Development Breakdown",
-        category: "Technical SEO",
-        name: "On-page SEO",
+        category: "Website UI/UX Design",
+        name: "UI/UX Design",
         billingModel: "One-Time",
         billingBucket: "one_time",
-        masterUnitPrice: 8_400_000,
-        overrideUnitPrice: 8_000_000, // Overridden!
-        quantity: 2,
-      },
-      {
-        id: "l2",
-        itemKey: "3rd::aws",
-        isCustom: false,
-        section: "Website Server Hosting & 3rd Party",
-        category: "AWS Storage",
-        name: "(ST) 128 GB",
-        billingModel: "Monthly",
-        billingBucket: "monthly",
-        masterUnitPrice: 220_686,
-        overrideUnitPrice: null,
-        quantity: 3,
-      },
-      {
-        id: "l3",
-        itemKey: null,
-        isCustom: true,
-        section: "Custom Item",
-        category: "Custom",
-        name: "SSL Domain Bundle",
-        billingModel: "Yearly",
-        billingBucket: "yearly",
-        masterUnitPrice: 1_500_000,
+        frequency: { kind: "one_time" },
+        masterUnitPrice: 10_500_000,
         overrideUnitPrice: null,
         quantity: 1,
+        markupPct: 10,
+      },
+      {
+        id: "3d",
+        itemKey: "dev::3d",
+        isCustom: false,
+        section: "Website Development Breakdown",
+        category: "3D / 360 Web Experience",
+        name: "3D Experience",
+        billingModel: "One-Time",
+        billingBucket: "one_time",
+        frequency: { kind: "one_time" },
+        masterUnitPrice: 24_500_000,
+        overrideUnitPrice: null,
+        quantity: 1,
+        markupPct: 15,
+      },
+      {
+        id: "fe",
+        itemKey: "mp::fe",
+        isCustom: false,
+        section: "Man Power Pricing",
+        category: "Front End",
+        name: "Front End Developer",
+        billingModel: "Monthly",
+        billingBucket: "monthly",
+        frequency: { kind: "monthly", months: 3 },
+        masterUnitPrice: 12_500_000,
+        overrideUnitPrice: null,
+        quantity: 2,
+        markupPct: 5,
+      },
+      {
+        id: "maint",
+        itemKey: "maint::std",
+        isCustom: false,
+        section: "Website Maintenance",
+        category: "Maintenance Standard",
+        name: "Standard Maintenance",
+        billingModel: "Monthly",
+        billingBucket: "monthly",
+        frequency: { kind: "monthly", months: 6 },
+        masterUnitPrice: 7_000_000,
+        overrideUnitPrice: null,
+        quantity: 1,
+        markupPct: 3,
       },
     ];
 
-    const res = calculateWebsitePricing({
-      base: {
-        mode: "package",
-        itemKey: "pkg::landing",
-        category: "Landing Page",
-        name: "Landing Page",
-        masterUnitPrice: 10_500_000,
-        overrideUnitPrice: null,
-        billingBucket: "one_time",
-      },
-      lines,
-      markupPct: 12.5,
-    });
+    const summary = calculateWebsitePricing({ lines });
 
-    // One-Time modal: 10,500,000 + (8,000,000 * 2) = 26,500,000
-    expect(res.buckets.one_time.modalSubtotal).toBe(26_500_000);
-    expect(res.buckets.one_time.markupAmount).toBe(3_312_500);
-    expect(res.buckets.one_time.finalTotal).toBe(29_812_500);
+    expect(summary.lineResults.uiux?.finalSubtotal).toBe(11_550_000);
+    expect(summary.lineResults["3d"]?.finalSubtotal).toBe(28_175_000);
+    expect(summary.lineResults.fe?.finalSubtotal).toBe(78_750_000);
+    expect(summary.lineResults.maint?.finalSubtotal).toBe(43_260_000);
 
-    // Monthly modal: 220,686 * 3 = 662,058
-    expect(res.buckets.monthly.modalSubtotal).toBe(662_058);
-    expect(res.buckets.monthly.markupAmount).toBe(Math.round((662_058 * 1250) / 10_000));
+    expect(summary.totalCost).toBe(152_000_000);
+    expect(summary.totalMarkup).toBe(9_735_000);
+    expect(summary.finalPrice).toBe(161_735_000);
 
-    // Yearly modal: 1,500,000
-    expect(res.buckets.yearly.modalSubtotal).toBe(1_500_000);
-    expect(res.buckets.yearly.markupAmount).toBe(187_500);
-
-    expect(res.baseModal).toBe(10_500_000);
-    expect(res.addOnsModal).toBe(18_162_058);
-    expect(res.totalModal).toBe(28_662_058);
-    expect(res.finalPrice).toBe(res.totalModal + res.markupAmount);
+    const sumOfDisplayed = lines.reduce(
+      (acc, l) => acc + (summary.lineResults[l.id]?.finalSubtotal ?? 0),
+      0,
+    );
+    expect(summary.finalPrice).toBe(sumOfDisplayed);
   });
 
-  it("avoids floating-point drift on decimal markup percentages (0%, 3%, 10%, 30%, decimals)", () => {
-    expect(computeMarkupAmount(10_500_000, 0)).toBe(0);
-    expect(computeMarkupAmount(10_500_000, 3)).toBe(315_000);
-    expect(computeMarkupAmount(10_500_000, 10)).toBe(1_050_000);
-    expect(computeMarkupAmount(10_500_000, 30)).toBe(3_150_000);
-    expect(computeMarkupAmount(100, 30)).toBe(30);
-    expect(computeMarkupAmount(10_500_000, 15.75)).toBe(1_653_750);
+  it("classifies billing buckets and prevents multiplying yearly prices by 12", () => {
+    expect(classifyBillingBucket("One-Time")).toBe("one_time");
+    expect(classifyBillingBucket("Per Integration")).toBe("one_time");
+    expect(classifyBillingBucket("Add-On (per model)")).toBe("one_time");
+    expect(classifyBillingBucket("Monthly")).toBe("monthly");
+    expect(classifyBillingBucket("Yearly")).toBe("yearly");
+
+    expect(defaultFrequencyForBillingBucket("one_time")).toEqual({ kind: "one_time" });
+    expect(defaultFrequencyForBillingBucket("monthly")).toEqual({ kind: "monthly", months: 1 });
+    expect(defaultFrequencyForBillingBucket("yearly")).toEqual({ kind: "yearly" });
+
+    const yearlyDefault = resolveFrequencyRate({
+      masterBillingBucket: "yearly",
+      unitPrice: 350_000,
+      frequency: { kind: "yearly" },
+    });
+    expect(yearlyDefault.unitPeriodCost).toBe(350_000);
+    expect(yearlyDefault.isConverted).toBe(false);
+
+    const yearlyAs12Mo = resolveFrequencyRate({
+      masterBillingBucket: "yearly",
+      unitPrice: 350_000,
+      frequency: { kind: "monthly", months: 12 },
+    });
+    expect(yearlyAs12Mo.unitPeriodCost).toBe(350_000);
+    expect(yearlyAs12Mo.isConverted).toBe(true);
+
+    const yearlyAs6Mo = resolveFrequencyRate({
+      masterBillingBucket: "yearly",
+      unitPrice: 350_000,
+      frequency: { kind: "monthly", months: 6 },
+    });
+    expect(yearlyAs6Mo.unitPeriodCost).toBe(175_000);
+    expect(yearlyAs6Mo.isConverted).toBe(true);
+  });
+
+  it("supports decimal markup percentages and custom month durations with basis-point precision", () => {
+    expect(parseMarkupPctInput("0")).toBe(0);
+    expect(parseMarkupPctInput("2.5")).toBe(2.5);
+    expect(parseMarkupPctInput("12.75")).toBe(12.75);
+    expect(parseMarkupPctInput("")).toBeNull();
+    expect(parseMarkupPctInput("-5")).toBeNull();
+    expect(parseMarkupPctInput("12.345")).toBeNull();
+
+    expect(computeMarkupAmount(10_500_000, 12.75)).toBe(1_338_750);
     expect(computeMarkupAmount(220_686, 12.5)).toBe(27_586);
-    expect(computeMarkupAmount(1_000_000, -10)).toBe(0);
-  });
 
-  it("detects potential double counting between base package and development breakdown add-ons", () => {
-    const base = {
-      mode: "package" as const,
-      itemKey: "website-development-package::landing-page::one-page-website",
-      category: "Landing Page",
-      name: "Landing Page — One Page Website (Campaign, Event, Product Launch)",
-      masterUnitPrice: 10_500_000,
-      overrideUnitPrice: null,
-      billingBucket: "one_time" as const,
-    };
-    const breakdownLp = makeCatalogItem({
-      itemKey: "website-development-breakdown::landing-page::one-page-website",
-      section: "Website Development Breakdown",
-      category: "Landing Page",
-      scope: "One Page Website (Campaign, Event, Product Launch)",
-      modalPrice: 10_500_000,
-    });
-    const seo = makeCatalogItem({
-      itemKey: "website-development-breakdown::technical-seo::on-page",
-      category: "Technical SEO Setup",
-      scope: "On-page SEO",
-      modalPrice: 8_400_000,
-    });
-    let lines = addCatalogItemToLines([], breakdownLp, () => "o1");
-    lines = addCatalogItemToLines(lines, seo, () => "o2");
-
-    const overlaps = findBasePackageOverlaps(base, lines);
-    expect(overlaps.map((o) => o.id)).toEqual(["o1"]);
-  });
-
-  it("matches Phase 10.7 acceptance scenario: two monthly manpower items at 0% and 3% markup", () => {
-    const pm: SelectedPricingLine = {
-      id: "mp-pm",
-      itemKey: "man-power-pricing::project-manager::pm",
-      isCustom: false,
-      section: "Man Power Pricing",
-      category: "Project Manager",
-      name: "Project Manager allocation",
-      billingModel: "Monthly",
-      billingBucket: "monthly",
-      masterUnitPrice: 14_000_000,
-      overrideUnitPrice: null,
-      quantity: 1,
-    };
-    const uiux: SelectedPricingLine = {
-      id: "mp-uiux",
-      itemKey: "man-power-pricing::ui-ux::uiux",
-      isCustom: false,
-      section: "Man Power Pricing",
-      category: "UI/UX",
-      name: "UI/UX Designer allocation",
-      billingModel: "Monthly",
-      billingBucket: "monthly",
-      masterUnitPrice: 10_500_000,
-      overrideUnitPrice: null,
-      quantity: 1,
-    };
-
-    const atZero = calculateWebsitePricing({
-      base: EMPTY_BASE_SELECTION,
-      lines: [pm, uiux],
-      markupPct: 0,
-    });
-    expect(atZero.buckets.one_time.itemCount).toBe(0);
-    expect(atZero.buckets.yearly.itemCount).toBe(0);
-    expect(atZero.buckets.monthly.modalSubtotal).toBe(24_500_000);
-    expect(atZero.buckets.monthly.markupAmount).toBe(0);
-    expect(atZero.buckets.monthly.finalTotal).toBe(24_500_000);
-
-    const atThree = calculateWebsitePricing({
-      base: EMPTY_BASE_SELECTION,
-      lines: [pm, uiux],
-      markupPct: 3,
-    });
-    expect(atThree.buckets.monthly.modalSubtotal).toBe(24_500_000);
-    expect(atThree.buckets.monthly.markupAmount).toBe(735_000);
-    expect(atThree.buckets.monthly.finalTotal).toBe(25_235_000);
-  });
-
-  it("keeps mixed billing periods strictly separated (Company Profile, PM, UI/UX, Domain)", () => {
-    const res = calculateWebsitePricing({
-      base: {
-        mode: "package",
-        itemKey: "pkg::company-profile",
-        category: "Company Profile",
-        name: "Company Profile — Multi-page corporate website with CMS",
-        masterUnitPrice: 35_000_000,
+    for (const months of [4, 5, 7, 8, 9, 18, 24, 36]) {
+      const res = calculateLinePricing({
+        masterUnitPrice: 1_000_000,
         overrideUnitPrice: null,
-        billingBucket: "one_time",
-      },
+        quantity: 2,
+        masterBillingBucket: "monthly",
+        frequency: { kind: "monthly", months },
+        markupPct: 2.5,
+      });
+      expect(res.baseCost).toBe(1_000_000 * 2 * months);
+      expect(res.markupAmount).toBe(Math.round((res.baseCost * 250) / 10_000));
+    }
+  });
+
+  it("separates custom items and catalog items accurately with zero double counting", () => {
+    const summary = calculateWebsitePricing({
       lines: [
         {
-          id: "pm",
-          itemKey: "mp::pm",
-          isCustom: false,
-          section: "Man Power Pricing",
-          category: "Project Manager",
-          name: "PM",
+          id: "c1",
+          itemKey: null,
+          isCustom: true,
+          section: "Custom Item",
+          category: "Custom",
+          name: "API Integration",
           billingModel: "Monthly",
           billingBucket: "monthly",
-          masterUnitPrice: 14_000_000,
+          frequency: { kind: "monthly", months: 4 },
+          masterUnitPrice: 3_333_333,
           overrideUnitPrice: null,
           quantity: 1,
+          markupPct: 7.5,
         },
         {
-          id: "uiux",
-          itemKey: "mp::uiux",
-          isCustom: false,
-          section: "Man Power Pricing",
-          category: "UI/UX",
-          name: "UI/UX",
-          billingModel: "Monthly",
-          billingBucket: "monthly",
-          masterUnitPrice: 10_500_000,
-          overrideUnitPrice: null,
-          quantity: 1,
-        },
-        {
-          id: "domain",
-          itemKey: "3rd::domain",
+          id: "aws",
+          itemKey: "3rd::aws",
           isCustom: false,
           section: "Website Server Hosting & 3rd Party",
-          category: "Domain (.com / .co.id)",
-          name: "Domain Registration & Annual Renewal",
-          billingModel: "Yearly",
-          billingBucket: "yearly",
-          masterUnitPrice: 350_000,
+          category: "AWS Server",
+          name: "Production instance",
+          billingModel: "Monthly",
+          billingBucket: "monthly",
+          frequency: { kind: "monthly", months: 12 },
+          masterUnitPrice: 500_000,
           overrideUnitPrice: null,
-          quantity: 1,
+          quantity: 2,
+          markupPct: 20,
         },
       ],
-      markupPct: 3,
     });
 
-    expect(res.buckets.one_time.finalTotal).toBe(36_050_000);
-    expect(res.buckets.monthly.finalTotal).toBe(25_235_000);
-    expect(res.buckets.yearly.finalTotal).toBe(360_500);
-    expect(res.finalPrice).toBe(36_050_000 + 25_235_000 + 360_500);
+    expect(summary.customItemsCost).toBe(13_333_332);
+    expect(summary.catalogItemsCost).toBe(12_000_000);
+    expect(summary.totalCost).toBe(25_333_332);
+    expect(summary.finalPrice).toBe(summary.totalCost + summary.totalMarkup);
+    expect(
+      summary.buckets.one_time.finalTotal +
+        summary.buckets.monthly.finalTotal +
+        summary.buckets.yearly.finalTotal,
+    ).toBe(summary.finalPrice);
+  });
+
+  it("preserves existing frequency, markup, and price override on duplicate catalog add", () => {
+    const item = makeCatalogItem({ billingModel: "Monthly", modalPrice: 5_000_000 });
+    let lines = addCatalogItemToLines([], item, () => "line-1");
+    lines = lines.map((l) => ({
+      ...l,
+      frequency: { kind: "monthly" as const, months: 6 },
+      overrideUnitPrice: 4_500_000,
+      markupPct: 12.5,
+    }));
+
+    lines = addCatalogItemToLines(lines, item, () => "line-2");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.quantity).toBe(2);
+    expect(lines[0]?.frequency).toEqual({ kind: "monthly", months: 6 });
+    expect(lines[0]?.overrideUnitPrice).toBe(4_500_000);
+    expect(lines[0]?.markupPct).toBe(12.5);
+  });
+
+  it("returns zero totals for an empty Start from Scratch estimate", () => {
+    const empty = calculateWebsitePricing({ lines: [] });
+    expect(empty.totalCost).toBe(0);
+    expect(empty.totalMarkup).toBe(0);
+    expect(empty.finalPrice).toBe(0);
+    expect(empty.itemCount).toBe(0);
   });
 });

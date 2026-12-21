@@ -18,6 +18,9 @@ export interface ObjectStorageListResponse {
   encryptionConfigured: boolean;
   signingConfigured: boolean;
   canConfigure: boolean;
+  databaseReady?: boolean;
+  setupErrorCode?: string | null;
+  setupError?: string | null;
 }
 
 async function readJson<T>(response: Response): Promise<T> {

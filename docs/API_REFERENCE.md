@@ -45,6 +45,8 @@
 | 33 | `/api/workspace/webpushr/reports/reconciliation` | `GET`, `POST`, `DELETE` | Local loopback / Active (`GET`: all roles; `POST`/`DELETE`: `administrator` & `project_manager` + Origin check, Zod `.strict()`, `expectedRevision` `409`) | `nodejs` |
 | 34 | `/api/workspace/pricing` | `GET` | Local loopback / Active (all roles; `Cache-Control: private, no-store`, returns catalog items + `lastBatch`) | `nodejs` |
 | 35 | `/api/workspace/pricing/import` | `POST` | Local loopback / `administrator` only (+ Origin check; multipart `.xlsx` `<= 8 MiB`, `mode: preview\|commit`, atomic replace) | `nodejs` / `30s` |
+| 36 | `/api/workspace/pricing/packages` | `GET`, `POST` | Local loopback / Active user (owner-scoped; list & create reusable custom packages, `Cache-Control: private, no-store`, atomic RPC) | `nodejs` |
+| 37 | `/api/workspace/pricing/packages/[packageId]` | `GET`, `PATCH`, `DELETE` | Local loopback / Owner active user (`update`, `rename`, `duplicate`, `delete`; Origin check) | `nodejs` |
 
 ---
 

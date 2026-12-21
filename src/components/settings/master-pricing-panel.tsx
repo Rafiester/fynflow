@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, FileSpreadsheet, Search, Upload } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,7 +15,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SectionMessage, Skeleton, Toast } from "@/components/ui/feedback";
-import { Input, NativeSelect } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DataTable } from "@/components/ui/table";
 import { ReportEmptyState } from "@/components/shared/reporting-tools";
 import { formatTimestampJakarta } from "@/lib/utils/date";
@@ -212,35 +219,30 @@ export function MasterPricingPanel({ isAdmin }: { isAdmin: boolean }) {
         </div>
 
         {/* Section filter & search toolbar */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="relative min-w-[220px] flex-1 max-w-sm">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              aria-label="Search pricing catalog"
-              placeholder="Search category, scope, or billing model…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-8"
-            />
-          </div>
-          <NativeSelect
-            aria-label="Filter by pricing section"
-            value={sectionFilter}
-            onChange={(e) => setSectionFilter(e.target.value)}
-            className="w-full sm:w-72"
-          >
-            <option value="all">
-              All Categories ({catalogQuery.data?.items.length ?? 0})
-            </option>
-            {PRICING_SECTIONS.map((sec) => (
-              <option key={sec} value={sec}>
-                {sec} ({catalogQuery.data?.countsBySection[sec] ?? 0})
-              </option>
-            ))}
-          </NativeSelect>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
+          <SearchInput
+            aria-label="Search pricing catalog"
+            placeholder="Search category, scope, or billing model…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch("")}
+            wrapperClassName="min-w-[220px] flex-1 max-w-sm"
+          />
+          <Select value={sectionFilter} onValueChange={setSectionFilter}>
+            <SelectTrigger aria-label="Filter by pricing section" className="w-full sm:w-72">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">
+                All Categories ({catalogQuery.data?.items.length ?? 0})
+              </SelectItem>
+              {PRICING_SECTIONS.map((sec) => (
+                <SelectItem key={sec} value={sec}>
+                  {sec} ({catalogQuery.data?.countsBySection[sec] ?? 0})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         {catalogQuery.isError ? (

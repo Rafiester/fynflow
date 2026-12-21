@@ -3,7 +3,6 @@
 import { Avatar } from "@/components/ui/avatar";
 import { SectionMessage } from "@/components/ui/feedback";
 import { DataTable, SortableTableHeader, TableViewport, type SortDirection } from "@/components/ui/table";
-import { SearchInput } from "@/components/ui/input";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   KeyRound,
@@ -29,7 +28,14 @@ import type { UserProfile, UserRole } from "@/types/domain";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input, NativeSelect } from "@/components/ui/input";
+import { FormField, Input, SearchInput } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -379,7 +385,8 @@ export function UserManagementView() {
           placeholder="Search users…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full sm:w-64"
+          onClear={() => setSearch("")}
+          wrapperClassName="w-full sm:w-64"
         />
 
         <Button
@@ -626,14 +633,8 @@ export function UserManagementView() {
           <DialogHeader>
             <DialogTitle>Add User</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleInviteUser} className="space-y-3">
-            <div className="space-y-1">
-              <label
-                htmlFor="invite-full-name"
-                className="block text-[11px] font-medium"
-              >
-                Full Name
-              </label>
+          <form onSubmit={handleInviteUser} className="space-y-4">
+            <FormField label="Full Name" htmlFor="invite-full-name" required>
               <Input
                 id="invite-full-name"
                 placeholder="Jane Doe"
@@ -641,15 +642,9 @@ export function UserManagementView() {
                 onChange={(e) => setInviteName(e.target.value)}
                 disabled={inviting}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1">
-              <label
-                htmlFor="invite-email"
-                className="block text-[11px] font-medium"
-              >
-                Email Address
-              </label>
+            <FormField label="Email Address" htmlFor="invite-email" required>
               <Input
                 id="invite-email"
                 type="email"
@@ -658,27 +653,24 @@ export function UserManagementView() {
                 onChange={(e) => setInviteEmail(e.target.value)}
                 disabled={inviting}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1">
-              <label
-                htmlFor="invite-role"
-                className="block text-[11px] font-medium"
-              >
-                Role
-              </label>
-              <NativeSelect
-                id="invite-role"
-                className="w-full"
+            <FormField label="Role" htmlFor="invite-role" required>
+              <Select
                 value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value as UserRole)}
+                onValueChange={(v) => setInviteRole(v as UserRole)}
                 disabled={inviting}
               >
-                <option value="administrator">Administrator</option>
-                <option value="project_manager">Project Manager</option>
-                <option value="management_viewer">Viewer</option>
-              </NativeSelect>
-            </div>
+                <SelectTrigger id="invite-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="administrator">Administrator</SelectItem>
+                  <SelectItem value="project_manager">Project Manager</SelectItem>
+                  <SelectItem value="management_viewer">Viewer</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
 
             {inviteError ? (
               <p role="alert" className="text-xs text-error">
@@ -712,41 +704,32 @@ export function UserManagementView() {
           <DialogHeader>
             <DialogTitle>Edit User</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSaveEdit} className="space-y-3">
-            <div className="space-y-1">
-              <label
-                htmlFor="edit-user-name"
-                className="block text-[11px] font-medium"
-              >
-                Full Name
-              </label>
+          <form onSubmit={handleSaveEdit} className="space-y-4">
+            <FormField label="Full Name" htmlFor="edit-user-name" required>
               <Input
                 id="edit-user-name"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 disabled={savingEdit}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1">
-              <label
-                htmlFor="edit-user-role"
-                className="block text-[11px] font-medium"
-              >
-                Role
-              </label>
-              <NativeSelect
-                id="edit-user-role"
-                className="w-full"
+            <FormField label="Role" htmlFor="edit-user-role" required>
+              <Select
                 value={editRole}
-                onChange={(e) => setEditRole(e.target.value as UserRole)}
+                onValueChange={(v) => setEditRole(v as UserRole)}
                 disabled={savingEdit || currentUser?.id === editTarget?.id}
               >
-                <option value="administrator">Administrator</option>
-                <option value="project_manager">Project Manager</option>
-                <option value="management_viewer">Viewer</option>
-              </NativeSelect>
-            </div>
+                <SelectTrigger id="edit-user-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="administrator">Administrator</SelectItem>
+                  <SelectItem value="project_manager">Project Manager</SelectItem>
+                  <SelectItem value="management_viewer">Viewer</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
 
             {editError ? (
               <p role="alert" className="text-xs text-error">

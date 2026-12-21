@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
 import { useReportingStore } from "@/hooks/use-reporting-store";
 import { plainDocument } from "@/features/excel/parser-boundary";
 import { sanitizeRichTextHtml } from "@/lib/utils/sanitize-html";
@@ -374,7 +375,7 @@ export function CompactCellPopover({
 
             {editingComment && !readOnly ? (
               <div className="space-y-1.5">
-                <textarea
+                <Textarea
                   rows={3}
                   autoFocus
                   aria-label="Cell comment"
@@ -387,7 +388,7 @@ export function CompactCellPopover({
                     }
                   }}
                   placeholder="Write a cell note or activity comment..."
-                  className="w-full rounded-control border border-input bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="min-h-18 px-2.5 py-1.5 text-xs"
                 />
                 <div className="flex justify-end gap-1.5">
                   <Button

@@ -210,6 +210,12 @@ export async function GET(request: NextRequest) {
   const access = await resolveAccess(request);
   if (access.denied) return access.denied;
 
+  const baseMeta = {
+    encryptionConfigured: isObjectStorageEncryptionConfigured(),
+    signingConfigured: true,
+    canConfigure: canConfigureIntegrations(access.role),
+  };
+
   try {
     const { connections, activeWebpushrConnectionId } = await buildSafeSummaries(
       access.isLocal,
@@ -217,12 +223,23 @@ export async function GET(request: NextRequest) {
     return jsonResponse({
       connections,
       activeWebpushrConnectionId,
-      encryptionConfigured: isObjectStorageEncryptionConfigured(),
-      signingConfigured: true,
-      canConfigure: canConfigureIntegrations(access.role),
+      ...baseMeta,
+      databaseReady: true,
+      setupErrorCode: null,
+      setupError: null,
     });
   } catch (err) {
     const safe = safeError(err);
+    if (safe.code === "migration_required" || safe.code === "configuration_required") {
+      return jsonResponse({
+        connections: [],
+        activeWebpushrConnectionId: null,
+        ...baseMeta,
+        databaseReady: false,
+        setupErrorCode: safe.code,
+        setupError: safe.message,
+      });
+    }
     return jsonResponse({ error: safe.message, code: safe.code }, safe.status);
   }
 }

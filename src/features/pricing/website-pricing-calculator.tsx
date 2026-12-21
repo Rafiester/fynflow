@@ -2,8 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Calculator, CheckCircle2, RefreshCw, SlidersHorizontal, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  BookmarkPlus,
+  Calculator,
+  CheckCircle2,
+  FilePlus,
+  Layers,
+  RefreshCw,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/controls";
 import {
@@ -25,23 +35,27 @@ import {
 import {
   addCatalogItemToLines,
   calculateWebsitePricing,
-  classifyBillingBucket,
-  EMPTY_BASE_SELECTION,
-  findBasePackageOverlaps,
-  toSafeIdr,
-  type CalculatorBaseSelection,
+  frequencyToBreakdownBucket,
   type SelectedPricingLine,
 } from "@/lib/calculations/website-pricing";
-import { AddItemsDrawer } from "./components/add-items-drawer";
-import { BasePackageSelector } from "./components/base-package-selector";
+import {
+  hydratePackageLines,
+  linesToPackageItems,
+  type CustomPackageRecord,
+  type PackagePriceChange,
+  type PackageUnavailableItem,
+} from "./packages-model";
+import { AddItemsModal } from "./components/add-items-modal";
 import {
   CustomItemDialog,
   type CustomItemDraft,
 } from "./components/custom-item-dialog";
-import { PricingEmptyState } from "./components/pricing-empty-state";
-import { getLineDisplayText } from "./components/pricing-format";
+import { formatCompactIdr, getLineDisplayText } from "./components/pricing-format";
 import { MobilePricingSummary, PricingSummary } from "./components/pricing-summary";
+import { SavePackageDialog } from "./components/save-package-dialog";
 import { SelectedItemsTable } from "./components/selected-items-table";
+import { StartingScreen } from "./components/starting-screen";
+import { UsePackageDialog } from "./components/use-package-dialog";
 
 const BASE_PACKAGE_SECTION: PricingSection = "Website Development Package";
 const ADDON_SECTIONS = PRICING_SECTIONS.filter((s) => s !== BASE_PACKAGE_SECTION);
@@ -53,21 +67,35 @@ interface ToastNotice {
 }
 
 /**
- * Redesigned Website Pricing Calculator workspace (Phase 10.7).
- * Atlassian-inspired 70/30 layout with searchable base package picker, dynamic selected items
- * table, slide-over Add Items drawer, Custom Item modal, and single sticky Pricing Summary.
+ * Website Pricing Calculator (Phase 10.7.4).
+ * Replaces built-in Excel base packages with Start from Scratch / Reusable Custom Packages
+ * and a centered Add Items modal.
  */
 export function WebsitePricingCalculator() {
-  const [base, setBase] = useState<CalculatorBaseSelection>(EMPTY_BASE_SELECTION);
+  const queryClient = useQueryClient();
+
+  // Workspace mode: null shows the compact two-option starting screen (no Pricing Summary yet).
+  const [workspaceMode, setWorkspaceMode] = useState<"none" | "scratch" | "package">("none");
+  const [estimateName, setEstimateName] = useState("Untitled Estimate");
+  const [activePackage, setActivePackage] = useState<CustomPackageRecord | null>(null);
   const [lines, setLines] = useState<SelectedPricingLine[]>([]);
-  const [markupPctInput, setMarkupPctInput] = useState("0");
+  const [isDirty, setIsDirty] = useState(false);
+
+  // Master Pricing sync notices when loading a saved package
+  const [priceChanges, setPriceChanges] = useState<PackagePriceChange[]>([]);
+  const [unavailableItems, setUnavailableItems] = useState<PackageUnavailableItem[]>([]);
 
   // Transient UI states
-  const [packagePickerOpen, setPackagePickerOpen] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [addItemsOpen, setAddItemsOpen] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [editingCustomLine, setEditingCustomLine] = useState<SelectedPricingLine | null>(null);
+  const [usePackageOpen, setUsePackageOpen] = useState(false);
+  const [savePackageOpen, setSavePackageOpen] = useState(false);
+  const [savePackageBusy, setSavePackageBusy] = useState(false);
+  const [savePackageError, setSavePackageError] = useState<string | null>(null);
+  const [pkgActionBusy, setPkgActionBusy] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [pendingLeaveAction, setPendingLeaveAction] = useState<"new" | "change_package" | null>(null);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [highlightedIds, setHighlightedIds] = useState<Set<string>>(() => new Set());
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -121,36 +149,38 @@ export function WebsitePricingCalculator() {
     },
   });
 
+  const packagesQuery = useQuery<{ packages: CustomPackageRecord[] }>({
+    queryKey: ["pricing-custom-packages"],
+    staleTime: 15_000,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const res = await fetch("/api/workspace/pricing/packages", {
+        signal,
+        cache: "no-store",
+      });
+      const body = (await res.json().catch(() => null)) as
+        | { packages?: CustomPackageRecord[]; error?: string }
+        | null;
+      if (!res.ok || !body) {
+        throw new Error(body?.error ?? "Could not load saved custom packages.");
+      }
+      return { packages: body.packages ?? [] };
+    },
+  });
+
   const allItems = useMemo(
     () => catalogQuery.data?.items ?? [],
     [catalogQuery.data?.items],
   );
-  const packageItems = useMemo(
-    () => allItems.filter((i) => i.section === BASE_PACKAGE_SECTION),
-    [allItems],
-  );
+  // Keep only the 49 individual catalog items (exclude the 9 default Excel packages).
   const catalogAddOnItems = useMemo(
     () => allItems.filter((i) => i.section !== BASE_PACKAGE_SECTION),
     [allItems],
   );
 
-  const parsedMarkupPct = useMemo(() => {
-    const n = Number(markupPctInput);
-    return Number.isFinite(n) && n >= 0 ? n : 0;
-  }, [markupPctInput]);
-
   const summary = useMemo(
-    () => calculateWebsitePricing({ base, lines, markupPct: parsedMarkupPct }),
-    [base, lines, parsedMarkupPct],
-  );
-
-  const overlappingLines = useMemo(
-    () => findBasePackageOverlaps(base, lines),
-    [base, lines],
-  );
-  const overlapIds = useMemo(
-    () => new Set(overlappingLines.map((l) => l.id)),
-    [overlappingLines],
+    () => calculateWebsitePricing({ lines }),
+    [lines],
   );
 
   const existingQtyByKey = useMemo(() => {
@@ -163,31 +193,50 @@ export function WebsitePricingCalculator() {
     return map;
   }, [lines]);
 
-  function handleSelectBasePackage(pkg: PricingCatalogItem) {
-    setBase({
-      mode: "package",
-      itemKey: pkg.itemKey,
-      category: pkg.category,
-      name: `${pkg.category} — ${pkg.scope}`,
-      masterUnitPrice: toSafeIdr(pkg.modalPrice),
-      overrideUnitPrice: null,
-      billingBucket: classifyBillingBucket(pkg.billingModel),
-    });
+  function startScratchWorkspace() {
+    setWorkspaceMode("scratch");
+    setActivePackage(null);
+    setEstimateName("Untitled Estimate");
+    setLines([]);
+    setPriceChanges([]);
+    setUnavailableItems([]);
+    setIsDirty(false);
   }
 
-  function handleSelectCustomBase() {
-    setBase({
-      mode: "custom",
-      itemKey: null,
-      category: "Custom Development",
-      name: "Custom Website Development",
-      masterUnitPrice: 0,
-      overrideUnitPrice: 0,
-      billingBucket: "one_time",
-    });
+  function applyLoadedPackage(pkg: CustomPackageRecord) {
+    const hydrated = hydratePackageLines(
+      pkg,
+      catalogAddOnItems,
+      () => crypto.randomUUID(),
+    );
+    setWorkspaceMode("package");
+    setActivePackage(pkg);
+    setEstimateName(pkg.name);
+    setLines(hydrated.lines);
+    setPriceChanges(hydrated.priceChanges);
+    setUnavailableItems(hydrated.unavailableItems);
+    setIsDirty(false);
+    showToast(`Loaded package "${pkg.name}".`);
   }
 
-  function handleAddSelectedFromDrawer(
+  function requestLeaveWorkspace(action: "new" | "change_package") {
+    if (isDirty && lines.length > 0) {
+      setPendingLeaveAction(action);
+      return;
+    }
+    if (action === "new") {
+      setWorkspaceMode("none");
+      setActivePackage(null);
+      setLines([]);
+      setPriceChanges([]);
+      setUnavailableItems([]);
+      setIsDirty(false);
+    } else {
+      setUsePackageOpen(true);
+    }
+  }
+
+  function handleAddSelectedFromModal(
     selections: { item: PricingCatalogItem; quantity: number }[],
   ) {
     if (selections.length === 0) return;
@@ -216,6 +265,7 @@ export function WebsitePricingCalculator() {
       return next;
     });
 
+    setIsDirty(true);
     flashRows(touchedIds);
     showToast(
       `Added ${selections.length} ${selections.length === 1 ? "item" : "items"} to estimate.`,
@@ -223,11 +273,12 @@ export function WebsitePricingCalculator() {
   }
 
   function handleSaveCustomItem(draft: CustomItemDraft, editingId: string | null) {
+    const bucket = frequencyToBreakdownBucket(draft.frequency);
     const billingModel =
-      draft.billingBucket === "monthly"
-        ? "Monthly"
-        : draft.billingBucket === "yearly"
-          ? "Yearly"
+      draft.frequency.kind === "yearly"
+        ? "Yearly"
+        : draft.frequency.kind === "monthly"
+          ? "Monthly"
           : "One-Time";
 
     if (editingId) {
@@ -238,15 +289,18 @@ export function WebsitePricingCalculator() {
                 ...l,
                 name: draft.name,
                 description: draft.description,
-                billingBucket: draft.billingBucket,
+                billingBucket: bucket,
                 billingModel,
+                frequency: draft.frequency,
                 masterUnitPrice: draft.unitPrice,
                 overrideUnitPrice: null,
                 quantity: draft.quantity,
+                markupPct: draft.markupPct,
               }
             : l,
         ),
       );
+      setIsDirty(true);
       flashRows([editingId]);
       showToast(`Updated "${draft.name}".`);
       return;
@@ -264,12 +318,15 @@ export function WebsitePricingCalculator() {
         name: draft.name,
         description: draft.description,
         billingModel,
-        billingBucket: draft.billingBucket,
+        billingBucket: bucket,
+        frequency: draft.frequency,
         masterUnitPrice: draft.unitPrice,
         overrideUnitPrice: null,
         quantity: draft.quantity,
+        markupPct: draft.markupPct,
       },
     ]);
+    setIsDirty(true);
     flashRows([newId]);
     showToast(`Added custom item "${draft.name}".`);
   }
@@ -282,6 +339,7 @@ export function WebsitePricingCalculator() {
     const { title } = getLineDisplayText(removed);
 
     setLines((prev) => prev.filter((l) => l.id !== id));
+    setIsDirty(true);
     showToast(`Removed "${title}".`, () => {
       setLines((curr) => {
         if (curr.some((l) => l.id === removed.id)) return curr;
@@ -294,27 +352,159 @@ export function WebsitePricingCalculator() {
   }
 
   function handleReset() {
-    setBase(EMPTY_BASE_SELECTION);
     setLines([]);
-    setMarkupPctInput("0");
+    setPriceChanges([]);
+    setUnavailableItems([]);
+    setIsDirty(false);
     setConfirmReset(false);
     setToast(null);
   }
 
-  // State 1: Loading skeleton matching 70/30 layout
+  async function handleSavePackageSubmit(payload: {
+    mode: "create" | "update";
+    name: string;
+    description: string;
+  }): Promise<boolean> {
+    setSavePackageBusy(true);
+    setSavePackageError(null);
+    const items = linesToPackageItems(lines);
+    try {
+      if (payload.mode === "update" && activePackage) {
+        const res = await fetch(
+          `/api/workspace/pricing/packages/${activePackage.id}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "update",
+              name: payload.name,
+              description: payload.description || null,
+              items,
+            }),
+          },
+        );
+        const body = (await res.json().catch(() => null)) as {
+          package?: CustomPackageRecord;
+          error?: string;
+        } | null;
+        if (!res.ok || !body?.package) {
+          setSavePackageError(body?.error ?? "Could not update package.");
+          return false;
+        }
+        setActivePackage(body.package);
+        setWorkspaceMode("package");
+        setIsDirty(false);
+        await queryClient.invalidateQueries({ queryKey: ["pricing-custom-packages"] });
+        showToast(`Updated package "${body.package.name}".`);
+        return true;
+      }
+
+      const res = await fetch("/api/workspace/pricing/packages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: payload.name,
+          description: payload.description || null,
+          items,
+        }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        package?: CustomPackageRecord;
+        error?: string;
+      } | null;
+      if (!res.ok || !body?.package) {
+        setSavePackageError(body?.error ?? "Could not save package.");
+        return false;
+      }
+      setActivePackage(body.package);
+      setWorkspaceMode("package");
+      setIsDirty(false);
+      await queryClient.invalidateQueries({ queryKey: ["pricing-custom-packages"] });
+      showToast(`Saved package "${body.package.name}".`);
+      return true;
+    } catch {
+      setSavePackageError("Could not reach the server to save package.");
+      return false;
+    } finally {
+      setSavePackageBusy(false);
+    }
+  }
+
+  async function handleRenamePackage(
+    pkg: CustomPackageRecord,
+    nextName: string,
+  ): Promise<boolean> {
+    setPkgActionBusy(true);
+    try {
+      const res = await fetch(`/api/workspace/pricing/packages/${pkg.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "rename", name: nextName }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        package?: CustomPackageRecord;
+      } | null;
+      if (!res.ok || !body?.package) return false;
+      if (activePackage?.id === pkg.id) setActivePackage(body.package);
+      await queryClient.invalidateQueries({ queryKey: ["pricing-custom-packages"] });
+      showToast(`Renamed package to "${body.package.name}".`);
+      return true;
+    } finally {
+      setPkgActionBusy(false);
+    }
+  }
+
+  async function handleDuplicatePackage(pkg: CustomPackageRecord): Promise<boolean> {
+    setPkgActionBusy(true);
+    try {
+      const res = await fetch(`/api/workspace/pricing/packages/${pkg.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "duplicate" }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        package?: CustomPackageRecord;
+      } | null;
+      if (!res.ok || !body?.package) return false;
+      await queryClient.invalidateQueries({ queryKey: ["pricing-custom-packages"] });
+      showToast(`Duplicated "${pkg.name}".`);
+      return true;
+    } finally {
+      setPkgActionBusy(false);
+    }
+  }
+
+  async function handleDeletePackage(pkg: CustomPackageRecord): Promise<boolean> {
+    setPkgActionBusy(true);
+    try {
+      const res = await fetch(`/api/workspace/pricing/packages/${pkg.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) return false;
+      if (activePackage?.id === pkg.id) {
+        setActivePackage(null);
+        setWorkspaceMode("scratch");
+      }
+      await queryClient.invalidateQueries({ queryKey: ["pricing-custom-packages"] });
+      showToast(`Deleted package "${pkg.name}".`);
+      return true;
+    } finally {
+      setPkgActionBusy(false);
+    }
+  }
+
   if (catalogQuery.isLoading) {
     return (
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_348px]">
-        <div className="space-y-5">
-          <Skeleton className="h-20" />
-          <Skeleton className="h-64" />
+      <div className="mx-auto max-w-2xl space-y-4 py-8">
+        <Skeleton className="mx-auto h-7 w-56" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
         </div>
-        <Skeleton className="h-72" />
       </div>
     );
   }
 
-  // State 2: Load error with Retry action
   if (catalogQuery.isError) {
     return (
       <SectionMessage tone="danger" role="alert">
@@ -337,8 +527,7 @@ export function WebsitePricingCalculator() {
     );
   }
 
-  // State 3: Master Pricing catalog empty
-  if (allItems.length === 0) {
+  if (catalogAddOnItems.length === 0) {
     return (
       <div className="rounded-panel border border-border bg-background p-6">
         <ReportEmptyState
@@ -359,122 +548,209 @@ export function WebsitePricingCalculator() {
     );
   }
 
-  const isEstimateEmpty = base.mode === "none" && lines.length === 0;
-  const isResetDisabled = isEstimateEmpty && parsedMarkupPct === 0;
-
   return (
     <div className="w-full min-w-0 max-w-full pb-24 lg:pb-6">
-      <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_356px] xl:gap-6">
-        {/* MAIN WORKSPACE (~70%) */}
-        <div className="min-w-0 max-w-full space-y-6">
-          <BasePackageSelector
-            packages={packageItems}
-            base={base}
-            open={packagePickerOpen}
-            onOpenChange={setPackagePickerOpen}
-            onSelectPackage={handleSelectBasePackage}
-            onSelectCustom={handleSelectCustomBase}
-            onClear={() => setBase(EMPTY_BASE_SELECTION)}
-            onChangeName={(name) => setBase((prev) => ({ ...prev, name }))}
-            onOverridePrice={(price) =>
-              setBase((prev) =>
-                prev.mode === "custom"
-                  ? { ...prev, masterUnitPrice: price, overrideUnitPrice: price }
-                  : { ...prev, overrideUnitPrice: price },
-              )
-            }
-            onResetPrice={() =>
-              setBase((prev) => ({ ...prev, overrideUnitPrice: null }))
-            }
-          />
+      {workspaceMode === "none" ? (
+        <StartingScreen
+          onStartFromScratch={startScratchWorkspace}
+          onUsePackage={() => setUsePackageOpen(true)}
+        />
+      ) : (
+        <div className="space-y-4">
+          {/* Compact Workspace Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface/60 px-4 py-2.5">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <input
+                type="text"
+                aria-label="Estimate name"
+                value={estimateName}
+                onChange={(e) => {
+                  setEstimateName(e.target.value);
+                  setIsDirty(true);
+                }}
+                placeholder="Untitled Estimate"
+                className="min-w-[160px] max-w-xs rounded-control border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-semibold text-foreground transition-colors hover:border-border-strong focus:border-link focus:bg-field-surface focus:outline-none focus:ring-2 focus:ring-ring/20"
+              />
+              {workspaceMode === "package" && activePackage ? (
+                <Badge variant="info" className="gap-1">
+                  <Layers className="size-3" aria-hidden="true" />
+                  <span>{activePackage.name}</span>
+                </Badge>
+              ) : (
+                <Badge variant="neutral">From Scratch</Badge>
+              )}
+              {isDirty && lines.length > 0 ? (
+                <span className="text-[11.5px] text-text-secondary">
+                  Unsaved changes
+                </span>
+              ) : null}
+            </div>
 
-          {isEstimateEmpty ? (
-            <PricingEmptyState
-              onChoosePackage={() => setPackagePickerOpen(true)}
-              onAddItems={() => setDrawerOpen(true)}
-              onAddCustomItem={() => {
-                setEditingCustomLine(null);
-                setCustomModalOpen(true);
-              }}
-            />
-          ) : (
-            <SelectedItemsTable
-              lines={lines}
-              overlapIds={overlapIds}
-              overlapBaseCategory={base.category}
-              highlightedIds={highlightedIds}
-              onOpenAddItems={() => setDrawerOpen(true)}
-              onOpenCustomItem={() => {
-                setEditingCustomLine(null);
-                setCustomModalOpen(true);
-              }}
-              onEditCustomItem={(line) => {
-                setEditingCustomLine(line);
-                setCustomModalOpen(true);
-              }}
-              onChangeQuantity={(id, qty) =>
-                setLines((prev) =>
-                  prev.map((l) => (l.id === id ? { ...l, quantity: qty } : l)),
-                )
-              }
-              onChangeUnitPrice={(id, price) =>
-                setLines((prev) =>
-                  prev.map((l) =>
-                    l.id === id
-                      ? l.isCustom
-                        ? { ...l, masterUnitPrice: price, overrideUnitPrice: null }
-                        : { ...l, overrideUnitPrice: price }
-                      : l,
-                  ),
-                )
-              }
-              onResetUnitPrice={(id) =>
-                setLines((prev) =>
-                  prev.map((l) =>
-                    l.id === id ? { ...l, overrideUnitPrice: null } : l,
-                  ),
-                )
-              }
-              onRemoveLine={handleRemoveLine}
-            />
-          )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={lines.length === 0}
+                onClick={() => {
+                  setSavePackageError(null);
+                  setSavePackageOpen(true);
+                }}
+              >
+                <BookmarkPlus className="size-3.5" aria-hidden="true" />
+                <span>Save as Package</span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => requestLeaveWorkspace("change_package")}
+              >
+                <Layers className="size-3.5" aria-hidden="true" />
+                <span>Change Package</span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => requestLeaveWorkspace("new")}
+              >
+                <FilePlus className="size-3.5" aria-hidden="true" />
+                <span>New Estimate</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Master Pricing Sync Notifications */}
+          {priceChanges.length > 0 ? (
+            <SectionMessage tone="info">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-0.5 text-[12px]">
+                  <p className="font-semibold">
+                    {priceChanges.length}{" "}
+                    {priceChanges.length === 1 ? "item price" : "item prices"} updated from Master Pricing
+                  </p>
+                  <p className="text-text-secondary">
+                    {priceChanges
+                      .slice(0, 3)
+                      .map(
+                        (c) =>
+                          `${c.name}: ${formatCompactIdr(c.previousPrice)} → ${formatCompactIdr(c.currentPrice)}`,
+                      )
+                      .join(" · ")}
+                    {priceChanges.length > 3 ? ` · +${priceChanges.length - 3} more` : ""}
+                  </p>
+                </div>
+                <Button variant="ghost" size="xs" onClick={() => setPriceChanges([])}>
+                  Dismiss
+                </Button>
+              </div>
+            </SectionMessage>
+          ) : null}
+
+          {unavailableItems.length > 0 ? (
+            <SectionMessage tone="warning">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="text-[12px]">
+                  {unavailableItems.length}{" "}
+                  {unavailableItems.length === 1 ? "item is" : "items are"} no longer available in Master Pricing ({unavailableItems.map((u) => u.name).join(", ")}). Last saved snapshot prices were kept for review.
+                </p>
+                <Button variant="ghost" size="xs" onClick={() => setUnavailableItems([])}>
+                  Dismiss
+                </Button>
+              </div>
+            </SectionMessage>
+          ) : null}
+
+          {/* Two-Column Active Workspace */}
+          <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_356px] xl:gap-6">
+            <div className="min-w-0 max-w-full">
+              <SelectedItemsTable
+                lines={lines}
+                lineResults={summary.lineResults}
+                highlightedIds={highlightedIds}
+                onOpenAddItems={() => setAddItemsOpen(true)}
+                onOpenCustomItem={() => {
+                  setEditingCustomLine(null);
+                  setCustomModalOpen(true);
+                }}
+                onEditCustomItem={(line) => {
+                  setEditingCustomLine(line);
+                  setCustomModalOpen(true);
+                }}
+                onChangeQuantity={(id, qty) => {
+                  setIsDirty(true);
+                  setLines((prev) =>
+                    prev.map((l) => (l.id === id ? { ...l, quantity: qty } : l)),
+                  );
+                }}
+                onChangeFrequency={(id, frequency) => {
+                  setIsDirty(true);
+                  setLines((prev) =>
+                    prev.map((l) => (l.id === id ? { ...l, frequency } : l)),
+                  );
+                }}
+                onChangeUnitPrice={(id, price) => {
+                  setIsDirty(true);
+                  setLines((prev) =>
+                    prev.map((l) =>
+                      l.id === id
+                        ? l.isCustom
+                          ? { ...l, masterUnitPrice: price, overrideUnitPrice: null }
+                          : { ...l, overrideUnitPrice: price }
+                        : l,
+                    ),
+                  );
+                }}
+                onChangeMarkup={(id, markupPct) => {
+                  setIsDirty(true);
+                  setLines((prev) =>
+                    prev.map((l) => (l.id === id ? { ...l, markupPct } : l)),
+                  );
+                }}
+                onResetUnitPrice={(id) => {
+                  setIsDirty(true);
+                  setLines((prev) =>
+                    prev.map((l) =>
+                      l.id === id ? { ...l, overrideUnitPrice: null } : l,
+                    ),
+                  );
+                }}
+                onRemoveLine={handleRemoveLine}
+              />
+            </div>
+
+            <aside className="hidden min-w-0 max-w-full lg:sticky lg:top-4 lg:block">
+              <PricingSummary
+                summary={summary}
+                lines={lines}
+                activePackageName={activePackage?.name ?? null}
+                onResetClick={() => setConfirmReset(true)}
+                isResetDisabled={lines.length === 0}
+              />
+            </aside>
+          </div>
         </div>
+      )}
 
-        {/* RIGHT STICKY SIDEBAR (~30% Desktop) */}
-        <aside className="hidden min-w-0 max-w-full lg:sticky lg:top-4 lg:block">
-          <PricingSummary
-            summary={summary}
-            base={base}
-            lines={lines}
-            markupPctInput={markupPctInput}
-            onChangeMarkupInput={setMarkupPctInput}
-            onResetClick={() => setConfirmReset(true)}
-            isResetDisabled={isResetDisabled}
-          />
-        </aside>
-      </div>
+      {/* Mobile Sticky Bottom Bar & Sheet (only when workspace is active) */}
+      {workspaceMode !== "none" ? (
+        <MobilePricingSummary
+          open={mobileSummaryOpen}
+          onOpenChange={setMobileSummaryOpen}
+          summary={summary}
+          lines={lines}
+          activePackageName={activePackage?.name ?? null}
+          onResetClick={() => setConfirmReset(true)}
+          isResetDisabled={lines.length === 0}
+        />
+      ) : null}
 
-      {/* Mobile Sticky Bottom Bar & Bottom Sheet (< lg) */}
-      <MobilePricingSummary
-        open={mobileSummaryOpen}
-        onOpenChange={setMobileSummaryOpen}
-        summary={summary}
-        base={base}
-        lines={lines}
-        markupPctInput={markupPctInput}
-        onChangeMarkupInput={setMarkupPctInput}
-        onResetClick={() => setConfirmReset(true)}
-        isResetDisabled={isResetDisabled}
-      />
-
-      {/* Slide-Over Add Items Drawer */}
-      <AddItemsDrawer
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
+      {/* Centered Add Items Modal */}
+      <AddItemsModal
+        open={addItemsOpen}
+        onOpenChange={setAddItemsOpen}
         items={catalogAddOnItems}
         sections={ADDON_SECTIONS}
         existingQtyByKey={existingQtyByKey}
-        onAddSelected={handleAddSelectedFromDrawer}
+        onAddSelected={handleAddSelectedFromModal}
       />
 
       {/* Add / Edit Custom Item Modal */}
@@ -488,13 +764,89 @@ export function WebsitePricingCalculator() {
         onSave={handleSaveCustomItem}
       />
 
+      {/* Save as Package Modal */}
+      <SavePackageDialog
+        open={savePackageOpen}
+        onOpenChange={setSavePackageOpen}
+        lines={lines}
+        summary={summary}
+        activePackage={activePackage}
+        saving={savePackageBusy}
+        error={savePackageError}
+        onSubmit={handleSavePackageSubmit}
+      />
+
+      {/* Saved Custom Packages Selection Modal */}
+      <UsePackageDialog
+        open={usePackageOpen}
+        onOpenChange={setUsePackageOpen}
+        packages={packagesQuery.data?.packages ?? []}
+        catalogItems={catalogAddOnItems}
+        loading={packagesQuery.isLoading}
+        error={
+          packagesQuery.isError
+            ? packagesQuery.error instanceof Error
+              ? packagesQuery.error.message
+              : "Could not load saved packages."
+            : null
+        }
+        busy={pkgActionBusy}
+        onUsePackage={applyLoadedPackage}
+        onStartFromScratch={startScratchWorkspace}
+        onRename={handleRenamePackage}
+        onDuplicate={handleDuplicatePackage}
+        onDelete={handleDeletePackage}
+      />
+
+      {/* Unsaved Leave / Switch Confirmation */}
+      <Dialog
+        open={pendingLeaveAction !== null}
+        onOpenChange={(next) => {
+          if (!next) setPendingLeaveAction(null);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Discard unsaved changes?</DialogTitle>
+            <DialogDescription>
+              Your active estimate has unsaved changes. Save as a package first or continue to discard them.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setPendingLeaveAction(null)}>
+              Keep Editing
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                const action = pendingLeaveAction;
+                setPendingLeaveAction(null);
+                if (action === "new") {
+                  setWorkspaceMode("none");
+                  setActivePackage(null);
+                  setLines([]);
+                  setPriceChanges([]);
+                  setUnavailableItems([]);
+                  setIsDirty(false);
+                } else {
+                  setUsePackageOpen(true);
+                }
+              }}
+            >
+              Discard &amp; Continue
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Reset Confirmation Dialog */}
       <Dialog open={confirmReset} onOpenChange={setConfirmReset}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Reset pricing simulation?</DialogTitle>
             <DialogDescription>
-              This clears the selected base package, items, custom entries, and markup percentage. Master Pricing data is unaffected.
+              This clears all selected items, custom entries, frequencies, and individual markup percentages. Saved packages and Master Pricing data are unaffected.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

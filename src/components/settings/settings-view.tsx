@@ -18,7 +18,6 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
-  Search,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -42,7 +41,14 @@ import type {
 } from "@/types/domain";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, NativeSelect } from "@/components/ui/input";
+import { Input, SearchInput } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -657,31 +663,30 @@ export function SettingsView() {
                   disabled={!isAdmin}
                   controlClassName="w-full sm:w-[280px]"
                 >
-                  <NativeSelect
-                    id="set-tz"
+                  <Select
                     disabled={!isAdmin}
-                    className="h-[34px] w-full rounded-[7px] text-[13px]"
                     value={settings.general.timezone}
-                    onChange={(e) => {
+                    onValueChange={(nextTz) => {
                       updateSettings((prev) => ({
                         ...prev,
-                        general: { ...prev.general, timezone: e.target.value },
+                        general: { ...prev.general, timezone: nextTz },
                         workingCapacity: {
                           ...prev.workingCapacity,
-                          timezone: e.target.value,
+                          timezone: nextTz,
                         },
                       }));
                       showToast("success", "Updated reporting timezone.");
                     }}
                   >
-                    <option value="Asia/Jakarta">
-                      Asia/Jakarta (WIB · UTC+7)
-                    </option>
-                    <option value="Asia/Singapore">
-                      Asia/Singapore (SGT · UTC+8)
-                    </option>
-                    <option value="UTC">UTC</option>
-                  </NativeSelect>
+                    <SelectTrigger id="set-tz" fieldSize="compact" className="w-full text-[13px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Asia/Jakarta">Asia/Jakarta (WIB · UTC+7)</SelectItem>
+                      <SelectItem value="Asia/Singapore">Asia/Singapore (SGT · UTC+8)</SelectItem>
+                      <SelectItem value="UTC">UTC</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </SettingsRow>
 
                 <SettingsRow
@@ -691,33 +696,29 @@ export function SettingsView() {
                   disabled={!isAdmin}
                   controlClassName="w-full sm:w-[280px]"
                 >
-                  <NativeSelect
-                    id="set-date-fmt"
+                  <Select
                     disabled={!isAdmin}
-                    className="h-[34px] w-full rounded-[7px] text-[13px]"
                     value={settings.general.dateFormat}
-                    onChange={(e) => {
+                    onValueChange={(nextFmt) => {
                       updateSettings((prev) => ({
                         ...prev,
                         general: {
                           ...prev.general,
-                          dateFormat: e.target
-                            .value as typeof prev.general.dateFormat,
+                          dateFormat: nextFmt as typeof prev.general.dateFormat,
                         },
                       }));
                       showToast("success", "Updated date format.");
                     }}
                   >
-                    <option value="dd MMM yyyy">
-                      07 Dec 2026 (dd MMM yyyy)
-                    </option>
-                    <option value="yyyy-MM-dd">
-                      2026-12-07 (ISO yyyy-MM-dd)
-                    </option>
-                    <option value="MMM dd, yyyy">
-                      Dec 07, 2026 (MMM dd, yyyy)
-                    </option>
-                  </NativeSelect>
+                    <SelectTrigger id="set-date-fmt" fieldSize="compact" className="w-full text-[13px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="dd MMM yyyy">07 Dec 2026 (dd MMM yyyy)</SelectItem>
+                      <SelectItem value="yyyy-MM-dd">2026-12-07 (ISO yyyy-MM-dd)</SelectItem>
+                      <SelectItem value="MMM dd, yyyy">Dec 07, 2026 (MMM dd, yyyy)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </SettingsRow>
 
                 <SettingsRow
@@ -727,27 +728,29 @@ export function SettingsView() {
                   disabled={!isAdmin}
                   controlClassName="w-full sm:w-[280px]"
                 >
-                  <NativeSelect
-                    id="set-default-view"
+                  <Select
                     disabled={!isAdmin}
-                    className="h-[34px] w-full rounded-[7px] text-[13px]"
                     value={settings.general.defaultTimelineView}
-                    onChange={(e) => {
+                    onValueChange={(nextView) => {
                       updateSettings((prev) => ({
                         ...prev,
                         general: {
                           ...prev.general,
-                          defaultTimelineView: e.target
-                            .value as TimelineViewMode,
+                          defaultTimelineView: nextView as TimelineViewMode,
                         },
                       }));
                       showToast("success", "Updated default timeline view.");
                     }}
                   >
-                    <option value="weekly">Weekly (W1–W4)</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="yearly">Yearly</option>
-                  </NativeSelect>
+                    <SelectTrigger id="set-default-view" fieldSize="compact" className="w-full text-[13px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="weekly">Weekly (W1–W4)</SelectItem>
+                      <SelectItem value="monthly">Monthly</SelectItem>
+                      <SelectItem value="yearly">Yearly</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </SettingsRow>
               </div>
             </Card>
@@ -781,38 +784,32 @@ export function SettingsView() {
             <Card className="min-w-0 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-5 py-3">
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-                  <div className="relative w-full sm:w-[260px]">
-                    <Search
-                      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      type="search"
-                      aria-label="Search projects or aliases"
-                      placeholder="Search projects or aliases…"
-                      value={projectSearch}
-                      onChange={(e) => setProjectSearch(e.target.value)}
-                      className="pl-9"
-                    />
-                  </div>
-                  <NativeSelect
-                    aria-label="Filter projects"
+                  <SearchInput
+                    aria-label="Search projects or aliases"
+                    placeholder="Search projects or aliases…"
+                    value={projectSearch}
+                    onChange={(e) => setProjectSearch(e.target.value)}
+                    onClear={() => setProjectSearch("")}
+                    wrapperClassName="w-full sm:w-[260px]"
+                  />
+                  <Select
                     value={projectStatusFilter}
-                    onChange={(e) =>
+                    onValueChange={(nextFilter) =>
                       setProjectStatusFilter(
-                        e.target.value as
-                          | "all"
-                          | "visible"
-                          | "hidden"
-                          | "archived"
+                        nextFilter as "all" | "visible" | "hidden" | "archived",
                       )
                     }
                   >
-                    <option value="all">All projects</option>
-                    <option value="visible">Visible projects</option>
-                    <option value="hidden">Hidden projects</option>
-                    <option value="archived">Archived projects</option>
-                  </NativeSelect>
+                    <SelectTrigger aria-label="Filter projects" className="w-full sm:w-[180px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All projects</SelectItem>
+                      <SelectItem value="visible">Visible projects</SelectItem>
+                      <SelectItem value="hidden">Hidden projects</SelectItem>
+                      <SelectItem value="archived">Archived projects</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <span className="text-xs font-medium text-muted-foreground tabular-nums">
                   {filteredProjects.length}{" "}
@@ -1564,27 +1561,28 @@ export function SettingsView() {
                   disabled={!isAdmin}
                   controlClassName="w-full sm:w-[240px]"
                 >
-                  <NativeSelect
-                    id="set-color-scheme"
+                  <Select
                     disabled={!isAdmin}
-                    className="h-[34px] w-full rounded-[7px] text-[13px]"
                     value={settings.timeline.colorScheme}
-                    onChange={(e) => {
+                    onValueChange={(nextScheme) => {
                       updateSettings((prev) => ({
                         ...prev,
                         timeline: {
                           ...prev.timeline,
-                          colorScheme: e.target.value as
-                            | "default"
-                            | "high_contrast",
+                          colorScheme: nextScheme as "default" | "high_contrast",
                         },
                       }));
                       showToast("success", "Updated cell contrast.");
                     }}
                   >
-                    <option value="default">Standard Subtle Palette</option>
-                    <option value="high_contrast">Higher Contrast Tints</option>
-                  </NativeSelect>
+                    <SelectTrigger id="set-color-scheme" fieldSize="compact" className="w-full text-[13px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">Standard Subtle Palette</SelectItem>
+                      <SelectItem value="high_contrast">Higher Contrast Tints</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </SettingsRow>
               </div>
             </Card>
@@ -1627,26 +1625,27 @@ export function SettingsView() {
                     htmlFor="set-sidebar-density"
                     controlClassName="w-full sm:w-[240px]"
                   >
-                    <NativeSelect
-                      id="set-sidebar-density"
-                      className="h-[34px] w-full rounded-[7px] text-[13px]"
+                    <Select
                       value={settings.appearance.sidebarDensity}
-                      onChange={(e) => {
+                      onValueChange={(nextDensity) => {
                         updateSettings((prev) => ({
                           ...prev,
                           appearance: {
                             ...prev.appearance,
-                            sidebarDensity: e.target.value as
-                              | "compact"
-                              | "comfortable",
+                            sidebarDensity: nextDensity as "compact" | "comfortable",
                           },
                         }));
                         showToast("success", "Updated sidebar density.");
                       }}
                     >
-                      <option value="comfortable">Comfortable</option>
-                      <option value="compact">Compact</option>
-                    </NativeSelect>
+                      <SelectTrigger id="set-sidebar-density" fieldSize="compact" className="w-full text-[13px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="comfortable">Comfortable</SelectItem>
+                        <SelectItem value="compact">Compact</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </SettingsRow>
 
                   <SettingsRow
@@ -1655,26 +1654,27 @@ export function SettingsView() {
                     htmlFor="set-table-density"
                     controlClassName="w-full sm:w-[240px]"
                   >
-                    <NativeSelect
-                      id="set-table-density"
-                      className="h-[34px] w-full rounded-[7px] text-[13px]"
+                    <Select
                       value={settings.appearance.tableDensity}
-                      onChange={(e) => {
+                      onValueChange={(nextDensity) => {
                         updateSettings((prev) => ({
                           ...prev,
                           appearance: {
                             ...prev.appearance,
-                            tableDensity: e.target.value as
-                              | "compact"
-                              | "comfortable",
+                            tableDensity: nextDensity as "compact" | "comfortable",
                           },
                         }));
                         showToast("success", "Updated table density.");
                       }}
                     >
-                      <option value="compact">Compact (Spreadsheet)</option>
-                      <option value="comfortable">Comfortable</option>
-                    </NativeSelect>
+                      <SelectTrigger id="set-table-density" fieldSize="compact" className="w-full text-[13px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="compact">Compact (Spreadsheet)</SelectItem>
+                        <SelectItem value="comfortable">Comfortable</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </SettingsRow>
                 </div>
               </Card>

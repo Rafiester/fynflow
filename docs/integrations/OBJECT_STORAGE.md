@@ -22,6 +22,8 @@ Object Storage adalah **integration provider independen dan opsional** di FynFlo
 
 Referensi resmi: https://docs.altare.gg/u3/sdks · https://docs.altare.gg/u3/locations
 
+> **Migrasi Standalone (`20261221000600_object_storage_standalone.sql` — Applied di `FynFlow-Live` sebagai `20261221152852`):** Pada `FynFlow-Live` (`kwrwfwuferdjcpjusasr`), migrasi `20261220000100`–`20261220000800` tetap **HOLD**. Migrasi standalone [20261221000600_object_storage_standalone.sql](../../supabase/migrations/20261221000600_object_storage_standalone.sql) telah diterapkan (`20261221152852`) untuk menyediakan tabel server-only `public.object_storage_connections` **tanpa dependency ke tabel Webpushr** dan bersifat idempoten/bebas konflik jika `20261220000800_object_storage_connections.sql` dijalankan nanti (`CREATE TABLE IF NOT EXISTS` & `CREATE INDEX IF NOT EXISTS`). Sebelumnya ketiadaan tabel membuat `GET /api/workspace/object-storage` gagal `503` dan menyembunyikan tombol `Add Connection`; kini `GET` tetap mengembalikan metadata `canConfigure`, `encryptionConfigured`, `databaseReady`, dan `setupErrorCode`.
+
 > **Temuan Audit DNS (`2026-12-21`):** Endpoint regional `u3-asia.altare.global`, `u3-eu.altare.global`, dan `u3-us.altare.global` mengembalikan `ENOTFOUND` (NXDOMAIN) di resolver default, `1.1.1.1`, `8.8.8.8`, dan nameserver otoritatif Cloudflare (`josh.ns.cloudflare.com`), sedangkan `u3.altare.global` (World) teresolusi dan merespons XML S3. FynFlow **tidak** mengalihkan endpoint regional secara diam-diam; pastikan hostname aktif sesuai tipe bucket di console Altare.
 
 ### Provider Lainnya

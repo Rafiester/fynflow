@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { PricingCatalogItem } from "@/features/pricing/model";
 import {
   calculateWebsitePricing,
-  EMPTY_BASE_SELECTION,
   type SelectedPricingLine,
 } from "@/lib/calculations/website-pricing";
 import {
@@ -10,17 +9,25 @@ import {
   computeDrawerSelectionPreview,
   formatCompactIdr,
   formatGroupedIdr,
+  formatMarkupPct,
+  formatShortSectionLabel,
   getActiveBuckets,
   getBillingLozengeMeta,
   parseIdrInput,
 } from "./pricing-format";
 
-describe("Phase 10.7 pricing UI formatting & parsing helpers", () => {
-  it("formats IDR cleanly without stray spacing", () => {
+describe("Pricing UI formatting & parsing helpers (Phase 10.7.4)", () => {
+  it("formats IDR, markup percentages, and category dropdown labels cleanly", () => {
     expect(formatGroupedIdr(14_000_000)).toBe("14.000.000");
     expect(formatCompactIdr(14_000_000)).toBe("Rp14.000.000");
     expect(formatCompactIdr(0)).toBe("Rp0");
     expect(formatCompactIdr(null)).toBe("—");
+    expect(formatMarkupPct(0)).toBe("0%");
+    expect(formatMarkupPct(2.5)).toBe("2.5%");
+    expect(formatMarkupPct(12.75)).toBe("12.75%");
+    expect(formatShortSectionLabel("Website Server Hosting & 3rd Party")).toBe(
+      "Server & Third Party",
+    );
   });
 
   it("parses raw digits and formatted IDR pastes safely and rejects invalid strings", () => {
@@ -75,21 +82,20 @@ describe("Phase 10.7 pricing UI formatting & parsing helpers", () => {
       name: "PM",
       billingModel: "Monthly",
       billingBucket: "monthly",
+      frequency: { kind: "monthly", months: 3 },
       masterUnitPrice: 14_000_000,
       overrideUnitPrice: null,
       quantity: 1,
+      markupPct: 5,
     };
-    const summary = calculateWebsitePricing({
-      base: EMPTY_BASE_SELECTION,
-      lines: [monthlyOnlyLine],
-      markupPct: 3,
-    });
+    const summary = calculateWebsitePricing({ lines: [monthlyOnlyLine] });
     const active = getActiveBuckets(summary);
     expect(active).toHaveLength(1);
     expect(active[0]?.bucket).toBe("monthly");
+    expect(active[0]?.finalTotal).toBe(44_100_000);
   });
 
-  it("computes drawer multi-selection preview separated by billing bucket", () => {
+  it("computes multi-selection preview separated by billing bucket", () => {
     const catalog: PricingCatalogItem[] = [
       {
         itemKey: "a",

@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { AuthHeading, AuthShell } from "@/components/auth/auth-shell";
-import { PasswordVisibility } from "@/components/auth/password-visibility";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/controls";
 import { SectionMessage } from "@/components/ui/feedback";
-import { Input } from "@/components/ui/input";
+import { FormField, Input, PasswordInput } from "@/components/ui/input";
 import { getSupabaseBoundaryStatus } from "@/lib/supabase/client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
@@ -31,7 +31,6 @@ function LoginForm() {
     return window.localStorage.getItem(REMEMBER_EMAIL_KEY) ?? "";
   });
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(() => {
     if (typeof window === "undefined") return true;
     return Boolean(window.localStorage.getItem(REMEMBER_EMAIL_KEY));
@@ -127,13 +126,7 @@ function LoginForm() {
       ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        <div className="space-y-1.5">
-          <label
-            htmlFor="login-email"
-            className="block text-body font-medium text-foreground"
-          >
-            Email address
-          </label>
+        <FormField label="Email address" htmlFor="login-email">
           <Input
             id="login-email"
             name="email"
@@ -147,52 +140,43 @@ function LoginForm() {
             onChange={(e) => setEmail(e.target.value)}
             disabled={isSubmitting}
           />
-        </div>
+        </FormField>
 
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <label
-              htmlFor="login-password"
-              className="block text-body font-medium text-foreground"
-            >
-              Password
-            </label>
+        <FormField
+          label="Password"
+          htmlFor="login-password"
+          labelAside={
             <Link
               href="/forgot-password"
               className="text-support font-medium text-link underline-offset-2 hover:underline"
             >
               Forgot password?
             </Link>
-          </div>
-          <div className="relative">
-            <Input
-              id="login-password"
-              name="password"
-              aria-invalid={invalidField === "password" || undefined}
-              aria-describedby={invalidField === "password" ? "login-error" : undefined}
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={isSubmitting}
-              className="pr-9"
-            />
-            <PasswordVisibility
-              visible={showPassword}
-              controls="login-password"
-              onToggle={() => setShowPassword((prev) => !prev)}
-            />
-          </div>
-        </div>
+          }
+        >
+          <PasswordInput
+            id="login-password"
+            name="password"
+            aria-invalid={invalidField === "password" || undefined}
+            aria-describedby={invalidField === "password" ? "login-error" : undefined}
+            autoComplete="current-password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={isSubmitting}
+            className="font-sans text-body"
+          />
+        </FormField>
 
-        <label className="flex min-h-target cursor-pointer items-center gap-2 text-body text-text-secondary select-none">
-          <input
-            type="checkbox"
+        <label
+          htmlFor="login-remember"
+          className="inline-flex min-h-target cursor-pointer items-center gap-2.5 text-body text-text-secondary select-none"
+        >
+          <Checkbox
+            id="login-remember"
             name="rememberEmail"
             checked={rememberMe}
-            onChange={(e) => setRememberMe(e.target.checked)}
-            className="size-4 rounded-compact"
+            onCheckedChange={(checked) => setRememberMe(checked === true)}
           />
           <span>Remember me</span>
         </label>
