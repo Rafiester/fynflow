@@ -133,7 +133,10 @@ describe("Object Storage Phase 5.6 (strict offline)", () => {
       "https://u3-asia.altare.global",
       "https://u3-eu.altare.global",
       "https://u3-us.altare.global",
+      "https://u3.altare.global",
     ]);
+    expect(ALTARE_U3_REGIONS.find((r) => r.id === "asia")?.region).toBe("asia");
+    expect(ALTARE_U3_REGIONS.find((r) => r.id === "world")?.region).toBe("auto");
     expect(buildPrefixedObjectKey("fynflow", "v1/default/2026/12/a.webp")).toBe(
       "fynflow/webpushr/v1/default/2026/12/a.webp",
     );
@@ -144,6 +147,7 @@ describe("Object Storage Phase 5.6 (strict offline)", () => {
 
   it("enforces SSRF, HTTPS, metadata, allowlist, and redirect host protections", async () => {
     expect((await validateObjectStorageEndpoint("https://u3-asia.altare.global", { provider: "altare_u3", resolveDns: false })).ok).toBe(true);
+    expect((await validateObjectStorageEndpoint("https://u3.altare.global", { provider: "altare_u3", resolveDns: false })).ok).toBe(true);
     expect((await validateObjectStorageEndpoint("http://u3-asia.altare.global", { provider: "altare_u3", resolveDns: false })).ok).toBe(false);
     expect((await validateObjectStorageEndpoint("https://user:pass@u3-asia.altare.global", { provider: "altare_u3", resolveDns: false })).ok).toBe(false);
     expect((await validateObjectStorageEndpoint("https://169.254.169.254", { provider: "custom_s3", resolveDns: false })).ok).toBe(false);
@@ -423,7 +427,149 @@ describe("Object Storage Phase 5.6 (strict offline)", () => {
     const failProbe = await authFailClient.testConnection();
     expect(failProbe.ok).toBe(false);
     expect(failProbe.status).toBe("verification_failed");
+    expect(failProbe.stages.connection).toBe(true);
     expect(failProbe.stages.authentication).toBe(false);
+    expect(failProbe.failedStage).toBe("authentication");
+    expect(failProbe.errorCode).toBe("permission_denied");
+    expect(failProbe.diagnostics?.httpStatus).toBe(403);
+  });
+
+  it("distinguishes DNS, TLS, timeout, auth, permission denied, bucket not found, and unsupported errors with sanitized logs", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const dummyCreds = {
+      accessKeyId: "AKIA_SECRET_KEY_ID_SHOULD_NOT_LOG",
+      secretAccessKey: "SUPER_SECRET_VALUE_SHOULD_NOT_LOG",
+    };
+
+    const makeClient = (fetchImpl: typeof fetch) =>
+      createS3CompatibleClient(
+        {
+          provider: "altare_u3",
+          endpoint: "https://u3-asia.altare.global",
+          region: "asia",
+          bucket: "fynflow-assets",
+          forcePathStyle: true,
+          credentials: dummyCreds,
+        },
+        { signer: createAws4FetchSigner({ datetime: "20261221T010203Z" }), fetchImpl, resolveDns: false },
+      );
+
+    // 1. DNS ENOTFOUND -> Connection MUST be false!
+    const dnsFail = await makeClient(
+      (async () => {
+        throw new TypeError("fetch failed", {
+          cause: Object.assign(new Error("getaddrinfo ENOTFOUND u3-asia.altare.global"), {
+            code: "ENOTFOUND",
+            syscall: "getaddrinfo",
+          }),
+        });
+      }) as typeof fetch,
+    ).testConnection();
+    expect(dnsFail.ok).toBe(false);
+    expect(dnsFail.status).toBe("unavailable");
+    expect(dnsFail.stages.connection).toBe(false);
+    expect(dnsFail.failedStage).toBe("connection");
+    expect(dnsFail.errorCode).toBe("dns_error");
+    expect(dnsFail.diagnostics).toMatchObject({
+      category: "network",
+      networkErrorCode: "ENOTFOUND",
+    });
+
+    // 2. TLS failure -> Connection MUST be false!
+    const tlsFail = await makeClient(
+      (async () => {
+        throw new TypeError("fetch failed", {
+          cause: Object.assign(new Error("cert error"), { code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE" }),
+        });
+      }) as typeof fetch,
+    ).testConnection();
+    expect(tlsFail.stages.connection).toBe(false);
+    expect(tlsFail.errorCode).toBe("tls_error");
+
+    // 3. Timeout -> Connection MUST be false!
+    const timeoutFail = await makeClient(
+      (async () => {
+        const e = new Error("aborted");
+        e.name = "AbortError";
+        throw e;
+      }) as typeof fetch,
+    ).testConnection();
+    expect(timeoutFail.stages.connection).toBe(false);
+    expect(timeoutFail.errorCode).toBe("timeout");
+    expect(timeoutFail.diagnostics?.category).toBe("timeout");
+
+    // 4. Authentication error (SignatureDoesNotMatch) -> Connection true, Auth false
+    const sigFail = await makeClient(
+      (async () =>
+        new Response(
+          "<Error><Code>SignatureDoesNotMatch</Code><Message>bad sig</Message></Error>",
+          { status: 403, headers: { "Content-Type": "application/xml" } },
+        )) as typeof fetch,
+    ).testConnection();
+    expect(sigFail.stages.connection).toBe(true);
+    expect(sigFail.stages.authentication).toBe(false);
+    expect(sigFail.errorCode).toBe("authentication_failed");
+    expect(sigFail.diagnostics).toMatchObject({
+      category: "authentication",
+      httpStatus: 403,
+      providerErrorCode: "SignatureDoesNotMatch",
+    });
+
+    // 5. Permission denied (AccessDenied) -> Connection true, Auth false, clear category
+    const permFail = await makeClient(
+      (async () =>
+        new Response(
+          "<Error><Code>AccessDenied</Code><Message>AccessDenied</Message></Error>",
+          { status: 403, headers: { "Content-Type": "application/xml" } },
+        )) as typeof fetch,
+    ).testConnection();
+    expect(permFail.stages.connection).toBe(true);
+    expect(permFail.stages.authentication).toBe(false);
+    expect(permFail.errorCode).toBe("permission_denied");
+    expect(permFail.diagnostics).toMatchObject({
+      category: "permission_denied",
+      httpStatus: 403,
+      providerErrorCode: "AccessDenied",
+    });
+
+    // 6. Bucket not found (NoSuchBucket) -> Connection true, Auth true, Bucket false
+    const bucketFail = await makeClient(
+      (async () =>
+        new Response(
+          "<Error><Code>NoSuchBucket</Code><Message>No such bucket</Message></Error>",
+          { status: 404, headers: { "Content-Type": "application/xml" } },
+        )) as typeof fetch,
+    ).testConnection();
+    expect(bucketFail.stages.connection).toBe(true);
+    expect(bucketFail.stages.authentication).toBe(true);
+    expect(bucketFail.stages.bucketAccess).toBe(false);
+    expect(bucketFail.failedStage).toBe("bucketAccess");
+    expect(bucketFail.errorCode).toBe("bucket_not_found");
+    expect(bucketFail.diagnostics).toMatchObject({
+      category: "bucket_not_found",
+      httpStatus: 404,
+      providerErrorCode: "NoSuchBucket",
+    });
+
+    // 7. Unsupported operation (501 NotImplemented)
+    const unsupportedFail = await makeClient(
+      (async () =>
+        new Response(
+          "<Error><Code>NotImplemented</Code><Message>Unsupported</Message></Error>",
+          { status: 501, headers: { "Content-Type": "application/xml" } },
+        )) as typeof fetch,
+    ).testConnection();
+    expect(unsupportedFail.stages.connection).toBe(true);
+    expect(unsupportedFail.errorCode).toBe("unsupported_operation");
+    expect(unsupportedFail.diagnostics?.category).toBe("unsupported_operation");
+
+    // 8. Sanitized diagnostic logs NEVER expose secrets, access keys, or Authorization headers!
+    expect(warnSpy).toHaveBeenCalled();
+    const combinedLogs = warnSpy.mock.calls.map((args) => args.join(" ")).join("\n");
+    expect(combinedLogs).not.toContain(dummyCreds.accessKeyId);
+    expect(combinedLogs).not.toContain(dummyCreds.secretAccessKey);
+    expect(combinedLogs).not.toContain("AWS4-HMAC-SHA256");
+    expect(combinedLogs).not.toContain("Authorization");
   });
 
   it("keeps Supabase/Filesystem defaults, protects referenced connections, and cleans up via origin provider", async () => {

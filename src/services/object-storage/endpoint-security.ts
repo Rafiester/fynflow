@@ -6,6 +6,7 @@ const TRUSTED_PRESET_HOSTS = new Set([
   "u3-asia.altare.global",
   "u3-eu.altare.global",
   "u3-us.altare.global",
+  "u3.altare.global",
 ]);
 
 const BLOCKED_HOSTNAMES = new Set([
@@ -47,6 +48,7 @@ export interface EndpointValidationResult {
   hostname: string | null;
   error: string | null;
   errorCode: string | null;
+  networkErrorCode?: string | null;
 }
 
 function readAllowedHostnames(envValue?: string): Set<string> {
@@ -102,12 +104,17 @@ export async function validateObjectStorageEndpoint(
   rawUrl: string,
   opts: EndpointValidationOptions,
 ): Promise<EndpointValidationResult> {
-  const fail = (error: string, errorCode: string): EndpointValidationResult => ({
+  const fail = (
+    error: string,
+    errorCode: string,
+    networkErrorCode: string | null = null,
+  ): EndpointValidationResult => ({
     ok: false,
     normalizedOrigin: null,
     hostname: null,
     error,
     errorCode,
+    networkErrorCode,
   });
 
   const allowPrivate =
@@ -174,7 +181,7 @@ export async function validateObjectStorageEndpoint(
   if (opts.provider === "altare_u3") {
     if (!TRUSTED_PRESET_HOSTS.has(hostname) && !allowlist.has(hostname)) {
       return fail(
-        "Altare U3 endpoint must match an official regional host (u3-asia, u3-eu, or u3-us.altare.global).",
+        "Altare U3 endpoint must match an official host (u3-asia, u3-eu, u3-us, or u3.altare.global).",
         "untrusted_endpoint",
       );
     }
@@ -208,8 +215,18 @@ export async function validateObjectStorageEndpoint(
           return fail("Endpoint resolves to a blocked private or metadata address.", "blocked_endpoint");
         }
       }
-    } catch {
-      return fail("Endpoint hostname could not be resolved.", "dns_error");
+    } catch (err) {
+      const rawCode =
+        err && typeof err === "object" && "code" in err && typeof err.code === "string"
+          ? err.code
+          : null;
+      const netCode = rawCode && /^[A-Z0-9_]{2,40}$/.test(rawCode) ? rawCode : null;
+      const detail = netCode ? ` (${netCode})` : "";
+      return fail(
+        `Could not resolve DNS for endpoint host "${hostname}"${detail}. Check the endpoint hostname and DNS availability with your provider.`,
+        "dns_error",
+        netCode,
+      );
     }
   }
 

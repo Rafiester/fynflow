@@ -18,8 +18,11 @@ Object Storage adalah **integration provider independen dan opsional** di FynFlo
 | **Asia** *(default)* | `asia` | `https://u3-asia.altare.global` | Enabled |
 | **Europe** | `eu` | `https://u3-eu.altare.global` | Enabled |
 | **United States** | `us` | `https://u3-us.altare.global` | Enabled |
+| **World** *(Plus/Business)* | `auto` | `https://u3.altare.global` | Enabled |
 
-Referensi resmi: https://docs.altare.gg/u3 · https://docs.altare.gg/u3/locations
+Referensi resmi: https://docs.altare.gg/u3/sdks · https://docs.altare.gg/u3/locations
+
+> **Temuan Audit DNS (`2026-12-21`):** Endpoint regional `u3-asia.altare.global`, `u3-eu.altare.global`, dan `u3-us.altare.global` mengembalikan `ENOTFOUND` (NXDOMAIN) di resolver default, `1.1.1.1`, `8.8.8.8`, dan nameserver otoritatif Cloudflare (`josh.ns.cloudflare.com`), sedangkan `u3.altare.global` (World) teresolusi dan merespons XML S3. FynFlow **tidak** mengalihkan endpoint regional secara diam-diam; pastikan hostname aktif sesuai tipe bucket di console Altare.
 
 ### Provider Lainnya
 - **AWS S3:** regional endpoint `https://s3.<region>.amazonaws.com`, virtual-hosted default.

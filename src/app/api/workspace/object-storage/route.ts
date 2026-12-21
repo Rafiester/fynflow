@@ -256,13 +256,14 @@ export async function POST(request: NextRequest) {
         const ep = await validateObjectStorageEndpoint(payload.config.endpoint, {
           provider: payload.config.provider,
           isLocal: access.isLocal,
-          resolveDns: false,
+          resolveDns: true,
         });
         if (!ep.ok || !ep.normalizedOrigin) {
+          const isDns = ep.errorCode === "dns_error";
           return jsonResponse({
             result: {
               ok: false,
-              status: "verification_failed",
+              status: isDns ? "unavailable" : "verification_failed",
               stages: {
                 connection: false,
                 authentication: false,
@@ -270,6 +271,12 @@ export async function POST(request: NextRequest) {
                 read: false,
                 write: false,
                 delete: false,
+              },
+              failedStage: "connection",
+              diagnostics: {
+                category: isDns ? "network" : "endpoint_config",
+                stage: "endpoint_validation",
+                networkErrorCode: ep.networkErrorCode ?? null,
               },
               message: ep.error ?? "Invalid endpoint.",
               errorCode: ep.errorCode ?? "invalid_endpoint",
@@ -286,7 +293,7 @@ export async function POST(request: NextRequest) {
             forcePathStyle: payload.config.forcePathStyle,
             credentials: payload.credentials,
           },
-          { isLocal: access.isLocal, resolveDns: false },
+          { isLocal: access.isLocal, resolveDns: true },
         );
         const result = await client.testConnection();
         return jsonResponse({ result });
@@ -313,7 +320,7 @@ export async function POST(request: NextRequest) {
             forcePathStyle: payload.config.forcePathStyle,
             credentials: payload.credentials,
           },
-          { isLocal: access.isLocal, resolveDns: false },
+          { isLocal: access.isLocal, resolveDns: true },
         );
         const probe = await client.testConnection();
         const created = await createConnectionRecord(
@@ -377,7 +384,7 @@ export async function POST(request: NextRequest) {
             forcePathStyle: existing.forcePathStyle,
             credentials: payload.credentials,
           },
-          { isLocal: access.isLocal, resolveDns: false },
+          { isLocal: access.isLocal, resolveDns: true },
         );
         const probe = await client.testConnection();
         // Do NOT overwrite active credentials if live verification failed due to bad credentials.
@@ -425,7 +432,7 @@ export async function POST(request: NextRequest) {
             forcePathStyle: existing.forcePathStyle,
             credentials,
           },
-          { isLocal: access.isLocal, resolveDns: false },
+          { isLocal: access.isLocal, resolveDns: true },
         );
         const probe = await client.testConnection();
         await updateConnectionMetadata(

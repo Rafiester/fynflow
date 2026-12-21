@@ -40,11 +40,14 @@ import { TableViewport } from "@/components/ui/table";
 import { formatTimestampJakarta } from "@/lib/utils/date";
 import { formatBytes } from "@/features/webpushr/images/image-validation";
 import {
+  errorCategoryLabel,
+  errorCodeCategory,
   getObjectStoragePreset,
   OBJECT_STORAGE_PRESETS,
   statusBadgeLabel,
   type ObjectStorageConnectionStatus,
   type ObjectStorageConnectionSummary,
+  type ObjectStorageErrorCategory,
   type ObjectStorageProvider,
   type ObjectStorageTestResult,
 } from "./model";
@@ -63,7 +66,26 @@ function connectionBadgeVariant(status: ObjectStorageConnectionStatus) {
   }
 }
 
-function StageRow({ label, passed }: { label: string; passed: boolean }) {
+function errorCategoryBadgeVariant(category: ObjectStorageErrorCategory) {
+  switch (category) {
+    case "network":
+    case "timeout":
+    case "rate_limited":
+      return "warning" as const;
+    default:
+      return "error" as const;
+  }
+}
+
+function StageRow({
+  label,
+  passed,
+  failed,
+}: {
+  label: string;
+  passed: boolean;
+  failed?: boolean;
+}) {
   return (
     <div className="flex items-center justify-between gap-2 text-xs">
       <span className="text-muted-foreground">{label}</span>
@@ -73,13 +95,86 @@ function StageRow({ label, passed }: { label: string; passed: boolean }) {
             <CheckCircle2 className="size-3.5 text-status-success-icon" aria-hidden="true" />
             <span>OK</span>
           </>
+        ) : failed ? (
+          <>
+            <XCircle className="size-3.5 text-destructive" aria-hidden="true" />
+            <span className="text-destructive">Failed</span>
+          </>
         ) : (
           <>
             <XCircle className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Not verified</span>
+            <span className="text-muted-foreground">Not verified</span>
           </>
         )}
       </span>
+    </div>
+  );
+}
+
+function TestResultPanel({ result }: { result: ObjectStorageTestResult }) {
+  const category =
+    result.diagnostics?.category ?? errorCodeCategory(result.errorCode);
+  const diagParts: string[] = [];
+  if (result.diagnostics?.stage) diagParts.push(`Stage: ${result.diagnostics.stage}`);
+  if (typeof result.diagnostics?.httpStatus === "number") {
+    diagParts.push(`HTTP ${result.diagnostics.httpStatus}`);
+  }
+  if (result.diagnostics?.providerErrorCode) {
+    diagParts.push(`Provider: ${result.diagnostics.providerErrorCode}`);
+  }
+  if (result.diagnostics?.networkErrorCode) {
+    diagParts.push(`Network: ${result.diagnostics.networkErrorCode}`);
+  }
+
+  return (
+    <div className="space-y-1.5 rounded-panel border border-border bg-muted/25 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {!result.ok && category ? (
+          <Badge variant={errorCategoryBadgeVariant(category)}>
+            {errorCategoryLabel(category)}
+          </Badge>
+        ) : result.ok ? (
+          <Badge variant="success">Verified</Badge>
+        ) : null}
+        <p className="font-medium text-foreground">{result.message}</p>
+      </div>
+      {diagParts.length > 0 ? (
+        <p className="font-mono text-[11px] text-muted-foreground">
+          {diagParts.join(" · ")}
+        </p>
+      ) : null}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-1">
+        <StageRow
+          label="Connection"
+          passed={result.stages.connection}
+          failed={!result.ok && result.failedStage === "connection"}
+        />
+        <StageRow
+          label="Authentication"
+          passed={result.stages.authentication}
+          failed={!result.ok && result.failedStage === "authentication"}
+        />
+        <StageRow
+          label="Bucket Access"
+          passed={result.stages.bucketAccess}
+          failed={!result.ok && result.failedStage === "bucketAccess"}
+        />
+        <StageRow
+          label="Read"
+          passed={result.stages.read}
+          failed={!result.ok && result.failedStage === "read"}
+        />
+        <StageRow
+          label="Write"
+          passed={result.stages.write}
+          failed={!result.ok && result.failedStage === "write"}
+        />
+        <StageRow
+          label="Delete"
+          passed={result.stages.delete}
+          failed={!result.ok && result.failedStage === "delete"}
+        />
+      </div>
     </div>
   );
 }
@@ -101,6 +196,10 @@ export function ObjectStorageWorkspace({
   const [credsTarget, setCredsTarget] = useState<ObjectStorageConnectionSummary | null>(null);
   const [detailsTarget, setDetailsTarget] = useState<ObjectStorageConnectionSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ObjectStorageConnectionSummary | null>(null);
+  const [savedTestTarget, setSavedTestTarget] = useState<{
+    name: string;
+    result: ObjectStorageTestResult;
+  } | null>(null);
 
   // Add / Edit form state
   const [name, setName] = useState("");
@@ -377,7 +476,10 @@ export function ObjectStorageWorkspace({
                                   onSelect={async () => {
                                     const res = await storage.testConnection(conn.id);
                                     if (!res.ok) notify("danger", res.error);
-                                    else notify(res.data.result.ok ? "success" : "danger", res.data.result.message);
+                                    else {
+                                      setSavedTestTarget({ name: conn.name, result: res.data.result });
+                                      notify(res.data.result.ok ? "success" : "danger", res.data.result.message);
+                                    }
                                   }}
                                   className="gap-2 text-xs"
                                 >
@@ -621,19 +723,7 @@ export function ObjectStorageWorkspace({
               </div>
             ) : null}
 
-            {formTestResult ? (
-              <div className="space-y-1.5 rounded-panel border border-border bg-muted/25 p-3">
-                <p className="font-medium text-foreground">{formTestResult.message}</p>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-1">
-                  <StageRow label="Connection" passed={formTestResult.stages.connection} />
-                  <StageRow label="Authentication" passed={formTestResult.stages.authentication} />
-                  <StageRow label="Bucket Access" passed={formTestResult.stages.bucketAccess} />
-                  <StageRow label="Read" passed={formTestResult.stages.read} />
-                  <StageRow label="Write" passed={formTestResult.stages.write} />
-                  <StageRow label="Delete" passed={formTestResult.stages.delete} />
-                </div>
-              </div>
-            ) : null}
+            {formTestResult ? <TestResultPanel result={formTestResult} /> : null}
           </div>
 
           <DialogFooter className="justify-between">
@@ -782,6 +872,21 @@ export function ObjectStorageWorkspace({
                   {detailsTarget.usage.usedBy.length > 0 ? detailsTarget.usage.usedBy.join(", ") : "None"}
                 </dd>
               </div>
+              {detailsTarget.lastErrorCode ? (
+                <div className="col-span-2 flex flex-wrap items-center gap-2">
+                  <dt className="text-muted-foreground">Last Error</dt>
+                  <dd className="flex flex-wrap items-center gap-1.5">
+                    {errorCodeCategory(detailsTarget.lastErrorCode) ? (
+                      <Badge variant={errorCategoryBadgeVariant(errorCodeCategory(detailsTarget.lastErrorCode)!)}>
+                        {errorCategoryLabel(errorCodeCategory(detailsTarget.lastErrorCode)!)}
+                      </Badge>
+                    ) : null}
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {detailsTarget.lastErrorCode}
+                    </span>
+                  </dd>
+                </div>
+              ) : null}
               {detailsTarget.deleteBlockReason ? (
                 <div className="col-span-2 rounded-control border border-border bg-muted/30 px-2.5 py-1.5 text-[11px] text-muted-foreground">
                   Deletion protected: {detailsTarget.deleteBlockReason}
@@ -791,6 +896,24 @@ export function ObjectStorageWorkspace({
           ) : null}
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setDetailsTarget(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Saved Connection Test Result Dialog */}
+      <Dialog open={savedTestTarget !== null} onOpenChange={(o) => !o && setSavedTestTarget(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Connection Test — {savedTestTarget?.name}</DialogTitle>
+            <DialogDescription className="text-xs">
+              Sanitized diagnostic result. Credentials and authorization headers are never logged or displayed.
+            </DialogDescription>
+          </DialogHeader>
+          {savedTestTarget ? <TestResultPanel result={savedTestTarget.result} /> : null}
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setSavedTestTarget(null)}>
               Close
             </Button>
           </DialogFooter>
