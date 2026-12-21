@@ -68,6 +68,7 @@ import {
   ThemePreviewSelector,
 } from "./settings-row";
 import { EditProjectDialog } from "./project-alias-editor";
+import { MasterPricingPanel } from "./master-pricing-panel";
 
 type SettingsTab =
   | "general"
@@ -75,6 +76,7 @@ type SettingsTab =
   | "statuses"
   | "capacity"
   | "timeline"
+  | "pricing"
   | "appearance"
   | "data";
 
@@ -84,6 +86,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: "statuses", label: "Statuses" },
   { id: "capacity", label: "Capacity" },
   { id: "timeline", label: "Timeline" },
+  { id: "pricing", label: "Master Pricing" },
   { id: "appearance", label: "Appearance" },
   { id: "data", label: "Data & Backup" },
 ];
@@ -1775,6 +1778,13 @@ export function SettingsView() {
             </div>
           </div>
         ) : null}
+        {activeTab === "pricing" ? (
+          <div className="space-y-5">
+            {readOnlyNotice}
+            <MasterPricingPanel isAdmin={isAdmin} />
+          </div>
+        ) : null}
+
       </TabsContent>
 
       {/* Add Project Dialog */}

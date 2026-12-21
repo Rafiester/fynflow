@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  Calculator,
   CalendarRange,
   ChevronDown,
   Database,
@@ -69,7 +70,7 @@ interface NavItem {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  section: "REPORTING" | "TOOLS" | "SYSTEM";
+  section: "REPORTING" | "ADDITIONAL_TOOLS" | "SYSTEM";
   adminOnly?: boolean;
 }
 
@@ -77,8 +78,9 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/overview", label: "Dashboard", icon: LayoutDashboard, section: "REPORTING" },
   { href: "/timeline", label: "Master Timeline", icon: CalendarRange, section: "REPORTING" },
   { href: "/workload", label: "Team Workload", icon: Users, section: "REPORTING" },
-  { href: "/tools/push-notification", label: "Push Notification", icon: Bell, section: "TOOLS" },
-  { href: "/tools/email-marketing-report", label: "Email Marketing Report", icon: Mail, section: "TOOLS" },
+  { href: "/tools/website-pricing-calculator", label: "Website Pricing Calculator", icon: Calculator, section: "ADDITIONAL_TOOLS" },
+  { href: "/tools/push-notification", label: "Webpushr Push Notification", icon: Bell, section: "ADDITIONAL_TOOLS" },
+  { href: "/tools/email-marketing-report", label: "Mailjet Email Marketing", icon: Mail, section: "ADDITIONAL_TOOLS" },
   { href: "/integration", label: "Integration Center", icon: Plug, section: "SYSTEM" },
   {
     href: "/users",
@@ -103,20 +105,24 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
     title: "Team Workload",
     description: "Resource allocation and individual workload.",
   },
+  "/tools/website-pricing-calculator": {
+    title: "Website Pricing Calculator",
+    description: "Estimate website package pricing with add-ons, custom items, and markup.",
+  },
   "/tools/push-notification": {
-    title: "Push Notification",
+    title: "Webpushr Push Notification",
     description: "Plan campaigns, manage delivery schedules, and review notification performance.",
   },
   "/tools/push-notification-report": {
-    title: "Push Notification",
+    title: "Webpushr Push Notification",
     description: "Plan campaigns, manage delivery schedules, and review notification performance.",
   },
   "/tools/email-marketing-report": {
-    title: "Email Marketing Report",
+    title: "Mailjet Email Marketing",
     description: "Browse and analyze email campaign performance.",
   },
   "/tools/email-campaign-report": {
-    title: "Email Marketing Report",
+    title: "Mailjet Email Marketing",
     description: "Browse and analyze email campaign performance.",
   },
   "/integration": {
@@ -548,7 +554,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 const navigationGroups = [
   { id: "REPORTING", label: "Reporting" },
-  { id: "TOOLS", label: "Tools" },
+  { id: "ADDITIONAL_TOOLS", label: "Additional Tools" },
   { id: "SYSTEM", label: "System" },
 ] as const;
 

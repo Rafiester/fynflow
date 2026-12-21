@@ -16,8 +16,10 @@
 | `/timeline` | `src/app/(dashboard)/timeline/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (edit: admin/PM) | Nav: **Master Timeline** |
 | `/workload` | `src/app/(dashboard)/workload/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active | Nav: **Team Workload** (Klaarin & Baseline) |
 | `/reports` | `src/app/(dashboard)/reports/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active | **Legacy redirect** ke `/overview` |
-| `/tools/push-notification-report` | `src/app/(dashboard)/tools/push-notification-report/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (edit: admin/PM) | Nav: **Push Notification Report** |
-| `/tools/email-marketing-report` | `src/app/(dashboard)/tools/email-marketing-report/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (sync: admin/PM; config: admin) | Nav: **Email Marketing Report** (kanonik) |
+| `/tools/website-pricing-calculator` | `src/app/(dashboard)/tools/website-pricing-calculator/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active | Nav: **Additional Tools → Website Pricing Calculator** *(Placeholder Phase 10.0)* |
+| `/tools/push-notification` | `src/app/(dashboard)/tools/push-notification/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (edit: admin/PM) | Nav: **Additional Tools → Webpushr Push Notification** |
+| `/tools/push-notification-report` | `src/app/(dashboard)/tools/push-notification-report/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (edit: admin/PM) | Legacy redirect ke `/tools/push-notification?tab=report` |
+| `/tools/email-marketing-report` | `src/app/(dashboard)/tools/email-marketing-report/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (sync: admin/PM; config: admin) | Nav: **Additional Tools → Mailjet Email Marketing** |
 | `/tools/email-campaign-report` | `src/app/(dashboard)/tools/email-campaign-report/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active | **Legacy `permanentRedirect`** ke `/tools/email-marketing-report` |
 | `/integration` | `src/app/(dashboard)/integration/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (config: admin; MJ sync: admin/PM) | Nav: **Integration Center** (`#mailjet`, `?tab=`) |
 | `/users` | `src/app/(dashboard)/users/page.tsx` | `AppShell` | `proxy.ts` + Layout + Page | **`administrator` only** | Nav: **User Management** |
