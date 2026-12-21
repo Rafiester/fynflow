@@ -30,7 +30,7 @@ import { WebpushrError } from "./errors";
 const WORKSPACE_ID = "default";
 const TABLE = "webpushr_campaigns";
 const COLUMNS =
-  "id,campaign_name,notification_title,notification_message,target_url,planned_at,timezone,audience,status,provider_campaign_id,scheduled_at,scheduled_by,last_schedule_error_code,last_schedule_error,image_asset_id,source_worksheet,source_row_number,source_provenance,source_approval_status,source_approval_raw,source_approved_fingerprint,reviewed_content_fingerprint,original_title,original_message,original_target_url,original_image_asset_id,review_status,reviewed_by,reviewed_at,review_reason,image_review_status,remarks,image_reference_raw,image_reference_type,image_reference_url,image_reference_label,image_reference_filename,created_by,updated_by,created_at,updated_at,revision";
+  "id,campaign_name,notification_title,notification_message,target_url,planned_at,timezone,audience,status,provider_campaign_id,scheduled_at,scheduled_by,last_schedule_error_code,last_schedule_error,delivered_at,first_observed_sent_at,image_retention_removed_at,image_asset_id,source_worksheet,source_row_number,source_provenance,source_approval_status,source_approval_raw,source_approved_fingerprint,reviewed_content_fingerprint,original_title,original_message,original_target_url,original_image_asset_id,review_status,reviewed_by,reviewed_at,review_reason,image_review_status,remarks,image_reference_raw,image_reference_type,image_reference_url,image_reference_label,image_reference_filename,created_by,updated_by,created_at,updated_at,revision";
 
 type CampaignRow = {
   id: string;
@@ -47,6 +47,9 @@ type CampaignRow = {
   scheduled_by?: string | null;
   last_schedule_error_code?: string | null;
   last_schedule_error?: string | null;
+  delivered_at?: string | null;
+  first_observed_sent_at?: string | null;
+  image_retention_removed_at?: string | null;
   image_asset_id: string | null;
   source_worksheet?: string | null;
   source_row_number?: number | null;
@@ -140,6 +143,9 @@ function mapRow(
     scheduledByName: row.scheduled_by ? (names.get(row.scheduled_by) ?? null) : null,
     lastScheduleErrorCode: row.last_schedule_error_code ?? null,
     lastScheduleError: row.last_schedule_error ?? null,
+    deliveredAt: row.delivered_at ?? null,
+    firstObservedSentAt: row.first_observed_sent_at ?? null,
+    imageRetentionRemovedAt: row.image_retention_removed_at ?? null,
     imageAssetId: row.image_asset_id,
     imageAsset: assetRecord ? toAssetSummary(assetRecord) : null,
     sourceWorksheet: row.source_worksheet ?? null,

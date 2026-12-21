@@ -42,7 +42,7 @@ export function resolveAssetRootDirectory(opts: {
         "configuration_required",
       );
     }
-    const resolved = path.resolve(opts.overrideDir);
+    const resolved = path.resolve(/*turbopackIgnore: true*/ opts.overrideDir);
     const publicDir = path.join(process.cwd(), "public");
     if (isWithin(resolved, publicDir)) {
       throw new WebpushrAssetError(

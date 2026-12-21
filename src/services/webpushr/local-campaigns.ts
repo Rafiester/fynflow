@@ -427,6 +427,7 @@ export function createLocalCampaignsStore(root?: string) {
             return {
               ...item,
               imageAssetId: null,
+              imageRetentionRemovedAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
             };
           }

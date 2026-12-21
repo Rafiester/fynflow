@@ -1,12 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import type { PushCampaign } from "@/features/webpushr/campaigns/model";
-import { computeCampaignContentFingerprint } from "@/services/webpushr/content-fingerprint";
 import {
-  simulateBulkScheduleBatch,
-} from "@/services/webpushr/bulk-scheduling";
+  resolveHistoricalSimulatedNowMs,
+  SIMULATION_MODES,
+} from "@/features/webpushr/batches/batch-model";
+import {
+  CAMPAIGN_STATUSES,
+  type PushCampaign,
+} from "@/features/webpushr/campaigns/model";
+import { DEFAULT_WEBPUSHR_AUDIENCE } from "@/features/webpushr/model";
+import { simulateBulkScheduleBatch } from "@/services/webpushr/bulk-scheduling";
 import { allowsLocalWebpushr } from "@/services/webpushr/local-access";
+import { loadHostedWebpushrConnectionFingerprint } from "@/services/webpushr/workspace";
+import { getAppOrigin } from "@/lib/auth/app-origin";
 import { requireActiveUser } from "@/lib/supabase/server";
 import { canEditTimeline } from "@/lib/auth/permissions";
 
@@ -23,6 +30,8 @@ const SIMULATION_SCENARIOS = [
 
 const simulateSchema = z
   .object({
+    mode: z.enum(SIMULATION_MODES).default("actual_schedule"),
+    simulatedNowIso: z.string().max(64).optional(),
     scenario: z.enum(SIMULATION_SCENARIOS),
     speed: z.enum(["instant", "fast", "realistic"]).default("instant"),
     campaigns: z
@@ -36,6 +45,31 @@ const simulateSchema = z
             targetUrl: z.string().max(255).nullable(),
             plannedAt: z.string().max(64),
             timezone: z.string().max(100),
+            audience: z.literal(DEFAULT_WEBPUSHR_AUDIENCE).optional(),
+            status: z.enum(CAMPAIGN_STATUSES).optional(),
+            providerCampaignId: z.string().max(128).nullable().optional(),
+            imageAssetId: z.string().uuid().nullable().optional(),
+            imageFileName: z.string().max(255).nullable().optional(),
+            sourceProvenance: z.enum(["manual", "import", "duplicate"]).nullable().optional(),
+            sourceApprovalStatus: z
+              .enum(["approved", "pending", "rejected", "unknown", "missing"])
+              .nullable()
+              .optional(),
+            sourceApprovalRaw: z.string().max(120).nullable().optional(),
+            sourceApprovedFingerprint: z.string().max(128).nullable().optional(),
+            reviewedContentFingerprint: z.string().max(128).nullable().optional(),
+            originalTitle: z.string().max(1000).nullable().optional(),
+            originalMessage: z.string().max(2000).nullable().optional(),
+            originalTargetUrl: z.string().max(2000).nullable().optional(),
+            originalImageAssetId: z.string().uuid().nullable().optional(),
+            reviewStatus: z
+              .enum(["not_required", "approved", "needs_review", "blocked", "confirmed"])
+              .nullable()
+              .optional(),
+            imageReviewStatus: z
+              .enum(["confirmed", "needs_review", "ambiguous", "unmatched", "no_image"])
+              .nullable()
+              .optional(),
             revision: z.string().uuid(),
           })
           .strict(),
@@ -54,7 +88,7 @@ const jsonResponse = (body: object, status = 200) =>
 /**
  * Strictly isolated offline simulation endpoint.
  * NEVER reads production credentials, NEVER touches Supabase tables,
- * NEVER publishes images, and NEVER makes external HTTP requests.
+ * NEVER publishes images, NEVER mutates drafts, and NEVER makes external HTTP requests.
  */
 export async function POST(request: NextRequest) {
   const isLocal = allowsLocalWebpushr(request.headers);
@@ -73,6 +107,10 @@ export async function POST(request: NextRequest) {
     if (!canEditTimeline(auth.user.role)) {
       return jsonResponse({ error: "Insufficient permissions." }, 403);
     }
+    const origin = request.headers.get("origin");
+    if (origin && origin !== getAppOrigin(request)) {
+      return jsonResponse({ error: "Cross-origin request rejected." }, 403);
+    }
   }
 
   if (
@@ -90,62 +128,92 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { scenario, speed, campaigns } = parsed.data;
+  const { mode, simulatedNowIso, scenario, speed, campaigns } = parsed.data;
   const nowMs = Date.now();
-  const simConnFp = "sim-connection-fingerprint";
 
-  // Build sanitized read-only copies with deterministic simulation baselines.
+  let parsedSimulatedNowMs: number | undefined;
+  if (mode === "historical_simulation") {
+    if (simulatedNowIso) {
+      const candidateMs = Date.parse(simulatedNowIso);
+      if (!Number.isFinite(candidateMs)) {
+        return jsonResponse({ error: "Invalid simulated clock timestamp." }, 400);
+      }
+      parsedSimulatedNowMs = candidateMs;
+    } else {
+      parsedSimulatedNowMs = resolveHistoricalSimulatedNowMs(campaigns, nowMs);
+    }
+  }
+
+  // Build read-only snapshot copies preserving ALL original campaign attributes.
+  // Never overwrite plannedAt, imageAssetId, approval status, or fingerprints.
   const sanitizedCampaigns: PushCampaign[] = campaigns.map((c, idx) => {
-    const isInvalidCase = scenario === "invalid_campaign" && idx === 0;
-    const base: PushCampaign = {
+    const isInjectedInvalid = scenario === "invalid_campaign" && idx === 0;
+    const nowIso = new Date(nowMs).toISOString();
+    return {
       id: c.id,
       campaignName: c.campaignName,
-      notificationTitle: isInvalidCase ? "" : c.notificationTitle,
+      notificationTitle: isInjectedInvalid ? "" : c.notificationTitle,
       notificationMessage: c.notificationMessage,
       targetUrl: c.targetUrl,
-      plannedAt:
-        Date.parse(c.plannedAt) > nowMs + 15 * 60_000
-          ? c.plannedAt
-          : new Date(nowMs + (idx + 1) * 3_600_000).toISOString(),
+      plannedAt: c.plannedAt,
       timezone: c.timezone || "Asia/Jakarta",
-      audience: "all_subscribers",
-      status: "draft",
-      providerCampaignId: null,
-      imageAssetId: null,
-      sourceProvenance: "import",
-      sourceApprovalStatus: isInvalidCase ? "pending" : "approved",
-      sourceApprovalRaw: isInvalidCase ? "Pending (Simulated)" : "Approved (Simulated)",
-      reviewStatus: isInvalidCase ? "blocked" : "approved",
-      imageReviewStatus: "no_image",
+      audience: c.audience ?? DEFAULT_WEBPUSHR_AUDIENCE,
+      status: c.status ?? "draft",
+      providerCampaignId: c.providerCampaignId ?? null,
+      imageAssetId: c.imageAssetId ?? null,
+      imageAsset:
+        c.imageAssetId && c.imageFileName
+          ? {
+              id: c.imageAssetId,
+              fileName: c.imageFileName,
+              mimeType: "image/webp",
+              width: 500,
+              height: 250,
+              sizeBytes: 0,
+              visibility: "private",
+              previewUrl: `/api/workspace/webpushr/assets/${c.imageAssetId}`,
+            }
+          : null,
+      sourceProvenance: c.sourceProvenance ?? null,
+      sourceApprovalStatus: c.sourceApprovalStatus ?? null,
+      sourceApprovalRaw: c.sourceApprovalRaw ?? null,
+      sourceApprovedFingerprint: c.sourceApprovedFingerprint ?? null,
+      reviewedContentFingerprint: c.reviewedContentFingerprint ?? null,
+      originalTitle: c.originalTitle ?? null,
+      originalMessage: c.originalMessage ?? null,
+      originalTargetUrl: c.originalTargetUrl ?? null,
+      originalImageAssetId: c.originalImageAssetId ?? null,
+      reviewStatus: isInjectedInvalid ? "blocked" : (c.reviewStatus ?? null),
+      imageReviewStatus: c.imageReviewStatus ?? null,
       createdBy: null,
       createdByName: "Offline Simulator",
       updatedBy: null,
       updatedByName: "Offline Simulator",
-      createdAt: new Date(nowMs).toISOString(),
-      updatedAt: new Date(nowMs).toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
       revision: c.revision,
     };
-    base.sourceApprovedFingerprint = computeCampaignContentFingerprint({
-      notificationTitle: base.notificationTitle,
-      notificationMessage: base.notificationMessage,
-      targetUrl: base.targetUrl,
-      imageAssetId: null,
-      audience: "all_subscribers",
-      connectionFingerprint: simConnFp,
-    });
-    return base;
   });
 
   const delayMs = speed === "instant" ? 0 : speed === "fast" ? 30 : 120;
   let seq = 0;
 
+  // Local mode uses `null` (matching local import/confirm_review baselines).
+  // Hosted mode reads only the non-secret server-derived connection fingerprint
+  // (never decrypts credentials, never trusts a client-supplied fingerprint).
+  const connectionFingerprint = isLocal
+    ? null
+    : await loadHostedWebpushrConnectionFingerprint();
+
   const result = await simulateBulkScheduleBatch({
     campaigns: sanitizedCampaigns,
-    connectionFingerprint: simConnFp,
+    connectionFingerprint,
     websiteUrl: "https://simulation.local",
     nowMs,
+    mode,
+    simulatedNowMs: parsedSimulatedNowMs,
     maxItemsPerStep: sanitizedCampaigns.length,
-    mockSend: async (campaign) => {
+    mockSend: async (campaign, payload) => {
       seq += 1;
       if (delayMs > 0) {
         await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -181,15 +249,15 @@ export async function POST(request: NextRequest) {
       return {
         outcome: "accepted",
         providerCampaignId: `SIM-${randomUUID().slice(0, 8).toUpperCase()}`,
+        sendAtFormatted: payload.send_at,
         message: `Simulated schedule accepted for ${campaign.campaignName}.`,
       };
     },
   });
 
   return jsonResponse({
-    simulation: true,
+    ...result,
     scenario,
     banner: "SIMULATION — No notifications will be sent.",
-    ...result,
   });
 }

@@ -41,6 +41,8 @@
 | 29 | `/api/workspace/webpushr/campaigns/[campaignId]/schedule` | `GET`, `POST` | Local loopback (`GET` only; `POST` blocked) / Active (`GET`: all; `POST`: `administrator` & `project_manager` + `WEBPUSHR_DELIVERY_ENABLED=true`, Origin check, `action: "schedule"\|"reconcile_unknown"`) | `nodejs` / `40s` |
 | 30 | `/api/workspace/webpushr/campaigns/import` | `POST` | Local loopback / Active (`administrator` & `project_manager`, Origin check, `Cache-Control: private, no-store`, maks `200` baris/batch, idempotent `(batchId, rowKey)`, optional `imageAssetId`, selalu `status="draft"`) | `nodejs` |
 | 31 | `/api/workspace/object-storage` | `GET`, `POST` | Local loopback / Active (`GET`: all active, safe metadata only; `POST`: `administrator` only, Origin check, `test_draft`, `create`, `update`, `replace_credentials`, `test`, `disconnect`, `enable`, `delete`) | `nodejs` |
+| 32 | `/api/workspace/webpushr/reports` | `GET` | Local loopback / Active (all roles; `Cache-Control: private, no-store`, query `period`, `source=manual\|webpushr\|combined`, `timezone`) | `nodejs` |
+| 33 | `/api/workspace/webpushr/reports/reconciliation` | `GET`, `POST`, `DELETE` | Local loopback / Active (`GET`: all roles; `POST`/`DELETE`: `administrator` & `project_manager` + Origin check, Zod `.strict()`, `expectedRevision` `409`) | `nodejs` |
 
 ---
 
@@ -215,6 +217,15 @@ Hosted Supabase only (`403` di local loopback), `Cache-Control: private, no-stor
 - `POST /api/workspace/webpushr/batches/[batchId]/resume` — Lanjutkan batch `paused` setelah validasi ulang izin, flag, dan koneksi.
 - `POST /api/workspace/webpushr/batches/[batchId]/stop` — Batalkan hanya item `pending` (belum disubmit).
 - `POST /api/workspace/webpushr/batches/[batchId]/retry` — Retry eksplisit hanya item `failed` (definitive rejection).
+
+### Campaign Status Sync Endpoints (`/api/workspace/webpushr/campaigns/**` — Phase 7.1)
+`Cache-Control: private, no-store`, CSRF Origin check pada `POST`. Mutasi memerlukan `administrator`/`project_manager` (`canEditTimeline()`) dan **`WEBPUSHR_STATUS_SYNC_ENABLED=true`** (independen dari delivery flags; diblokir `403` di mode lokal).
+- `GET /api/workspace/webpushr/campaigns/stats?period=YYYY-MM&timezone=...` — Cached bulk stats snapshot per periode (menghilangkan N+1, membuang `connectionFingerprint`, tanpa memanggil provider; Viewer boleh baca; mode lokal mengembalikan snapshot kosong bersih).
+- `GET /api/workspace/webpushr/campaigns/[campaignId]/stats` — Membaca snapshot cached DB saja (Viewer boleh baca; tidak pernah memanggil provider; mode lokal mengembalikan snapshot kosong bersih).
+- `POST /api/workspace/webpushr/campaigns/[campaignId]/sync` — Manual single read-only status sync (`provider_campaign_id` diambil server-side; menolak parameter URL/kredensial bebas).
+- `POST /api/workspace/webpushr/campaigns/sync` — Manual bounded sequential bulk sync (`maxItems <= 20`, `timeBudgetMs <= 25 s`, shared rate slot `1100 ms`).
+- `GET /api/cron/webpushr-status-sync` — Automatic daily status sync cron endpoint (`maxDuration: 35`, Bearer `WEBPUSHR_STATUS_SYNC_CRON_SECRET`, wajib `WEBPUSHR_STATUS_SYNC_ENABLED=true` & `WEBPUSHR_AUTO_SYNC_ENABLED=true`, atomic lock `webpushr_status_sync_lock`, safe summary).
+- `GET /api/workspace/webpushr/reports?period=YYYY-MM&source=manual|webpushr|combined&timezone=Asia/Jakarta` — Virtual read-only reporting projection (Phase 8.1; pagination lengkap tanpa silent truncation, `Cache-Control: private, no-store`, membuang internal `connectionFingerprint`, Viewer boleh baca, kompatibel mode lokal tanpa Supabase/Webpushr).
 
 ---
 

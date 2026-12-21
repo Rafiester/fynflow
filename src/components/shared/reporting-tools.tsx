@@ -155,14 +155,12 @@ export function ReportMetricCard({
         />
       </div>
       <div className="space-y-1">
-        <p className="text-title font-semibold text-foreground tabular-nums">
+        <p className="text-title font-semibold leading-tight text-foreground tabular-nums">
           {value}
         </p>
-        {supporting ? (
-          <p className="text-xs font-normal text-muted-foreground tabular-nums">
-            {supporting}
-          </p>
-        ) : null}
+        <p className="min-h-4 text-xs font-normal leading-4 text-muted-foreground tabular-nums">
+          {supporting || "\u00A0"}
+        </p>
       </div>
     </div>
   );

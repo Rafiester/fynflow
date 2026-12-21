@@ -162,6 +162,10 @@ export function CampaignScheduler({
     () => new Map(allCampaigns.map((c) => [c.id, c.campaignName])),
     [allCampaigns],
   );
+  const campaignTimezonesById = useMemo(
+    () => new Map(allCampaigns.map((c) => [c.id, c.timezone])),
+    [allCampaigns],
+  );
 
   const scheduleAllTargets = useMemo(() => {
     if (selectedDrafts.length > 0) return selectedDrafts;
@@ -429,13 +433,14 @@ export function CampaignScheduler({
           className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-border bg-card px-3.5 py-2 text-xs"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <BatchStatusBadge status={activeBatch.batch.status} />
+            <BatchStatusBadge status={activeBatch.batch.status} isSimulation={batchIsSimulation} />
             <span className="font-medium text-foreground">
               {batchIsSimulation ? "SIMULATION · " : ""}
               Batch #{activeBatch.batch.id.slice(0, 8)}
             </span>
             <span className="text-muted-foreground tabular-nums">
-              {activeBatch.batch.scheduledCount} scheduled · {activeBatch.batch.failedCount} failed ·{" "}
+              {activeBatch.batch.scheduledCount} {batchIsSimulation ? "simulated" : "scheduled"} ·{" "}
+              {activeBatch.batch.failedCount} failed ·{" "}
               {activeBatch.batch.unknownCount} uncertain of {activeBatch.batch.totalCount}
             </span>
           </div>
@@ -770,6 +775,7 @@ export function CampaignScheduler({
         onOpenChange={setBatchDialogOpen}
         detail={activeBatch}
         campaignNamesById={campaignNamesById}
+        campaignTimezonesById={campaignTimezonesById}
         canManage={canEdit}
         isSimulation={batchIsSimulation}
         busy={batchBusy}

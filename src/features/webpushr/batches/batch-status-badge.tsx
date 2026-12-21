@@ -28,14 +28,39 @@ const BATCH_ITEM_STATUS_META: Record<
   cancelled: { label: "Cancelled", variant: "neutral" },
 };
 
-export function BatchStatusBadge({ status }: { status: BatchStatus }) {
+export function BatchStatusBadge({
+  status,
+  isSimulation = false,
+}: {
+  status: BatchStatus;
+  isSimulation?: boolean;
+}) {
   const meta = BATCH_STATUS_META[status];
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+  const label = isSimulation
+    ? status === "completed"
+      ? "Simulation Complete"
+      : status === "partial"
+        ? "Simulation Partial"
+        : status === "failed"
+          ? "Simulation Failed"
+          : status === "running" || status === "queued"
+            ? "Simulating"
+            : meta.label
+    : meta.label;
+  return <Badge variant={meta.variant}>{label}</Badge>;
 }
 
-export function BatchItemStatusBadge({ status }: { status: BatchItemStatus }) {
+export function BatchItemStatusBadge({
+  status,
+  isSimulation = false,
+}: {
+  status: BatchItemStatus;
+  isSimulation?: boolean;
+}) {
   const meta = BATCH_ITEM_STATUS_META[status];
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+  const label =
+    isSimulation && status === "scheduled" ? "Simulated" : meta.label;
+  return <Badge variant={meta.variant}>{label}</Badge>;
 }
 
 export function formatDurationCompact(ms: number): string {

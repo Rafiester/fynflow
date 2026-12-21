@@ -7,6 +7,7 @@ import {
   deriveBatchStatus,
   estimateBatchDurationMs,
   isWebpushrBulkDeliveryEnabled,
+  resolveHistoricalSimulatedNowMs,
   WEBPUSHR_MIN_RATE_INTERVAL_MS,
   type BatchDetailResponse,
   type BatchItemStatus,
@@ -16,6 +17,8 @@ import {
   type BulkPreflightSummary,
   type ScheduleBatchItemRecord,
   type ScheduleBatchRecord,
+  type SimulatedPayloadPreview,
+  type SimulationMode,
 } from "@/features/webpushr/batches/batch-model";
 import { evaluateCampaignEligibility } from "@/features/webpushr/campaigns/eligibility";
 import type { PushCampaign } from "@/features/webpushr/campaigns/model";
@@ -32,9 +35,11 @@ import {
 import { checkAssetExists } from "./assets/storage";
 import { readPublicAssetBaseUrl } from "./assets/validation";
 import { getHostedCampaign, listHostedCampaigns } from "./campaigns";
+import type { WebpushrSendAllPayload } from "./client";
 import { computeCampaignContentFingerprint } from "./content-fingerprint";
 import { WebpushrError } from "./errors";
 import {
+  buildWebpushrSendAllPayload,
   scheduleSingleCampaign,
   type ScheduleSingleCampaignResult,
 } from "./scheduling";
@@ -1877,27 +1882,61 @@ export async function retryFailedBatchItems(
 }
 
 /**
- * Isolated offline simulation runner using an in-memory store and caller-supplied
- * mock sender. Guarantees zero production DB writes and zero external HTTP requests.
+ * Isolated offline simulation runner using an in-memory store, shared
+ * production payload builder (`buildWebpushrSendAllPayload`), and caller-supplied
+ * mock sender. Guarantees:
+ * - Zero production DB writes and zero external HTTP requests
+ * - Original campaign timestamps, copy, URLs (incl. query params), images, and
+ *   approval statuses are preserved verbatim (never rewritten with synthetic dates)
+ * - `actual_schedule` uses real time and blocks past dates via normal eligibility rules
+ * - `historical_simulation` injects a virtual clock strictly for this simulation run
  */
 export async function simulateBulkScheduleBatch(input: {
   campaigns: readonly PushCampaign[];
-  connectionFingerprint: string;
+  connectionFingerprint: string | null;
   websiteUrl: string;
-  nowMs: number;
-  mockSend: (campaign: PushCampaign) => Promise<ScheduleSingleCampaignResult>;
+  nowMs?: number;
+  mode?: SimulationMode;
+  simulatedNowMs?: number;
+  mockSend: (
+    campaign: PushCampaign,
+    payload: WebpushrSendAllPayload,
+  ) => Promise<ScheduleSingleCampaignResult>;
   maxItemsPerStep?: number;
-}): Promise<ProcessBatchStepResult> {
+  publicBaseUrlConfigured?: boolean;
+  requireFingerprintMatch?: boolean;
+  imageExists?: (assetId: string) => Promise<boolean>;
+}): Promise<
+  ProcessBatchStepResult & {
+    simulation: true;
+    simulationMode: SimulationMode;
+    simulatedClockIso: string;
+    payloadPreviews: SimulatedPayloadPreview[];
+  }
+> {
+  const mode: SimulationMode = input.mode ?? "actual_schedule";
+  const actualNowMs = input.nowMs ?? Date.now();
+  const effectiveNowMs =
+    mode === "historical_simulation"
+      ? (input.simulatedNowMs ??
+        resolveHistoricalSimulatedNowMs(input.campaigns, actualNowMs))
+      : actualNowMs;
+
+  // Defensive clone so caller snapshots / draft records are NEVER mutated.
+  const snapshots: PushCampaign[] = input.campaigns.map((c) => ({ ...c }));
+  const byId = new Map(snapshots.map((c) => [c.id, c]));
+  const payloadByCampaignId = new Map<string, WebpushrSendAllPayload | null>();
+  const mockAcceptedByCampaignId = new Map<string, boolean>();
   const memoryStore = createMemoryBulkScheduleStore();
-  const byId = new Map(input.campaigns.map((c) => [c.id, c]));
+
   const deps: BulkSchedulingDeps = {
     store: memoryStore,
-    nowMs: () => input.nowMs,
+    nowMs: () => effectiveNowMs,
     deliveryEnabled: true,
     bulkDeliveryEnabled: true,
-    publicBaseUrlConfigured: true,
+    publicBaseUrlConfigured: input.publicBaseUrlConfigured ?? true,
     loadCampaign: async (id) => byId.get(id) ?? null,
-    listAllCampaigns: async () => [...input.campaigns],
+    listAllCampaigns: async () => [...snapshots],
     loadConnection: async () => ({
       connected: true,
       websiteName: "Offline Simulation",
@@ -1905,7 +1944,7 @@ export async function simulateBulkScheduleBatch(input: {
       connectionFingerprint: input.connectionFingerprint,
       credentials: { apiKey: "sim_key", authToken: "sim_token" },
     }),
-    checkImageExists: async () => true,
+    checkImageExists: input.imageExists ?? (async () => true),
     hasActiveAttempt: async () => false,
     claimRateSlot: async () => true,
     sleep: async () => undefined,
@@ -1914,7 +1953,27 @@ export async function simulateBulkScheduleBatch(input: {
       if (!target) {
         return { outcome: "rejected", errorCode: "not_found", message: "Missing campaign" };
       }
-      return input.mockSend(target);
+      const imageUrl = target.imageAssetId
+        ? `https://simulation.local/api/webpushr/images/SIM-${target.imageAssetId}`
+        : undefined;
+      let payload: WebpushrSendAllPayload;
+      try {
+        payload = buildWebpushrSendAllPayload(target, { imageUrl });
+      } catch (err) {
+        payloadByCampaignId.set(target.id, null);
+        return {
+          outcome: "rejected",
+          errorCode: "invalid_send_at",
+          message:
+            err instanceof Error
+              ? err.message
+              : "Invalid scheduled delivery time.",
+        };
+      }
+      payloadByCampaignId.set(target.id, payload);
+      const sendResult = await input.mockSend(target, payload);
+      mockAcceptedByCampaignId.set(target.id, sendResult.outcome === "accepted");
+      return sendResult;
     },
     writeAudit: async () => undefined,
   };
@@ -1922,29 +1981,102 @@ export async function simulateBulkScheduleBatch(input: {
   const created = await createScheduleBatch(
     {
       operationId: randomUUID(),
-      items: input.campaigns.map((c) => ({
+      items: snapshots.map((c) => ({
         campaignId: c.id,
         expectedRevision: c.revision,
       })),
       actorUserId: "offline-simulator",
-      connectionFingerprint: input.connectionFingerprint,
+      ...(input.connectionFingerprint
+        ? { connectionFingerprint: input.connectionFingerprint }
+        : {}),
     },
     deps,
   );
-  await confirmScheduleBatch(
-    {
-      batchId: created.batch.id,
-      actorUserId: "offline-simulator",
-      connectionFingerprint: input.connectionFingerprint,
-    },
-    deps,
+  let stepResult: ProcessBatchStepResult;
+  const hasPendingItems = created.items.some((i) => i.status === "pending");
+  if (hasPendingItems) {
+    await confirmScheduleBatch(
+      {
+        batchId: created.batch.id,
+        actorUserId: "offline-simulator",
+        ...(input.connectionFingerprint
+          ? { connectionFingerprint: input.connectionFingerprint }
+          : {}),
+      },
+      deps,
+    );
+    stepResult = await processScheduleBatchStep(
+      {
+        batchId: created.batch.id,
+        actorUserId: "offline-simulator",
+        maxItems: input.maxItemsPerStep ?? Math.max(snapshots.length, 1),
+      },
+      deps,
+    );
+  } else {
+    // All campaigns were blocked during preflight: finalize the simulated batch
+    // so every blocked reason is returned clearly instead of throwing HTTP 400.
+    await memoryStore.updateBatch(created.batch.id, {
+      status: "failed",
+      finishedAt: new Date(effectiveNowMs).toISOString(),
+    });
+    const finalizedBatch = await memoryStore.recomputeBatch(created.batch.id);
+    const finalizedItems = await memoryStore.listBatchItems(created.batch.id);
+    stepResult = {
+      batch: finalizedBatch,
+      items: finalizedItems,
+      hasMore: false,
+      executionModel: "bounded_serverless_resume",
+      processedCount: 0,
+      stoppedReason: "no_pending_items",
+    };
+  }
+
+  // Build safe payload previews preserving exact original campaign snapshots.
+  const itemByCampaignId = new Map(
+    stepResult.items.map((item) => [item.campaignId, item]),
   );
-  return processScheduleBatchStep(
-    {
-      batchId: created.batch.id,
-      actorUserId: "offline-simulator",
-      maxItems: input.maxItemsPerStep ?? Math.max(input.campaigns.length, 1),
-    },
-    deps,
-  );
+  const payloadPreviews: SimulatedPayloadPreview[] = snapshots.map((c) => {
+    const batchItem = itemByCampaignId.get(c.id);
+    const capturedPayload = payloadByCampaignId.get(c.id);
+    let previewPayload: WebpushrSendAllPayload | null = capturedPayload ?? null;
+    if (previewPayload === null && capturedPayload === undefined) {
+      try {
+        previewPayload = buildWebpushrSendAllPayload(c, {
+          imageUrl: c.imageAssetId
+            ? `https://simulation.local/api/webpushr/images/SIM-${c.imageAssetId}`
+            : undefined,
+        });
+      } catch {
+        previewPayload = null;
+      }
+    }
+    return {
+      campaignId: c.id,
+      campaignName: c.campaignName,
+      plannedAt: c.plannedAt,
+      timezone: c.timezone,
+      audience: c.audience,
+      imageAssetId: c.imageAssetId ?? null,
+      imageLabel: c.imageAsset?.fileName ?? (c.imageAssetId ? `Asset ${c.imageAssetId.slice(0, 8)}` : null),
+      sourceApprovalStatus: c.sourceApprovalStatus ?? null,
+      reviewStatus: c.reviewStatus ?? null,
+      imageReviewStatus: c.imageReviewStatus ?? null,
+      validationSource: "local_eligibility",
+      providerAccepted: mockAcceptedByCampaignId.get(c.id) === true,
+      payload: previewPayload,
+      blockedReason:
+        batchItem && (batchItem.status === "blocked" || batchItem.status === "failed")
+          ? (batchItem.errorMessage ?? null)
+          : null,
+    };
+  });
+
+  return {
+    ...stepResult,
+    simulation: true,
+    simulationMode: mode,
+    simulatedClockIso: new Date(effectiveNowMs).toISOString(),
+    payloadPreviews,
+  };
 }

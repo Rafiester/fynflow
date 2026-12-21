@@ -4,6 +4,8 @@ import { useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   FlaskConical,
   Minimize2,
   Pause,
@@ -12,6 +14,7 @@ import {
   Square,
   X,
 } from "lucide-react";
+import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/controls";
 import {
@@ -26,6 +29,7 @@ import { SectionMessage } from "@/components/ui/feedback";
 import { TableViewport } from "@/components/ui/table";
 import {
   formatPlannedDateLabel,
+  timezoneShortLabel,
   utcIsoToLocalParts,
 } from "../campaigns/calendar-utils";
 import type { BatchDetailResponse } from "./batch-model";
@@ -41,6 +45,7 @@ export function BatchProgressDialog({
   onOpenChange,
   detail,
   campaignNamesById,
+  campaignTimezonesById,
   canManage,
   isSimulation = false,
   readOnly = false,
@@ -58,6 +63,7 @@ export function BatchProgressDialog({
   onOpenChange: (open: boolean) => void;
   detail: BatchDetailResponse | null;
   campaignNamesById?: ReadonlyMap<string, string>;
+  campaignTimezonesById?: ReadonlyMap<string, string>;
   canManage: boolean;
   isSimulation?: boolean;
   readOnly?: boolean;
@@ -72,6 +78,7 @@ export function BatchProgressDialog({
   onDone?: () => void;
 }) {
   const [confirmStop, setConfirmStop] = useState(false);
+  const [showPayloads, setShowPayloads] = useState(false);
 
   if (!detail) return null;
 
@@ -105,13 +112,44 @@ export function BatchProgressDialog({
 
   const headingTitle = readOnly
     ? "Batch Details"
-    : batch.status === "completed"
-      ? "Scheduling Complete"
+    : isSimulation
+      ? batch.status === "completed"
+        ? "Simulation Complete"
+        : batch.status === "partial"
+          ? "Simulation Partially Completed"
+          : batch.status === "failed"
+            ? "Simulation Failed"
+            : "Simulation in Progress"
+      : batch.status === "completed"
+        ? "Scheduling Complete"
+        : batch.status === "partial"
+          ? "Scheduling Partially Completed"
+          : batch.status === "failed"
+            ? "Scheduling Failed"
+            : "Scheduling Campaigns";
+
+  const progressBarColor =
+    batch.status === "completed"
+      ? "bg-status-success-icon"
       : batch.status === "partial"
-        ? "Scheduling Partially Completed"
+        ? "bg-status-warning-icon"
         : batch.status === "failed"
-          ? "Scheduling Failed"
-          : "Scheduling Campaigns";
+          ? "bg-status-danger-icon"
+          : batch.status === "paused"
+            ? "bg-status-warning-icon"
+            : "bg-status-info-icon";
+
+  const previewByCampaignId = new Map(
+    (detail.payloadPreviews ?? []).map((p) => [p.campaignId, p]),
+  );
+
+  const simulatedClockLabel = detail.simulatedClockIso
+    ? (() => {
+        const tz = detail.payloadPreviews?.[0]?.timezone ?? "Asia/Jakarta";
+        const parts = utcIsoToLocalParts(detail.simulatedClockIso, tz);
+        return `${formatPlannedDateLabel(parts.date)}, ${parts.time} ${timezoneShortLabel(tz)}`;
+      })()
+    : null;
 
   const canRetry = !readOnly && !isSimulation && canManage && batch.failedCount > 0;
   const canPause = !readOnly && !isSimulation && canManage && active;
@@ -151,14 +189,16 @@ export function BatchProgressDialog({
                   ) : null}
                   <span>{headingTitle}</span>
                 </DialogTitle>
-                <BatchStatusBadge status={batch.status} />
+                <BatchStatusBadge status={batch.status} isSimulation={isSimulation} />
                 <span className="font-mono text-[11px] text-muted-foreground">
                   #{batch.id.slice(0, 8)}
                 </span>
               </div>
               <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
                 {isSimulation
-                  ? "Isolated offline simulation using synthetic provider IDs."
+                  ? detail.simulationMode === "historical_simulation" && simulatedClockLabel
+                    ? `Historical simulation · Simulated date: ${simulatedClockLabel}`
+                    : "Actual schedule validation · Evaluated using current time with mocked transport."
                   : active
                     ? "Keep this workspace open until scheduling completes. Progress is saved if you leave."
                     : terminal
@@ -212,14 +252,14 @@ export function BatchProgressDialog({
               </div>
               <div
                 role="progressbar"
-                aria-label="Bulk scheduling progress"
+                aria-label={isSimulation ? "Simulation progress" : "Bulk scheduling progress"}
                 aria-valuenow={percent}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 className="h-2.5 w-full overflow-hidden rounded-full bg-muted"
               >
                 <div
-                  className="h-full bg-primary transition-[width] duration-200"
+                  className={cn("h-full transition-[width] duration-200", progressBarColor)}
                   style={{ width: `${percent}%` }}
                 />
               </div>
@@ -233,7 +273,7 @@ export function BatchProgressDialog({
             {/* Compact Summary Strip */}
             <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
               {[
-                { label: "Scheduled", value: batch.scheduledCount },
+                { label: isSimulation ? "Simulated" : "Scheduled", value: batch.scheduledCount },
                 { label: "Processing", value: processingCount },
                 { label: "Pending", value: pendingCount },
                 { label: "Failed", value: batch.failedCount },
@@ -266,13 +306,13 @@ export function BatchProgressDialog({
                         Campaign
                       </th>
                       <th scope="col" className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        Planned Date
+                        {isSimulation ? "Simulated Schedule" : "Planned Date"}
                       </th>
                       <th scope="col" className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                         Status
                       </th>
                       <th scope="col" className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        Provider ID
+                        {isSimulation ? "Simulated ID" : "Provider ID"}
                       </th>
                       <th scope="col" className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                         Details
@@ -281,26 +321,45 @@ export function BatchProgressDialog({
                   </thead>
                   <tbody className="divide-y divide-border/70">
                     {items.map((item) => {
-                      const local = utcIsoToLocalParts(item.plannedAt, "Asia/Jakarta");
+                      const preview = previewByCampaignId.get(item.campaignId);
+                      const tz =
+                        preview?.timezone ??
+                        campaignTimezonesById?.get(item.campaignId) ??
+                        "Asia/Jakarta";
+                      const local = utcIsoToLocalParts(item.plannedAt, tz);
                       return (
                         <tr key={item.id} className="hover:bg-muted/30">
                           <td className="px-3 py-2 text-xs text-muted-foreground tabular-nums">
                             {item.position + 1}
                           </td>
                           <td className="max-w-[200px] truncate px-3 py-2 text-xs font-medium text-foreground">
-                            {campaignNamesById?.get(item.campaignId) ?? item.campaignId.slice(0, 8)}
+                            {campaignNamesById?.get(item.campaignId) ??
+                              preview?.campaignName ??
+                              item.campaignId.slice(0, 8)}
                           </td>
                           <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                            {formatPlannedDateLabel(local.date)}, {local.time}
+                            {formatPlannedDateLabel(local.date)}, {local.time}{" "}
+                            {timezoneShortLabel(tz)}
                           </td>
                           <td className="px-3 py-2">
-                            <BatchItemStatusBadge status={item.status} />
+                            <BatchItemStatusBadge
+                              status={item.status}
+                              isSimulation={isSimulation}
+                            />
                           </td>
                           <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-muted-foreground">
                             {item.providerCampaignId ?? "—"}
                           </td>
-                          <td className="max-w-[240px] truncate px-3 py-2 text-[11px] text-muted-foreground">
-                            {item.errorMessage ?? (item.status === "unknown" ? "Verify status in Webpushr before retrying." : "—")}
+                          <td
+                            title={item.errorMessage ?? undefined}
+                            className="max-w-[240px] truncate px-3 py-2 text-[11px] text-muted-foreground"
+                          >
+                            {item.errorMessage ??
+                              (item.status === "unknown"
+                                ? "Verify status in Webpushr before retrying."
+                                : isSimulation && item.status === "scheduled"
+                                  ? "Local eligibility passed · Simulated provider accepted"
+                                  : "—")}
                           </td>
                         </tr>
                       );
@@ -309,6 +368,58 @@ export function BatchProgressDialog({
                 </table>
               </TableViewport>
             </div>
+
+            {/* Safe Simulation Payload Preview (No Secrets) */}
+            {isSimulation && (detail.payloadPreviews?.length ?? 0) > 0 ? (
+              <div className="rounded-panel border border-border bg-muted/20">
+                <button
+                  type="button"
+                  onClick={() => setShowPayloads((v) => !v)}
+                  className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-muted/40"
+                >
+                  <span className="flex items-center gap-1.5">
+                    {showPayloads ? (
+                      <ChevronDown className="size-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      Inspect Simulated Payloads ({detail.payloadPreviews!.length})
+                    </span>
+                  </span>
+                  <span className="text-[11px] font-normal text-muted-foreground">
+                    Local validation only · No credentials exposed
+                  </span>
+                </button>
+                {showPayloads ? (
+                  <div className="max-h-60 divide-y divide-border/70 overflow-y-auto border-t border-border px-3 py-2 text-[11px]">
+                    {detail.payloadPreviews!.map((p) => (
+                      <div key={p.campaignId} className="space-y-1 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium text-foreground">{p.campaignName}</span>
+                          <span className="text-muted-foreground">
+                            {p.providerAccepted
+                              ? "Mock provider accepted"
+                              : p.blockedReason
+                                ? `Blocked locally: ${p.blockedReason}`
+                                : "Not submitted"}
+                          </span>
+                        </div>
+                        {p.payload ? (
+                          <pre className="overflow-x-auto rounded-compact bg-background p-2 font-mono text-[10px] text-foreground">
+                            {JSON.stringify(p.payload, null, 2)}
+                          </pre>
+                        ) : (
+                          <p className="text-status-danger-foreground">
+                            Could not build valid scheduling payload.
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {/* Sticky Footer */}
@@ -346,7 +457,7 @@ export function BatchProgressDialog({
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {terminal && onViewHistory ? (
+              {terminal && !isSimulation && onViewHistory ? (
                 <Button variant="outline" size="sm" onClick={onViewHistory}>
                   View Campaign History
                 </Button>

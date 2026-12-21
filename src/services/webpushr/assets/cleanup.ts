@@ -93,6 +93,7 @@ async function loadCampaignReferencesByAsset(
         campaignName: c.campaignName,
         status: c.status,
         deliveredAt: c.deliveredAt ?? null,
+        firstObservedSentAt: c.firstObservedSentAt ?? null,
       });
     }
     return map;
@@ -108,7 +109,7 @@ async function loadCampaignReferencesByAsset(
   const db = createSupabaseAdminClient();
   const { data, error } = await db
     .from("webpushr_campaigns")
-    .select("id,campaign_name,status,image_asset_id,delivered_at")
+    .select("id,campaign_name,status,image_asset_id,delivered_at,first_observed_sent_at")
     .eq("workspace_id", WORKSPACE_ID)
     .not("image_asset_id", "is", null);
   if (error) {
@@ -124,12 +125,14 @@ async function loadCampaignReferencesByAsset(
     status: CampaignStatus;
     image_asset_id: string;
     delivered_at: string | null;
+    first_observed_sent_at: string | null;
   }[]) {
     addRef(row.image_asset_id, {
       campaignId: row.id,
       campaignName: row.campaign_name,
       status: row.status,
       deliveredAt: row.delivered_at ?? null,
+      firstObservedSentAt: row.first_observed_sent_at ?? null,
     });
   }
   return map;
@@ -362,7 +365,10 @@ async function detachExpiredCampaignReferences(
   const db = createSupabaseAdminClient();
   const { error } = await db
     .from("webpushr_campaigns")
-    .update({ image_asset_id: null })
+    .update({
+      image_asset_id: null,
+      image_retention_removed_at: new Date().toISOString(),
+    })
     .eq("workspace_id", WORKSPACE_ID)
     .eq("image_asset_id", assetId)
     .in("id", historicalIds)

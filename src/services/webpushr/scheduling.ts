@@ -21,7 +21,7 @@ import {
 } from "./assets/storage";
 import { readPublicAssetBaseUrl } from "./assets/validation";
 import { getHostedCampaign, listHostedCampaigns } from "./campaigns";
-import { WebpushrClient, type WebpushrScheduleOutcome } from "./client";
+import { WebpushrClient, type WebpushrScheduleOutcome, type WebpushrSendAllPayload } from "./client";
 import { computeCampaignContentFingerprint } from "./content-fingerprint";
 import { WebpushrError } from "./errors";
 import { localWebpushrCampaigns } from "./local-campaigns";
@@ -284,6 +284,44 @@ export interface SchedulingDependencies {
     actorUserId: string,
     details: Record<string, unknown>,
   ) => Promise<void>;
+}
+
+/**
+ * Shared production scheduling payload builder used by both live scheduling
+ * and isolated offline simulation. Enforces strict `send_at` formatting so
+ * immediate delivery is impossible and preserves original content & query params.
+ */
+export function buildWebpushrSendAllPayload(
+  campaign: Pick<
+    PushCampaign,
+    | "campaignName"
+    | "notificationTitle"
+    | "notificationMessage"
+    | "targetUrl"
+    | "plannedAt"
+    | "timezone"
+  >,
+  opts: { imageUrl?: string } = {},
+): WebpushrSendAllPayload {
+  const sendAtFormatted = formatWebpushrSendAt(campaign.plannedAt, campaign.timezone);
+  if (!sendAtFormatted || !WEBPUSHR_SEND_AT_REGEX.test(sendAtFormatted)) {
+    throw new WebpushrError(
+      "Could not format a valid scheduled delivery time. Instant delivery is disabled.",
+      400,
+      "validation_error",
+    );
+  }
+  const payload: WebpushrSendAllPayload = {
+    name: campaign.campaignName,
+    title: campaign.notificationTitle ?? "",
+    message: campaign.notificationMessage ?? "",
+    target_url: campaign.targetUrl ?? "",
+    send_at: sendAtFormatted,
+  };
+  if (opts.imageUrl) {
+    payload.image = opts.imageUrl;
+  }
+  return payload;
 }
 
 export interface ScheduleSingleCampaignResult {
@@ -636,14 +674,8 @@ export async function scheduleSingleCampaign(
     deps.sendPush ??
     ((credentials, payload) => new WebpushrClient(credentials).sendScheduledPushToAll(payload));
 
-  const providerResult = await sendPush(conn.credentials, {
-    name: campaign.campaignName,
-    title: campaign.notificationTitle ?? "",
-    message: campaign.notificationMessage ?? "",
-    target_url: campaign.targetUrl ?? "",
-    ...(imageUrl ? { image: imageUrl } : {}),
-    send_at: sendAtFormatted,
-  });
+  const providerPayload = buildWebpushrSendAllPayload(campaign, { imageUrl });
+  const providerResult = await sendPush(conn.credentials, providerPayload);
 
   if (providerResult.outcome === "accepted") {
     try {

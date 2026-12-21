@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -8,10 +8,13 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import {
+  AlertTriangle,
+  Bell,
   Copy,
   Eye,
   ExternalLink,
   ImageIcon,
+  ImageOff,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -40,7 +43,6 @@ import {
 import { CampaignApprovalBadge } from "./approval-badge";
 import { CampaignStatusBadge } from "./campaign-status-badge";
 import type { CampaignImageAssetSummary, PushCampaign } from "./model";
-import { Bell } from "lucide-react";
 
 export function CampaignTable({
   campaigns,
@@ -73,6 +75,9 @@ export function CampaignTable({
   onPreviewImage?: (asset: CampaignImageAssetSummary) => void;
   onCreateNew?: () => void;
 }) {
+  const [failedImageIds, setFailedImageIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const selectableDraftIds = useMemo(
     () => campaigns.filter((c) => c.status === "draft").map((c) => c.id),
     [campaigns],
@@ -134,22 +139,76 @@ export function CampaignTable({
         id: "image",
         header: "Image",
         cell: ({ row }) => {
-          const asset = row.original.imageAsset;
-          if (!asset) {
-            return (
-              <span
-                aria-label="No campaign image"
-                className="flex h-9 w-14 shrink-0 items-center justify-center rounded-compact border border-dashed border-border/80 bg-muted/30 text-muted-foreground/60"
-              >
-                <ImageIcon className="size-3.5" aria-hidden="true" />
-              </span>
+          const c = row.original;
+          const asset = c.imageAsset;
+          const renderFallback = (
+            icon: ReactNode,
+            tooltip: string,
+            className: string,
+          ) => (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  aria-label={tooltip}
+                  className={cn(
+                    "flex h-9 w-14 shrink-0 items-center justify-center rounded-compact border border-dashed",
+                    className,
+                  )}
+                >
+                  {icon}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs">{tooltip}</TooltipContent>
+            </Tooltip>
+          );
+
+          if (c.imageAssetId && (!asset || asset.missingFile)) {
+            return renderFallback(
+              <AlertTriangle className="size-3.5" aria-hidden="true" />,
+              "Asset unavailable — image file could not be resolved.",
+              "border-status-warning-border bg-status-warning-surface/50 text-status-warning-foreground",
             );
           }
+
+          if (asset && failedImageIds.has(asset.id)) {
+            return renderFallback(
+              <ImageOff className="size-3.5" aria-hidden="true" />,
+              "Image failed to load.",
+              "border-status-danger-border bg-status-danger-surface/50 text-status-danger-foreground",
+            );
+          }
+
+          if (!asset) {
+            if (
+              c.imageReviewStatus === "needs_review" ||
+              c.imageReviewStatus === "ambiguous" ||
+              c.imageReviewStatus === "unmatched"
+            ) {
+              const reason =
+                c.imageReviewStatus === "ambiguous"
+                  ? "Image awaiting confirmation (ambiguous match)."
+                  : c.imageReviewStatus === "unmatched"
+                    ? "Image awaiting assignment (reference unmatched)."
+                    : "Image awaiting confirmation.";
+              return renderFallback(
+                <AlertTriangle className="size-3.5" aria-hidden="true" />,
+                reason,
+                "border-status-warning-border bg-status-warning-surface/40 text-status-warning-foreground",
+              );
+            }
+            return renderFallback(
+              <ImageIcon className="size-3.5" aria-hidden="true" />,
+              "No image assigned.",
+              "border-border/80 bg-muted/30 text-muted-foreground/60",
+            );
+          }
+
           return (
             <button
               type="button"
               onClick={() => onPreviewImage?.(asset)}
-              aria-label={`Preview image for ${row.original.campaignName}`}
+              aria-label={`Preview image for ${c.campaignName}`}
+              title={asset.fileName}
               className="block h-9 w-14 shrink-0 overflow-hidden rounded-compact border border-border bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -157,31 +216,57 @@ export function CampaignTable({
                 src={asset.previewUrl}
                 alt={asset.fileName}
                 loading="lazy"
+                onError={() => {
+                  setFailedImageIds((prev) => {
+                    if (prev.has(asset.id)) return prev;
+                    const next = new Set(prev);
+                    next.add(asset.id);
+                    return next;
+                  });
+                }}
                 className="size-full object-cover"
               />
             </button>
           );
         },
-        size: 72,
+        size: 68,
       },
       {
         id: "campaign",
         header: "Campaign",
         cell: ({ row }) => {
           const c = row.original;
+          const nameTrimmed = c.campaignName.trim();
+          const titleTrimmed = (c.notificationTitle ?? "").trim();
+          const showSecondaryTitle =
+            titleTrimmed.length === 0 || titleTrimmed !== nameTrimmed;
           return (
-            <button
-              type="button"
-              onClick={() => onView(c)}
-              className="block max-w-[240px] cursor-pointer text-left focus-visible:outline-none focus-visible:underline"
-            >
-              <div className="truncate text-table font-medium text-foreground">
-                {c.campaignName}
-              </div>
-              <div className="truncate text-xs text-muted-foreground">
-                {c.notificationTitle || "No notification title"}
-              </div>
-            </button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => onView(c)}
+                  className="block max-w-[200px] cursor-pointer text-left focus-visible:outline-none focus-visible:underline"
+                >
+                  <div className="truncate text-table font-medium text-foreground">
+                    {c.campaignName}
+                  </div>
+                  {showSecondaryTitle ? (
+                    <div className="truncate text-xs text-muted-foreground">
+                      {titleTrimmed || "No notification title"}
+                    </div>
+                  ) : null}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs whitespace-pre-wrap break-words">
+                <div className="font-medium">{c.campaignName}</div>
+                {showSecondaryTitle ? (
+                  <div className="mt-0.5 text-[11px] opacity-80">
+                    {titleTrimmed || "No notification title"}
+                  </div>
+                ) : null}
+              </TooltipContent>
+            </Tooltip>
           );
         },
       },
@@ -196,7 +281,7 @@ export function CampaignTable({
           return (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="block max-w-[220px] truncate text-xs text-muted-foreground">
+                <span className="block max-w-[180px] truncate text-xs text-muted-foreground">
                   {msg}
                 </span>
               </TooltipTrigger>
@@ -216,15 +301,20 @@ export function CampaignTable({
             return <span className="text-xs text-muted-foreground">—</span>;
           }
           return (
-            <a
-              href={url}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="inline-flex max-w-[180px] items-center gap-1 text-xs text-link hover:underline"
-            >
-              <span className="truncate">{url.replace(/^https?:\/\//, "")}</span>
-              <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-            </a>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-flex max-w-[140px] items-center gap-1 text-xs text-link hover:underline"
+                >
+                  <span className="truncate">{url.replace(/^https?:\/\//, "")}</span>
+                  <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                </a>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-sm break-all">{url}</TooltipContent>
+            </Tooltip>
           );
         },
       },
@@ -330,6 +420,7 @@ export function CampaignTable({
     [
       allSelected,
       canEdit,
+      failedImageIds,
       onDelete,
       onDuplicate,
       onEdit,
@@ -397,7 +488,7 @@ export function CampaignTable({
       ) : null}
 
       <TableViewport label="Push notification campaigns">
-        <table className="w-full min-w-[960px] border-collapse text-left">
+        <table className="w-full min-w-[820px] border-collapse text-left">
           <caption className="sr-only">Push notification campaigns</caption>
           <thead className="sticky top-0 z-10 border-b border-border bg-surface">
             {table.getHeaderGroups().map((headerGroup) => (

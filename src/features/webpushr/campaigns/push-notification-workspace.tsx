@@ -169,6 +169,9 @@ export function PushNotificationWorkspace({
             onSelectPeriod={selectPeriod}
             defaultTimezone={defaultTimezone}
             defaultDeliveryTime={defaultDeliveryTime}
+            websiteName={status?.websiteName ?? null}
+            websiteDomain={websiteDomain}
+            canEdit={canEdit}
             local={localWebpushr}
           />
         </TabsContent>
@@ -177,6 +180,9 @@ export function PushNotificationWorkspace({
           <PushNotificationReportView
             initialPeriod={period}
             embedded
+            websiteName={status?.websiteName ?? null}
+            websiteDomain={websiteDomain}
+            localWebpushr={localWebpushr}
           />
         </TabsContent>
       </Tabs>

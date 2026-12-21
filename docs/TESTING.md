@@ -46,6 +46,44 @@ Pemetaan lengkap seluruh 42 file test dan celah cakupan tersedia di [reference/T
 
 ---
 
+## 2c. Checkpoint Validation — Phase 6.4.1 Runtime Verification (2026-12-21, Offline Mode)
+
+| Check | Status | Catatan |
+|---|---|---|
+| `node -v` / `npm -v` | OK | `v26.3.1` / `11.16.0` (`.node-version` = `24`, `package.json` `>=22`) |
+| `npm ci --no-audit --no-fund` | **PASS** | `771 packages` dalam 21s; `package.json` & `package-lock.json` tidak berubah |
+| `npm run typecheck` | **PASS** | `0` error setelah memperbaiki `TS2783` duplicate keys di `simulate/route.ts` |
+| Targeted Vitest (6 files) | **PASS** | **6/6 file, 52/52 test PASS** (`bulk-scheduling`, `batches-routes`, `batches-ui`, `scheduling`, `approval`, `campaigns`) |
+| `npm run build` | **PASS** | Next.js 16.5.0 Turbopack — **38/38** halaman static, TypeScript 9.3s, exit `0` *(1 warning existing di `filesystem.ts:45`)* |
+| `git diff --check` | **PASS** | `0` error |
+| Real Owner Dataset (`.xlsx` + `.zip`) | **NOT AVAILABLE** | Tidak ditemukan di workspace ini; menggunakan fixture representatif 16 campaign Des 2026 (16–31 Des, tanggal 20 & 22, `11:00 WIB`). |
+| Live Delivery / Outbound API | **0 Requests** | Dual flag tetap `false`; `loadHostedWebpushrConnectionFingerprint()` hanya membaca kolom `SELECT_SAFE` tanpa dekripsi kredensial. |
+
+## 2d. Checkpoint Validation — Phase 7.4 Final Offline Integration & Build (2026-12-21)
+
+| Check | Status | Catatan |
+|---|---|---|
+| `npm run typecheck` | **PASS** | `0` error (4.3s) |
+| Targeted Vitest (16 files) | **PASS** | **16/16 file, 110/110 test PASS** (Phase 6–7, monitoring, retention, Performance Report) |
+| Targeted ESLint (15 files) | **PASS** | `0` error |
+| `npm run build` | **PASS** | Next.js 16.5.0 Turbopack — **41/41** halaman static, **0 warning**, exit `0` |
+| `git diff --check` | **PASS** | `0` error |
+| Database / Live Provider / Cleanup | **UNVERIFIED** | Migrasi `20261221000100` & `20261221000200` belum diterapkan; seluruh 4 flag `false` |
+
+## 2e. Checkpoint Validation — Phase 8.4 Final Reporting Validation & Build (2026-12-21)
+
+| Check | Status | Catatan |
+|---|---|---|
+| `npm run typecheck` | **PASS** | `0` error |
+| Targeted Vitest (9 files) | **PASS** | **9/9 file, 46/46 test PASS** (`report-export`, `push-notifications`, `reporting`, `reconciliation`, `reports/route`, `reconciliation/route`, `monitoring`, `stats/route`, `phase7-integration`) |
+| Targeted ESLint (14 files) | **PASS** | `0` error *(fix `useMemo` dependency `manualDeliveryCtr.pairs` di `report-view.tsx`)* |
+| `npm run build` | **PASS** | Next.js 16.5.0 Turbopack — **43/43** halaman static, **0 warning**, exit `0` |
+| `git diff --check` | **PASS** | `0` error |
+| 5 PNG Exports (Owner Manual Review) | **Owner Visual Verified** | Seluruh 5 jenis export berhasil dihasilkan dengan dataset demo |
+| Database / Live Provider / Cleanup | **UNVERIFIED** | Migrasi #35 (`20261221000300`) & 12 migrasi Webpushr sebelumnya belum dijalankan live; seluruh 4 flag `false` |
+
+---
+
 ## 3. Konvensi Menulis Test Baru
 
 - Letakkan file test di samping source code target (`<name>.test.ts` / `<name>.test.tsx`).

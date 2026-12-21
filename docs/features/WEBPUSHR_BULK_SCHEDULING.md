@@ -67,7 +67,10 @@ Dokumen ini menjelaskan arsitektur backend *bulk campaign scheduling* FynFlow be
   - `WEBPUSHR_DELIVERY_ENABLED=false` (single & bulk)
   - `WEBPUSHR_BULK_DELIVERY_ENABLED=false` (khusus bulk)
   - Pengiriman bulk live hanya berjalan bila **keduanya** bernilai `"true"`.
-- **Simulasi Offline:** `simulateBulkScheduleBatch()` menggunakan `createMemoryBulkScheduleStore()` yang sepenuhnya terisolasi dari database produksi dan jaringan eksternal.
+- **Simulasi Offline (Phase 6.4):** `simulateBulkScheduleBatch()` menggunakan `createMemoryBulkScheduleStore()`, shared production payload builder `buildWebpushrSendAllPayload()`, dan snapshot clone read-only tanpa mengubah draft asli, database produksi, maupun jaringan eksternal.
+  - **`Validate Actual Schedule` (default):** Menggunakan waktu aktual (`nowMs`), mempertahankan seluruh tanggal/jam asli, menjalankan aturan eligibility & approval yang sama dengan live scheduling, serta memblokir tanggal lampau.
+  - **`Historical Simulation`:** Menyuntikkan virtual clock (`simulatedNowMs`, default 24 jam sebelum campaign paling awal) khusus untuk simulasi tanpa mengubah system clock, DB, atau aturan approval. Menampilkan `Historical simulation · Simulated date: ...` secara eksplisit.
+  - **Live Scheduling:** Hanya aktif bila **keduanya** `WEBPUSHR_DELIVERY_ENABLED=true` dan `WEBPUSHR_BULK_DELIVERY_ENABLED=true`, memakai kredensial terenkripsi, atomic claim RPC, rate limiter DB `1100 ms`, dan publikasi gambar HTTPS terkendali.
 
 ---
 

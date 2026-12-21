@@ -43,9 +43,11 @@ import type { PushCampaign } from "../campaigns/model";
 import { NotificationPreviewDialog } from "../campaigns/notification-preview";
 import {
   estimateBatchDurationMs,
+  resolveHistoricalSimulatedNowMs,
   type BatchDetailResponse,
   type BulkPreflightItem,
   type BulkPreflightResult,
+  type SimulationMode,
 } from "./batch-model";
 import { formatDurationCompact } from "./batch-status-badge";
 
@@ -95,9 +97,21 @@ export function ScheduleAllDialog({
   const [acknowledged, setAcknowledged] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [previewCampaign, setPreviewCampaign] = useState<PushCampaign | null>(null);
+  const [simMode, setSimMode] = useState<SimulationMode>("actual_schedule");
   const [simScenario, setSimScenario] = useState<SimScenario>("all_success");
   const [simSpeed, setSimSpeed] = useState<"instant" | "fast" | "realistic">("fast");
   const [simRunning, setSimRunning] = useState(false);
+
+  const historicalClockPreview = useMemo(() => {
+    if (campaigns.length === 0) return null;
+    const ms = resolveHistoricalSimulatedNowMs(campaigns);
+    const iso = new Date(ms).toISOString();
+    const parts = utcIsoToLocalParts(iso, defaultTimezone);
+    return {
+      iso,
+      label: `${formatPlannedDateLabel(parts.date)}, ${parts.time} ${timezoneShortLabel(defaultTimezone)}`,
+    };
+  }, [campaigns, defaultTimezone]);
 
   const byId = useMemo(
     () => new Map(campaigns.map((c) => [c.id, c])),
@@ -328,6 +342,10 @@ export function ScheduleAllDialog({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          mode: simMode,
+          ...(simMode === "historical_simulation" && historicalClockPreview
+            ? { simulatedNowIso: historicalClockPreview.iso }
+            : {}),
           scenario: simScenario,
           speed: simSpeed,
           campaigns: campaigns.map((c) => ({
@@ -338,6 +356,22 @@ export function ScheduleAllDialog({
             targetUrl: c.targetUrl,
             plannedAt: c.plannedAt,
             timezone: c.timezone,
+            audience: c.audience,
+            status: c.status,
+            providerCampaignId: c.providerCampaignId,
+            imageAssetId: c.imageAssetId ?? null,
+            imageFileName: c.imageAsset?.fileName ?? null,
+            sourceProvenance: c.sourceProvenance ?? null,
+            sourceApprovalStatus: c.sourceApprovalStatus ?? null,
+            sourceApprovalRaw: c.sourceApprovalRaw ?? null,
+            sourceApprovedFingerprint: c.sourceApprovedFingerprint ?? null,
+            reviewedContentFingerprint: c.reviewedContentFingerprint ?? null,
+            originalTitle: c.originalTitle ?? null,
+            originalMessage: c.originalMessage ?? null,
+            originalTargetUrl: c.originalTargetUrl ?? null,
+            originalImageAssetId: c.originalImageAssetId ?? null,
+            reviewStatus: c.reviewStatus ?? null,
+            imageReviewStatus: c.imageReviewStatus ?? null,
             revision: c.revision,
           })),
         }),
@@ -588,7 +622,18 @@ export function ScheduleAllDialog({
                                       />
                                     </div>
                                   ) : (
-                                    <span className="flex h-8 w-12 items-center justify-center rounded-compact border border-dashed border-border text-muted-foreground/60">
+                                    <span
+                                      title={
+                                        c?.imageAssetId
+                                          ? "Asset unavailable"
+                                          : c?.imageReviewStatus === "needs_review" ||
+                                              c?.imageReviewStatus === "ambiguous" ||
+                                              c?.imageReviewStatus === "unmatched"
+                                            ? "Image awaiting confirmation"
+                                            : "No image assigned"
+                                      }
+                                      className="flex h-8 w-12 items-center justify-center rounded-compact border border-dashed border-border text-muted-foreground/60"
+                                    >
                                       <ImageIcon className="size-3.5" aria-hidden="true" />
                                     </span>
                                   )}
@@ -597,9 +642,12 @@ export function ScheduleAllDialog({
                                   <div className="truncate text-xs font-medium text-foreground">
                                     {item.campaignName}
                                   </div>
-                                  <div className="truncate text-[11px] text-muted-foreground">
-                                    {c?.notificationTitle ?? "—"}
-                                  </div>
+                                  {!c?.notificationTitle?.trim() ||
+                                  c.notificationTitle.trim() !== item.campaignName.trim() ? (
+                                    <div className="truncate text-[11px] text-muted-foreground">
+                                      {c?.notificationTitle || "No notification title"}
+                                    </div>
+                                  ) : null}
                                 </td>
                                 <td className="whitespace-nowrap px-3 py-2 text-xs tabular-nums">
                                   {formatPlannedDateLabel(parts.date)}
@@ -644,46 +692,62 @@ export function ScheduleAllDialog({
 
                   {/* Offline Simulation Controls (Local / Test Environments) */}
                   {local ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-status-info-border bg-status-info-surface/40 px-3 py-2 text-xs">
-                      <div className="flex items-center gap-2 font-medium text-status-info-foreground">
-                        <FlaskConical className="size-4 shrink-0" aria-hidden="true" />
-                        <span>SIMULATION — No notifications will be sent.</span>
+                    <div className="space-y-2 rounded-panel border border-status-info-border bg-status-info-surface/40 px-3 py-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 font-medium text-status-info-foreground">
+                          <FlaskConical className="size-4 shrink-0" aria-hidden="true" />
+                          <span>SIMULATION — No notifications will be sent.</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <NativeSelect
+                            aria-label="Simulation mode"
+                            value={simMode}
+                            onChange={(e) => setSimMode(e.target.value as SimulationMode)}
+                            className="h-8 w-48 text-xs"
+                          >
+                            <option value="actual_schedule">Validate Actual Schedule</option>
+                            <option value="historical_simulation">Historical Simulation</option>
+                          </NativeSelect>
+                          <NativeSelect
+                            aria-label="Simulation scenario"
+                            value={simScenario}
+                            onChange={(e) => setSimScenario(e.target.value as SimScenario)}
+                            className="h-8 w-44 text-xs"
+                          >
+                            <option value="all_success">All successful</option>
+                            <option value="partial_failure">Partial failure</option>
+                            <option value="timeout">Provider timeout</option>
+                            <option value="invalid_campaign">Invalid campaign</option>
+                            <option value="connection_interruption">Connection interruption</option>
+                            <option value="rate_limited">Rate limited</option>
+                          </NativeSelect>
+                          <NativeSelect
+                            aria-label="Simulation speed"
+                            value={simSpeed}
+                            onChange={(e) =>
+                              setSimSpeed(e.target.value as "instant" | "fast" | "realistic")
+                            }
+                            className="h-8 w-28 text-xs"
+                          >
+                            <option value="instant">Instant</option>
+                            <option value="fast">Fast</option>
+                            <option value="realistic">Realistic</option>
+                          </NativeSelect>
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            disabled={simRunning || campaigns.length === 0}
+                            onClick={() => void handleRunSimulation()}
+                          >
+                            {simRunning ? "Simulating…" : "Run Simulation"}
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <NativeSelect
-                          aria-label="Simulation scenario"
-                          value={simScenario}
-                          onChange={(e) => setSimScenario(e.target.value as SimScenario)}
-                          className="h-8 w-44 text-xs"
-                        >
-                          <option value="all_success">All successful</option>
-                          <option value="partial_failure">Partial failure</option>
-                          <option value="timeout">Provider timeout</option>
-                          <option value="invalid_campaign">Invalid campaign</option>
-                          <option value="connection_interruption">Connection interruption</option>
-                          <option value="rate_limited">Rate limited</option>
-                        </NativeSelect>
-                        <NativeSelect
-                          aria-label="Simulation speed"
-                          value={simSpeed}
-                          onChange={(e) =>
-                            setSimSpeed(e.target.value as "instant" | "fast" | "realistic")
-                          }
-                          className="h-8 w-28 text-xs"
-                        >
-                          <option value="instant">Instant</option>
-                          <option value="fast">Fast</option>
-                          <option value="realistic">Realistic</option>
-                        </NativeSelect>
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          disabled={simRunning || campaigns.length === 0}
-                          onClick={() => void handleRunSimulation()}
-                        >
-                          {simRunning ? "Simulating…" : "Run Simulation"}
-                        </Button>
-                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        {simMode === "historical_simulation" && historicalClockPreview
+                          ? `Historical simulation · Simulated date: ${historicalClockPreview.label} (original campaign dates & approval rules preserved)`
+                          : "Actual schedule validation · Uses current time; past schedules and unapproved drafts are blocked."}
+                      </p>
                     </div>
                   ) : null}
                 </>

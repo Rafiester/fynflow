@@ -37,6 +37,9 @@ Dokumen ini menjadi panduan checklist deployment produksi untuk FynFlow beserta 
 | `WEBPUSHR_ASSET_RETENTION_DAYS` | Default retensi gambar setelah *verified delivery date* | Optional | Runtime | Server Config | `30` | Default `30` hari; dapat diubah dinamis di UI Admin |
 | `WEBPUSHR_DELIVERY_ENABLED` | Feature flag live scheduling (`POST /v1/notification/send/all`) | Optional *(default `false`)* | Runtime | Server Config | `false` | Set `"true"` hanya setelah kredensial, URL HTTPS gambar, dan uji coba siap |
 | `WEBPUSHR_BULK_DELIVERY_ENABLED` | Feature flag independen khusus bulk scheduling queue | Optional *(default `false`)* | Runtime | Server Config | `false` | Harus bernilai `"true"` bersama `WEBPUSHR_DELIVERY_ENABLED` untuk bulk live |
+| `WEBPUSHR_STATUS_SYNC_ENABLED` | Feature flag read-only sinkronisasi status & metrics campaign Webpushr | Optional *(default `false`)* | Runtime | Server Config | `false` | Independen dari delivery flags; aktifkan hanya setelah migrasi 11 diterapkan |
+| `WEBPUSHR_AUTO_SYNC_ENABLED` | Feature flag sinkronisasi status otomatis harian (`23:00 WIB`) | Optional *(default `false`)* | Runtime | Server Config | `false` | Wajib aktif bersama `WEBPUSHR_STATUS_SYNC_ENABLED=true` |
+| `WEBPUSHR_STATUS_SYNC_CRON_SECRET` | Bearer secret (`timingSafeEqual`, min 16 char) untuk `GET /api/cron/webpushr-status-sync` | Optional *(wajib bila cron aktif)* | Runtime | Secret | `replace_with_long_random_secret` | Juga simpan di Supabase Vault `webpushr_status_sync_secret` |
 | `MAILJET_CREDENTIAL_ENCRYPTION_KEY` | Kunci enkripsi Mailjet hosted (jika memakai Mailjet) | Optional | Runtime | Secret | `replace_with_base64_32_byte_key` | `openssl rand -base64 32` |
 | `KLAARIN_MCP_WORKSPACE_ID` | ID workspace Klaarin MCP (jika memakai Klaarin) | Optional | Runtime | Server Config | `your-klaarin-workspace-id` | Pengaturan workspace Klaarin |
 | `KLAARIN_MCP_ENCRYPTION_KEY` | Kunci enkripsi token OAuth Klaarin MCP | Optional | Runtime | Secret | `replace_with_base64_32_byte_key` | `openssl rand -base64 32` |
@@ -79,7 +82,11 @@ Dokumen ini menjadi panduan checklist deployment produksi untuk FynFlow beserta 
    8. `20261220000800_object_storage_connections.sql`
    9. `20261220000900_webpushr_approval_protection.sql`
    10. `20261220001000_webpushr_schedule_batches.sql`
-   *(Catatan Phase 6.3: UI `Schedule All` & `Scheduling Batches` membutuhkan migrasi 1–10; keep `WEBPUSHR_DELIVERY_ENABLED=false` dan `WEBPUSHR_BULK_DELIVERY_ENABLED=false` hingga verifikasi owner selesai.)*
+   11. `20261221000100_webpushr_campaign_delivery_stats.sql` *(Phase 7.1 status sync snapshot)*
+   12. `20261221000200_webpushr_auto_sync_and_retention.sql` *(Phase 7.3 auto sync lock, `first_observed_sent_at`, `image_retention_removed_at`)*
+   13. `20261221000300_webpushr_report_reconciliation.sql` *(Phase 8.2 minimal reconciliation link persistence, RLS `service_role` only)*
+   *(Status Phase 8.4: Implemented, Offline Verified & Owner Visual Verified untuk 5 export demo — migrasi 1–13 belum dijalankan di Supabase live; seluruh 4 feature flag & auto-cleanup tetap `false` sampai owner menyelesaikan prasyarat produksi Phase 9.)*
+   *(Catatan Phase 6.3–6.4: UI `Schedule All` & `Scheduling Batches` membutuhkan migrasi 1–10; keep `WEBPUSHR_DELIVERY_ENABLED=false` dan `WEBPUSHR_BULK_DELIVERY_ENABLED=false` hingga verifikasi owner selesai. Perbedaan mode: **`Validate Actual Schedule`** memakai waktu aktual & memblokir tanggal lampau dengan mocked transport; **`Historical Simulation`** memakai virtual clock sebelum jadwal terawal tanpa melewati approval; **Live Scheduling** membutuhkan kedua flag bernilai `"true"`, kredensial valid, dan URL gambar HTTPS publik.)*
 3. Verifikasi di Supabase Dashboard → **Storage** bahwa terdapat dua bucket **Private**:
    - `workspace-snapshots` (`application/json`)
    - `webpushr-campaign-images` (`image/webp`, max `2 MB`)
@@ -102,3 +109,21 @@ Dokumen ini menjadi panduan checklist deployment produksi untuk FynFlow beserta 
 2. Uji `POST /api/cron/webpushr-asset-cleanup` dengan `{ "mode": "dry_run" }`.
 3. Aktifkan template `cron.schedule('webpushr-asset-cleanup', '0 19 * * *', ...)` (`02:00 WIB`) dari komentar akhir `20261220000400_webpushr_asset_cleanup.sql`.
 4. Aktifkan toggle **Enable Automatic Cleanup** di **Image Storage** lalu simpan preferensi.
+
+---
+
+## 3. Ringkasan Kesiapan Phase 9 (Live Activation Readiness)
+
+| Aspek | Status | Catatan / Prasyarat |
+|---|---|---|
+| Source Code & Feature Implementation (Phases 1–8.4) | **Implemented** | Seluruh 13 migrasi Webpushr, UI Scheduler/History/Report, Reconciliation, Copy Summary (3 mode), dan PNG Export (5 mode) selesai. |
+| Offline Tests, Typecheck, ESLint & Build | **Offline Verified** | Automated test terisolasi lulus; tanpa request eksternal & tanpa dependency baru. |
+| 5 PNG Export & Combined Demo Flow | **Owner Visual Verified** | Kelima output (`overview`, `top-3`, `bottom-3`, `highlights`, `full-report` `1920×1080`) berhasil dihasilkan & direview owner. |
+| 13 Webpushr SQL Migrations | **Database Runtime Unverified** | `20261220000100` s.d. `20261221000300` wajib diterapkan berurutan pada staging/production dengan backup DB lebih dulu. |
+| Webpushr API, Storage Live & Cron | **Live Provider Unverified** | Kredensial Webpushr, `WEBPUSHR_ASSET_PUBLIC_BASE_URL` HTTPS, Supabase bucket `webpushr-campaign-images`, dan secret cron belum diuji live. |
+| Feature Flags & Automatic Cleanup | **Production Activation Pending** | `WEBPUSHR_DELIVERY_ENABLED`, `WEBPUSHR_BULK_DELIVERY_ENABLED`, `WEBPUSHR_STATUS_SYNC_ENABLED`, `WEBPUSHR_AUTO_SYNC_ENABLED` tetap `false`; cleanup tetap disabled/dry-run. |
+
+**Rollback Considerations:**
+- Seluruh migrasi Webpushr bersifat *additive/forward-only* (tidak mengubah/menghapus data core timeline, workload, maupun manual Push Notification Report).
+- Rollback darurat dapat dilakukan cukup dengan mengembalikan keempat feature flag ke `false` dan menonaktifkan cron `pg_cron` tanpa kehilangan data historis.
+- Technical debt tersisa yang relevan: `TD-23` (`public.set_updated_at()` `search_path`), `TD-33` (DB runtime verify `first_observed_sent_at`), `TD-34` (throughput auto-sync bila `>= 2 campaign/hari`).

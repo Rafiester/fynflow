@@ -176,6 +176,21 @@ export function computeConnectionFingerprint(
 }
 
 /**
+ * Reads only the non-secret connection fingerprint using SELECT_SAFE.
+ * Never loads or decrypts encrypted credentials and never calls Webpushr.
+ */
+export async function loadHostedWebpushrConnectionFingerprint(): Promise<string | null> {
+  if (!getSupabaseSecretKey()) return null;
+  try {
+    const row = await readSafeRow();
+    if (!row.credential_scope || !row.verified_at || !row.website_url) return null;
+    return computeConnectionFingerprint(row.website_url, row.credential_scope);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Trusted server-only loader returning decrypted credentials, website metadata,
  * and a non-secret fingerprint for scheduling verification.
  * Never returns credentials to any client route.

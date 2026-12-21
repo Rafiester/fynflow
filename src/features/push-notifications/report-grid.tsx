@@ -20,9 +20,9 @@ const formatPercentage = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 export function formatCtr(value: number | null) {
-  return value === null
+  return value === null || !Number.isFinite(value)
     ? "—"
-    : formatPercentage.format(Math.round(value * 1000) / 1000);
+    : formatPercentage.format(value);
 }
 
 type Detail = ReturnType<typeof calculatePushReport>["details"][number];

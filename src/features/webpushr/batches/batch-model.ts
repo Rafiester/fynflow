@@ -33,6 +33,55 @@ export const DEFAULT_BATCH_LEASE_SECONDS = 60;
 export const DEFAULT_BATCH_TIME_BUDGET_MS = 20_000;
 export const DEFAULT_BATCH_MAX_ITEMS_PER_STEP = 10;
 
+export const SIMULATION_MODES = [
+  "actual_schedule",
+  "historical_simulation",
+] as const;
+
+export type SimulationMode = (typeof SIMULATION_MODES)[number];
+
+export interface SimulatedPayloadPreview {
+  campaignId: string;
+  campaignName: string;
+  plannedAt: string;
+  timezone: string;
+  audience: PushCampaign["audience"];
+  imageAssetId: string | null;
+  imageLabel: string | null;
+  sourceApprovalStatus: PushCampaign["sourceApprovalStatus"] | null;
+  reviewStatus: PushCampaign["reviewStatus"] | null;
+  imageReviewStatus: PushCampaign["imageReviewStatus"] | null;
+  /** Clearly separates local eligibility validation from live provider acceptance. */
+  validationSource: "local_eligibility";
+  providerAccepted: boolean;
+  /** Safe payload preview — NEVER contains API keys, tokens, or storage credentials. */
+  payload: {
+    name: string;
+    title: string;
+    message: string;
+    target_url: string;
+    image?: string;
+    send_at: string;
+  } | null;
+  blockedReason: string | null;
+}
+
+/**
+ * Computes a deterministic virtual clock timestamp for historical simulation:
+ * 24 hours before the earliest valid campaign planned timestamp.
+ */
+export function resolveHistoricalSimulatedNowMs(
+  campaigns: readonly Pick<PushCampaign, "plannedAt">[],
+  fallbackNowMs = Date.now(),
+): number {
+  const times = campaigns
+    .map((c) => Date.parse(c.plannedAt))
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
+  if (times.length === 0) return fallbackNowMs;
+  return times[0]! - 24 * 60 * 60 * 1000;
+}
+
 export function isWebpushrBulkDeliveryEnabled(): boolean {
   return (
     process.env.WEBPUSHR_DELIVERY_ENABLED === "true" &&
@@ -137,6 +186,11 @@ export interface BatchDetailResponse {
   /** True when queued/pending items remain and caller must invoke POST .../process again. */
   hasMore: boolean;
   executionModel: "bounded_serverless_resume";
+  simulation?: boolean;
+  simulationMode?: SimulationMode;
+  simulatedClockIso?: string | null;
+  banner?: string;
+  payloadPreviews?: SimulatedPayloadPreview[];
 }
 
 export interface BatchCounters {

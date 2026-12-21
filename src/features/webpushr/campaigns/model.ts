@@ -244,6 +244,8 @@ export interface PushCampaign {
   lastScheduleErrorCode?: string | null;
   lastScheduleError?: string | null;
   deliveredAt?: string | null;
+  firstObservedSentAt?: string | null;
+  imageRetentionRemovedAt?: string | null;
   imageAssetId?: string | null;
   imageAsset?: CampaignImageAssetSummary | null;
   sourceWorksheet?: string | null;

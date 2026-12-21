@@ -88,10 +88,13 @@ export function evaluateAssetEligibility(
         hasScheduled = true;
       else if (ref.status === "failed") hasFailed = true;
       else if (ref.status === "sent") {
-        if (!ref.deliveredAt) {
+        // Retention anchor (TD-33): actual deliveredAt strictly takes precedence
+        // over immutable firstObservedSentAt. Never uses plannedAt.
+        const anchor = ref.deliveredAt ?? ref.firstObservedSentAt ?? null;
+        if (!anchor) {
           hasSentMissingDelivery = true;
         } else {
-          const ms = Date.parse(ref.deliveredAt);
+          const ms = Date.parse(anchor);
           if (!Number.isFinite(ms)) {
             hasSentMissingDelivery = true;
           } else if (latestDeliveredMs === null || ms > latestDeliveredMs) {

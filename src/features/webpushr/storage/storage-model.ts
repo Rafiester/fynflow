@@ -49,6 +49,7 @@ export interface ManagedAssetReference {
   campaignName: string;
   status: CampaignStatus;
   deliveredAt: string | null;
+  firstObservedSentAt?: string | null;
 }
 
 /** Client-safe DTO — never exposes filesystem path, storage key, public token, or secrets. */

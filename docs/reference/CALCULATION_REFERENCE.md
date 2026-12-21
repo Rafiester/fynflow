@@ -85,7 +85,7 @@ Referensi tunggal seluruh formula domain aktual beserta pembulatan, penanganan n
 - **Row Workbook CTR:** `(clicked + closed) / delivered` (`null` bila `delivered` `0`/kosong atau salah satu `clicked`/`closed` kosong).
 - **Aggregate Weighted Workbook CTR:** `(Σ (clicked + closed)) / (Σ delivered)` hanya atas baris valid (`delivered > 0`, `clicked !== null`, `closed !== null`).
 - **Comparison `ctrDiffers`:** `Math.round(ctr * 1000) !== Math.round(sourceCtr * 1000)`.
-- **Format Tampilan (`report-grid.tsx:25`):** Membulatkan `0.1%` dulu (`Math.round(v*1000)/1000`) lalu memformat 2 desimal (mis. `0.43846 → "43.80%"`; lihat `TD-30`).
+- **Format Tampilan (`report-grid.tsx`):** Sejak Phase 8.3, `formatCtr()` memformat rasio langsung ke **2 desimal persen** tanpa pembulatan perantara `0.1%` (mis. `0.247402 → "24.74%"`, `0.43846 → "43.85%"`). Perbandingan `ctrDiffers` tetap memakai `Math.round(v * 1000)` untuk kompatibilitas workbook legacy.
 - **Ranking Top 3 / Bottom 3:** Hanya baris dengan `name.trim() !== ""` dan `clicked !== null`. Tie-breaker: urutan baris asli (`a.order - b.order`).
 
 ### Contoh Perhitungan Sintetis 3 — Push Notification Report

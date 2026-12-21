@@ -626,4 +626,144 @@ describe("Phase 6.2 bulk scheduling engine & persistent queue (strict offline)",
     expect(sim.batch.scheduledCount).toBe(2);
     expect(sim.items.every((i) => i.providerCampaignId?.startsWith("sim-"))).toBe(true);
   });
+
+  it("preserves original timestamps, image references, query params, and immutability during simulation", async () => {
+    const assetId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const originalPlannedAt = "2026-11-13T04:00:00.000Z"; // 13 Nov 2026, 11:00 WIB
+    const targetUrl =
+      "https://example.com/promo?utm_source=webpushr&utm_medium=push&id=42";
+    const draft = makeEligibleCampaign(10, {
+      plannedAt: originalPlannedAt,
+      targetUrl,
+      imageAssetId: assetId,
+      imageReviewStatus: "confirmed",
+    });
+    const beforeSnapshot = structuredClone(draft);
+    const capturedPayloads: unknown[] = [];
+
+    // Actual clock after plannedAt MUST block without rewriting plannedAt.
+    const actualSim = await simulateBulkScheduleBatch({
+      campaigns: [draft],
+      connectionFingerprint: CONN_FP,
+      websiteUrl: "https://example.com",
+      nowMs: Date.parse("2026-12-21T04:30:00.000Z"),
+      mode: "actual_schedule",
+      mockSend: async () => ({
+        outcome: "accepted",
+        providerCampaignId: "SIM-SHOULD-NOT-RUN",
+        message: "Should not run",
+      }),
+    });
+    expect(actualSim.batch.blockedCount).toBe(1);
+    expect(actualSim.batch.scheduledCount).toBe(0);
+    expect(actualSim.items[0]?.plannedAt).toBe(originalPlannedAt);
+
+    // Historical simulation uses virtual clock (12 Nov 2026, 11:00 WIB) & preserves image + query params.
+    const histSim = await simulateBulkScheduleBatch({
+      campaigns: [draft],
+      connectionFingerprint: CONN_FP,
+      websiteUrl: "https://example.com",
+      nowMs: Date.parse("2026-12-21T04:30:00.000Z"),
+      mode: "historical_simulation",
+      mockSend: async (c, payload) => {
+        capturedPayloads.push(payload);
+        return {
+          outcome: "accepted",
+          providerCampaignId: `SIM-${c.id.slice(-4)}`,
+          sendAtFormatted: payload.send_at,
+          message: "Simulated",
+        };
+      },
+    });
+    expect(histSim.batch.status).toBe("completed");
+    expect(histSim.simulatedClockIso).toBe("2026-11-12T04:00:00.000Z");
+    expect(histSim.items[0]?.plannedAt).toBe(originalPlannedAt);
+    expect(histSim.payloadPreviews[0]?.imageAssetId).toBe(assetId);
+    expect(histSim.payloadPreviews[0]?.payload).toEqual({
+      name: draft.campaignName,
+      title: draft.notificationTitle,
+      message: draft.notificationMessage,
+      target_url: targetUrl,
+      image: `https://simulation.local/api/webpushr/images/SIM-${assetId}`,
+      send_at: "2026-11-13 11:00 +07:00",
+    });
+    expect(capturedPayloads).toHaveLength(1);
+    // Original draft object MUST remain strictly unmutated.
+    expect(draft).toEqual(beforeSnapshot);
+  });
+
+  it("blocks simulation when an attached image asset is unavailable", async () => {
+    const missingAssetId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const draft = makeEligibleCampaign(11, {
+      plannedAt: "2026-11-14T04:00:00.000Z",
+      imageAssetId: missingAssetId,
+      imageReviewStatus: "confirmed",
+    });
+    const sim = await simulateBulkScheduleBatch({
+      campaigns: [draft],
+      connectionFingerprint: CONN_FP,
+      websiteUrl: "https://example.com",
+      mode: "historical_simulation",
+      imageExists: async () => false,
+      mockSend: async () => ({
+        outcome: "accepted",
+        providerCampaignId: "SIM-NOPE",
+        message: "Should not run",
+      }),
+    });
+    expect(sim.batch.blockedCount).toBe(1);
+    expect(sim.batch.scheduledCount).toBe(0);
+    expect(sim.items[0]?.errorCode).toBe("image_asset_missing");
+  });
+
+  it("runs a representative 16-campaign offline batch without duplicate calls on timeout", async () => {
+    // Representative Dec 16-31 2026 schedule (incl. dates 20 & 22) at 11:00 WIB.
+    const campaigns = Array.from({ length: 16 }, (_, idx) => {
+      const day = 16 + idx;
+      return makeEligibleCampaign(100 + idx, {
+        campaignName: `Dec Campaign ${day}`,
+        notificationTitle: `Dec Promo ${day}`,
+        notificationMessage: `Delivery body for ${day} Dec 2026.`,
+        targetUrl: `https://example.com/dec-${day}?utm_source=webpushr&day=${day}`,
+        plannedAt: `2026-12-${String(day).padStart(2, "0")}T04:00:00.000Z`,
+      });
+    });
+    const callsById = new Map<string, number>();
+    const sim = await simulateBulkScheduleBatch({
+      campaigns,
+      connectionFingerprint: CONN_FP,
+      websiteUrl: "https://example.com",
+      mode: "historical_simulation",
+      mockSend: async (c, payload) => {
+        callsById.set(c.id, (callsById.get(c.id) ?? 0) + 1);
+        if (c.campaignName === "Dec Campaign 20") {
+          return {
+            outcome: "unknown",
+            errorCode: "timeout",
+            message: "Simulated timeout",
+          };
+        }
+        return {
+          outcome: "accepted",
+          providerCampaignId: `SIM-${payload.send_at.slice(8, 10)}`,
+          sendAtFormatted: payload.send_at,
+          message: "Simulated",
+        };
+      },
+    });
+    expect(sim.batch.totalCount).toBe(16);
+    expect(sim.batch.scheduledCount).toBe(15);
+    expect(sim.batch.unknownCount).toBe(1);
+    expect(sim.batch.status).toBe("partial");
+    expect(sim.simulatedClockIso).toBe("2026-12-15T04:00:00.000Z");
+    // Every campaign sent at most once (zero duplicate submission on timeout).
+    for (const count of callsById.values()) {
+      expect(count).toBe(1);
+    }
+    // Hidden-row equivalent dates (20 & 22) preserved intact.
+    expect(sim.items.some((i) => i.plannedAt === "2026-12-20T04:00:00.000Z")).toBe(true);
+    expect(sim.items.some((i) => i.plannedAt === "2026-12-22T04:00:00.000Z")).toBe(true);
+    expect(sim.payloadPreviews).toHaveLength(16);
+    expect(sim.payloadPreviews.every((p) => p.payload?.send_at.endsWith("11:00 +07:00"))).toBe(true);
+  });
 });
