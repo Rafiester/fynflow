@@ -38,7 +38,7 @@ export function CardTitle({
   return (
     <h2
       className={cn(
-        "text-subsection font-semibold text-foreground",
+        "text-subsection font-medium text-foreground",
         className
       )}
       {...props}
@@ -52,7 +52,7 @@ export function CardDescription({
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("text-table text-muted-foreground", className)}
+      className={cn("text-table font-light text-muted-foreground", className)}
       {...props}
     />
   );

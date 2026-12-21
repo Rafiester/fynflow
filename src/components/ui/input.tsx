@@ -251,8 +251,9 @@ export const NativeSelect = React.forwardRef<
       ref={ref}
       className={cn(
         fieldClassName,
-        "cursor-pointer appearance-none bg-no-repeat pr-8 [&>option]:bg-dropdown-bg [&>option]:text-foreground",
+        "cursor-pointer appearance-none bg-no-repeat [&>option]:bg-dropdown-bg [&>option]:text-foreground",
         fieldSizeClasses[fieldSize],
+        "pr-8",
         className,
       )}
       {...props}
@@ -360,7 +361,7 @@ export function FormField({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <LabelTag
           {...(htmlFor ? { htmlFor } : {})}
-          className="inline-flex items-center gap-1 text-[13px] font-medium leading-tight text-label-text"
+          className="inline-flex items-center gap-1 text-[13px] font-normal leading-tight text-label-text"
         >
           <span>{label}</span>
           {required ? (
@@ -385,7 +386,7 @@ export function FormField({
           <span>{error}</span>
         </p>
       ) : helperText ? (
-        <p className="text-[12px] leading-snug text-helper-text">{helperText}</p>
+        <p className="text-[12px] font-light leading-snug text-helper-text">{helperText}</p>
       ) : null}
     </div>
   );
@@ -405,9 +406,9 @@ export function FormSection({
   return (
     <section className={cn("space-y-3", className)}>
       <div className="space-y-0.5 border-b border-border/70 pb-2">
-        <h4 className="text-[13px] font-semibold text-foreground">{title}</h4>
+        <h4 className="text-[13px] font-medium text-foreground">{title}</h4>
         {description ? (
-          <p className="text-[12px] text-helper-text">{description}</p>
+          <p className="text-[12px] font-light text-helper-text">{description}</p>
         ) : null}
       </div>
       {children}

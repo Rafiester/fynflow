@@ -93,7 +93,7 @@ export function SelectedItemsTable({
         <div className="flex items-center gap-2">
           <h2
             id="selected-items-heading"
-            className="text-[16px] font-semibold text-foreground"
+            className="text-[16px] font-medium text-foreground"
           >
             Selected Items
           </h2>
@@ -128,7 +128,7 @@ export function SelectedItemsTable({
           <div className="hidden overflow-x-auto lg:block">
             <table className="w-full min-w-[700px] table-fixed border-collapse">
               <thead>
-                <tr className="border-b border-border bg-surface/80 text-[12px] font-semibold text-text-secondary">
+                <tr className="border-b border-border bg-surface/80 text-[12px] font-medium text-text-secondary">
                   <th scope="col" className="px-3 py-2.5 text-left">
                     Item
                   </th>
@@ -289,13 +289,13 @@ export function SelectedItemsTable({
                                 type="button"
                                 aria-label={`Subtotal breakdown for ${title}: ${formatCompactIdr(res.finalSubtotal)}`}
                                 title="Click to view subtotal breakdown"
-                                className="inline-flex cursor-pointer items-center justify-end gap-1 rounded-control px-1 py-0.5 text-[13px] font-semibold text-foreground tabular-nums transition-colors hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
+                                className="inline-flex cursor-pointer items-center justify-end gap-1 rounded-control px-1 py-0.5 text-[13px] font-medium text-foreground tabular-nums transition-colors hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
                               >
                                 <span>{formatCompactIdr(res.finalSubtotal)}</span>
                               </button>
                             </PopoverTrigger>
                             <PopoverContent align="end" sideOffset={6} className="w-64 p-3 text-[12px] tabular-nums">
-                              <p className="mb-2 font-semibold text-foreground">{title}</p>
+                              <p className="mb-2 font-medium text-foreground">{title}</p>
                               <dl className="space-y-1">
                                 <div className="flex justify-between text-text-secondary">
                                   <dt>Unit Price</dt>
@@ -320,11 +320,11 @@ export function SelectedItemsTable({
                                 </div>
                                 <div className="flex justify-between text-text-secondary">
                                   <dt>Markup ({formatMarkupPct(res.markupPct)})</dt>
-                                  <dd className="font-semibold text-status-success-foreground">
+                                  <dd className="font-medium text-status-success-foreground">
                                     +{formatCompactIdr(res.markupAmount)}
                                   </dd>
                                 </div>
-                                <div className="flex justify-between border-t border-border pt-1.5 font-semibold text-foreground">
+                                <div className="flex justify-between border-t border-border pt-1.5 font-medium text-foreground">
                                   <dt>Final Subtotal</dt>
                                   <dd>{formatCompactIdr(res.finalSubtotal)}</dd>
                                 </div>
@@ -332,7 +332,7 @@ export function SelectedItemsTable({
                             </PopoverContent>
                           </Popover>
                         ) : (
-                          <span className="text-[13px] font-semibold text-foreground tabular-nums">
+                          <span className="text-[13px] font-medium text-foreground tabular-nums">
                             {formatCompactIdr(res.finalSubtotal)}
                           </span>
                         )}
@@ -482,7 +482,7 @@ export function SelectedItemsTable({
                           Master: {formatCompactIdr(line.masterUnitPrice)}
                         </span>
                       ) : null}
-                      <span className="pr-1.5 text-[13px] font-semibold text-foreground tabular-nums">
+                      <span className="pr-1.5 text-[13px] font-medium text-foreground tabular-nums">
                         Subtotal: {formatCompactIdr(res.finalSubtotal)}
                       </span>
                     </div>

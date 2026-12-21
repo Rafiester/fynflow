@@ -147,6 +147,13 @@
   --motion-dialog: 180ms;
   --motion-layout: 200ms;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --weight-light: 300;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --tracking-heading: -0.015em;
+  --tracking-body: -0.005em;
 }
 
 /* Theme-dependent semantic roles and status palettes. */

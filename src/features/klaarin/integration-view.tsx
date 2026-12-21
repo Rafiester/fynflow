@@ -561,8 +561,10 @@ export function KlaarinWorkspace({
                 aria-label="Search projects"
                 value={projectSearch}
                 onChange={(e) => setProjectSearch(e.target.value)}
+                onClear={() => setProjectSearch("")}
                 placeholder="Search projects…"
-                className="w-full sm:w-60"
+                fieldSize="compact"
+                wrapperClassName="w-full sm:w-60"
               />
               <NativeSelect
                 aria-label="Filter by connection mode"

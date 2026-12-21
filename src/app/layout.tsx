@@ -1,7 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans } from "geist/font/sans";
+import { Poppins } from "next/font/google";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  display: "swap",
+  variable: "--font-poppins",
+  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
+});
 
 const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem("pm-cortex-ui-prefs-v1");var theme=raw?(JSON.parse(raw).theme||"light"):"light";var isDark=theme==="dark"||(theme==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",isDark);}catch(e){}})();`;
 
@@ -40,7 +48,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      className={`${poppins.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
       <head>

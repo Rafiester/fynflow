@@ -1,6 +1,6 @@
 # Design System — FynFlow
 
-> Terakhir diverifikasi: **2026-12-20** · Branch `main` @ `f4605e5` · Sumber kebenaran: `src/app/design-tokens.css` & `src/app/globals.css` · Showcase dev-only: `/design-system`
+> Terakhir diverifikasi: **2026-12-21** · Sumber kebenaran: `src/app/design-tokens.css`, `src/app/globals.css`, & `src/app/layout.tsx` · Showcase dev-only: `/design-system`
 
 ---
 
@@ -8,9 +8,10 @@
 
 - **Konfigurasi:** `components.json` (`style: "new-york"`, `baseColor: "zinc"`, `rsc: true`, `iconLibrary: "lucide"`).
 - **Gaya:** Padat, bersih, border 1px tegas, flat (tanpa shadow dekoratif, tanpa glassmorphism/gradien).
-- **Tipografi:** `GeistSans` (`--font-geist-sans`) & `GeistMono` (`--font-geist-mono`) via `geist/font/*`.
-  - Skala: `title-large 28/36`, `title 24/32`, `section 20/28`, `subsection 16/24`, `body 14/20`, `table 13/20`, `support 12/16`.
-  - *Catatan `TD-30`:* Kelas `.tabular-nums-mono` (`globals.css:235`) saat ini merujuk `var(--font-sans)` alih-alih `var(--font-mono)`.
+- **Tipografi:** **`Poppins`** (`--font-poppins`, self-hosted via `next/font/google` dengan `display: "swap"`, weight **`300` Light**, **`400` Regular**, **`500` Medium**, **`600` SemiBold**) sebagai primary font, dan `GeistMono` (`--font-geist-mono`) untuk technical values (endpoint, env var, kode, credential fields).
+  - **Skala & Line-Height:** `title-large 26/36`, `title 22/31.2`, `section 19/27.2`, `subsection 15/23.2`, `body 14/22`, `table 13/21`, `support 12/18`.
+  - **Hierarki Weight (`--weight-light 300`, `--weight-regular 400`, `--weight-medium 500`, `--weight-semibold 600`):** Page title / section heading / card title / active nav / table header / buttons = `500`; sidebar nav / body / labels / inputs / table content / badges / tooltips = `400`; description / supporting text / helper text = `300`; primary financial amount (`Final Project Price`) & KPI utama = `600`. Hindari Bold `700+` secara default.
+  - *Catatan `TD-30`:* Kelas `.tabular-nums-mono` (`globals.css`) saat ini merujuk `var(--font-sans)` alih-alih `var(--font-mono)`.
 
 ---
 

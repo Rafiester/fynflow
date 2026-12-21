@@ -63,7 +63,7 @@ export function PricingSummary({
         )}
       >
         <div className="min-w-0">
-          <h2 className="text-[16px] font-semibold leading-snug text-foreground">
+          <h2 className="text-[16px] font-medium leading-snug text-foreground">
             Pricing Summary
           </h2>
           {activePackageName ? (
@@ -101,7 +101,7 @@ export function PricingSummary({
           <div className="space-y-4">
             {/* Final Project Price Highlight */}
             <div className="rounded-panel border border-border bg-surface/80 p-3.5">
-              <p className="text-[12.5px] font-semibold text-text-secondary">
+              <p className="text-[12.5px] font-medium text-text-secondary">
                 Final Project Price
               </p>
               <p className="mt-1 text-[27px] font-semibold leading-8 tracking-tight text-foreground tabular-nums">
@@ -111,7 +111,7 @@ export function PricingSummary({
               <dl className="mt-3 space-y-1.5 border-t border-border/70 pt-2.5 text-[12.5px] tabular-nums">
                 <div className="flex items-center justify-between text-text-secondary">
                   <dt>Total Cost</dt>
-                  <dd className="font-semibold text-foreground">
+                  <dd className="font-medium text-foreground">
                     {formatCompactIdr(summary.totalCost)}
                   </dd>
                 </div>
@@ -119,7 +119,7 @@ export function PricingSummary({
                   <dt>Total Markup</dt>
                   <dd
                     className={cn(
-                      "font-semibold",
+                      "font-medium",
                       summary.totalMarkup > 0
                         ? "text-status-success-foreground"
                         : "text-text-secondary",
@@ -171,7 +171,7 @@ export function PricingSummary({
                                 · {res.quantity}× {res.frequencyInfo.shortLabel}
                               </span>
                             </span>
-                            <span className="shrink-0 font-semibold text-foreground">
+                            <span className="shrink-0 font-medium text-foreground">
                               {formatCompactIdr(res.finalSubtotal)}
                             </span>
                           </div>
@@ -246,7 +246,7 @@ export function MobilePricingSummary({
                 <p className="text-[11px] font-medium text-muted-foreground">
                   Pricing Summary
                 </p>
-                <p className="text-[14px] font-semibold text-foreground">
+                <p className="text-[14px] font-medium text-foreground">
                   No items yet
                 </p>
               </>

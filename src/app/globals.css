@@ -184,7 +184,7 @@
   --color-status-teal-border: var(--status-teal-border);
   --color-status-teal-icon: var(--status-teal-icon);
   --color-status-teal-hover: var(--status-teal-hover);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-compact: var(--corner-compact);
   --radius-control: var(--corner-control);
@@ -204,20 +204,20 @@
   --spacing-sidebar: var(--sidebar-width);
   --spacing-sidebar-collapsed: var(--sidebar-collapsed);
   --ease-interface: var(--ease-standard);
-  --text-title-large: 1.75rem;
+  --text-title-large: 1.625rem;
   --text-title-large--line-height: 2.25rem;
-  --text-title: 1.5rem;
-  --text-title--line-height: 2rem;
-  --text-section: 1.25rem;
-  --text-section--line-height: 1.75rem;
-  --text-subsection: 1rem;
-  --text-subsection--line-height: 1.5rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.95rem;
+  --text-section: 1.1875rem;
+  --text-section--line-height: 1.7rem;
+  --text-subsection: 0.9375rem;
+  --text-subsection--line-height: 1.45rem;
   --text-body: 0.875rem;
-  --text-body--line-height: 1.25rem;
+  --text-body--line-height: 1.375rem;
   --text-table: 0.8125rem;
-  --text-table--line-height: 1.25rem;
+  --text-table--line-height: 1.3125rem;
   --text-support: 0.75rem;
-  --text-support--line-height: 1rem;
+  --text-support--line-height: 1.125rem;
 }
 
 @layer base {
@@ -242,9 +242,21 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     font-size: 0.875rem;
-    line-height: 1.25rem;
+    font-weight: var(--weight-regular);
+    line-height: 1.375rem;
+    letter-spacing: var(--tracking-body);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-weight: var(--weight-medium);
+    letter-spacing: var(--tracking-heading);
+  }
+
+  strong, b, th {
+    font-weight: var(--weight-medium);
   }
 
   button,

@@ -21,7 +21,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof Radix
     <RadixTabs.Trigger
       {...props}
       className={cn(
-        "inline-flex min-h-control-large shrink-0 cursor-pointer items-center border-b-2 border-transparent px-3 text-body font-medium text-text-secondary transition-colors duration-(--motion-control) hover:bg-muted hover:text-foreground focus-visible:outline-offset-[-3px] data-[state=active]:border-primary data-[state=active]:text-foreground",
+        "inline-flex min-h-control-large shrink-0 cursor-pointer items-center border-b-2 border-transparent px-3 text-body font-normal text-text-secondary transition-colors duration-(--motion-control) hover:bg-muted hover:text-foreground focus-visible:outline-offset-[-3px] data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-foreground",
         className,
       )}
     />

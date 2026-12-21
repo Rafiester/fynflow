@@ -1152,7 +1152,13 @@ export function ManagementOverviewDashboard({
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                className="h-8 w-44 text-xs"
+                onClear={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+                fieldSize="compact"
+                wrapperClassName="w-44"
+                className="text-xs"
               />
               <NativeSelect
                 aria-label="Filter by project health"

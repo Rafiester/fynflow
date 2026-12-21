@@ -439,7 +439,7 @@ function BaselineOverviewContent() {
         )}
       >
         <div className="min-w-0 space-y-1">
-          <h2 className="text-title font-semibold text-foreground wrap-anywhere">
+          <h2 className="text-title font-medium text-foreground wrap-anywhere">
             {displayName ? `Welcome back, ${displayName}!` : "Welcome back!"}
           </h2>
           <p className="text-body text-muted-foreground">
@@ -493,7 +493,7 @@ function BaselineOverviewContent() {
         className="rounded-panel border border-border bg-card px-5 py-4 space-y-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-subsection font-semibold text-foreground">
+          <h2 className="text-subsection font-medium text-foreground">
             Activity Status
           </h2>
           <span className="text-xs text-muted-foreground tabular-nums-mono">
@@ -708,7 +708,7 @@ function BaselineOverviewContent() {
       {/* Primary Section: Weekly Project Workload Summary */}
       <section aria-label="Weekly Project Workload Summary" className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-          <h2 className="text-subsection font-semibold text-foreground">
+          <h2 className="text-subsection font-medium text-foreground">
             {viewMode === "weekly"
               ? "Weekly Project Workload Summary"
               : "Monthly Project Workload Summary"}
@@ -990,7 +990,7 @@ function BaselineOverviewContent() {
         className="rounded-panel border border-border bg-card p-3.5 space-y-2"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-subsection font-semibold text-foreground">
+          <h2 className="text-subsection font-medium text-foreground">
             {viewMode === "weekly"
               ? metric === "hours"
                 ? "Weekly Estimated Effort Distribution"

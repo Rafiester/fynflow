@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/controls";
+import { useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, HardDrive, Mail, Plug } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -19,16 +20,13 @@ import { SectionMessage } from "@/components/ui/feedback";
 import { useReportingStore } from "@/hooks/use-reporting-store";
 import { useAuthSession } from "@/hooks/use-auth-context";
 import { cn } from "@/lib/utils/cn";
-import { DAILY_SYNC_TIME_WIB, formatTimestampJakarta } from "@/lib/utils/date";
 import type { KlaarinTab } from "@/features/klaarin/integration-view";
 import { klaarinBadge, useKlaarinConnection } from "@/features/klaarin/connection-card";
 import {
   KlaarinOverviewTab,
-  resolveAutomationReadiness,
   type KlaarinCenterTab,
 } from "@/features/klaarin/klaarin-overview-tab";
 import type { KlaarinAutomationOverview } from "@/features/klaarin/schedule-model";
-import { formatStatsRetrievedAt } from "@/features/mailjet/campaign-report-model";
 import { useMailjet } from "@/features/mailjet/use-mailjet";
 import { useWebpushr } from "@/features/webpushr/use-webpushr";
 import { resolveWebpushrBadge } from "@/features/webpushr/webpushr-integration";
@@ -102,8 +100,6 @@ function subscribePopState(callback: () => void) {
 
 type ProviderId = "klaarin" | "mailjet" | "webpushr" | "object_storage";
 
-const countFormat = new Intl.NumberFormat("en-US");
-
 function subscribeHash(callback: () => void) {
   window.addEventListener("hashchange", callback);
   return () => window.removeEventListener("hashchange", callback);
@@ -115,6 +111,88 @@ function getHashSnapshot() {
 
 function getServerHashSnapshot() {
   return "";
+}
+
+function shortenStatusLabel(label: string): string {
+  const normalized = label.trim().toLowerCase();
+  if (normalized.includes("reauthorization")) return "Reauthorize";
+  if (normalized.includes("verification failed") || normalized.includes("sync failed")) return "Failed";
+  if (normalized === "ready to test") return "Ready";
+  if (normalized === "not configured") return "Optional";
+  return label;
+}
+
+function IntegrationProviderCard({
+  value,
+  active,
+  icon: Icon,
+  name,
+  description,
+  statusLabel,
+  statusVariant,
+}: {
+  value: ProviderId;
+  active: boolean;
+  icon: React.ComponentType<{ className?: string }>;
+  name: string;
+  description: string;
+  statusLabel: string;
+  statusVariant: "success" | "warning" | "error" | "info" | "neutral" | "discovery" | "teal";
+}) {
+  const shortLabel = shortenStatusLabel(statusLabel);
+  const showFullTooltip = shortLabel !== statusLabel;
+
+  const badge = (
+    <Badge
+      variant={statusVariant}
+      className="max-w-full font-normal"
+    >
+      {shortLabel}
+    </Badge>
+  );
+
+  return (
+    <TabsTrigger
+      value={value}
+      className={cn(
+        "group flex min-h-[118px] min-w-0 flex-col items-start justify-between gap-3 rounded-panel border border-border bg-card p-4 text-left transition-[background-color,border-color] duration-(--motion-control) hover:border-input-border-hover hover:bg-surface focus-visible:outline-offset-[-2px]",
+        "data-[state=active]:border-primary data-[state=active]:bg-primary-subtle/40 data-[state=active]:hover:bg-primary-subtle/50",
+      )}
+    >
+      <div className="w-full min-w-0 space-y-2">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={cn(
+              "inline-flex size-8 shrink-0 items-center justify-center rounded-control border transition-colors duration-(--motion-control)",
+              active
+                ? "border-primary/35 bg-primary-subtle text-primary"
+                : "border-border bg-surface text-icon group-hover:text-foreground",
+            )}
+            aria-hidden="true"
+          >
+            <Icon className="size-4" />
+          </span>
+          <span className="min-w-0 truncate text-[15px] font-medium leading-tight text-foreground">
+            {name}
+          </span>
+        </div>
+        <p className="text-[12.5px] font-light leading-snug text-helper-text">
+          {description}
+        </p>
+      </div>
+
+      <div className="flex w-full items-center pt-0.5">
+        {showFullTooltip ? (
+          <Tooltip>
+            <TooltipTrigger asChild>{badge}</TooltipTrigger>
+            <TooltipContent>{statusLabel}</TooltipContent>
+          </Tooltip>
+        ) : (
+          badge
+        )}
+      </div>
+    </TabsTrigger>
+  );
 }
 
 export function IntegrationCenter({
@@ -160,7 +238,7 @@ export function IntegrationCenter({
   const activeKlaarinTab: KlaarinCenterTab =
     selectedKlaarinSection ?? parseKlaarinSectionTab(searchStr);
 
-  const { dataset, isHydrated, isSyncing } = useReportingStore();
+  const { dataset, isSyncing } = useReportingStore();
   const { effectiveRole, supabaseConfigured, user } = useAuthSession();
   const canConfigureKlaarin = supabaseConfigured && effectiveRole === "administrator";
   const klaarin = useKlaarinConnection(user?.id, canConfigureKlaarin);
@@ -176,7 +254,6 @@ export function IntegrationCenter({
       return body;
     },
   });
-  const automationReadiness = resolveAutomationReadiness(automationOverview.data);
   const mailjet = useMailjet(undefined, localMailjet);
   const webpushr = useWebpushr(localWebpushr);
   const objectStorage = useObjectStorage(localObjectStorage);
@@ -191,18 +268,6 @@ export function IntegrationCenter({
     }
   }
 
-  const activeProjects = useMemo(
-    () => (supabaseConfigured ? [] : dataset.projects.filter((p) => !p.isArchived)),
-    [supabaseConfigured, dataset.projects],
-  );
-  const connectedProjects = useMemo(() => {
-    if (supabaseConfigured) return 0;
-    const activeIds = new Set(activeProjects.map((p) => p.id));
-    return dataset.integrations.filter(
-      (i) => activeIds.has(i.projectId) && i.klaarinProjectId !== null,
-    ).length;
-  }, [supabaseConfigured, activeProjects, dataset.integrations]);
-
   const klaarinLastStatus = dataset.syncLogs[0]?.status;
   const klaarinStatus = supabaseConfigured
     ? klaarinBadge(klaarin, canConfigureKlaarin)
@@ -211,7 +276,6 @@ export function IntegrationCenter({
       : klaarinLastStatus === "failed"
         ? { label: "Mock · Sync Failed", variant: "error" as const }
         : { label: "Mock Mode", variant: "info" as const };
-  const klaarinCheck = klaarin.query.data?.details?.checkedAt;
 
   const mailjetStatus = mailjet.query.data?.status;
   const mailjetHasKeys =
@@ -234,6 +298,19 @@ export function IntegrationCenter({
     isError: webpushr.query.isError,
     lastTestErrorCode: webpushr.lastErrorCode,
   });
+
+  const objConns = objectStorage.query.data?.connections ?? [];
+  const objConnectedCount = objConns.filter((c) => c.connectionStatus === "connected").length;
+  const objBadge =
+    objectStorage.available && objectStorage.query.isPending
+      ? { label: "Checking…", variant: "neutral" as const }
+      : objectStorage.query.isError
+        ? { label: "Unavailable", variant: "error" as const }
+        : objConnectedCount > 0
+          ? { label: "Connected", variant: "success" as const }
+          : objConns.length > 0
+            ? { label: "Configured", variant: "info" as const }
+            : { label: "Optional", variant: "neutral" as const };
 
   function handleSelectProvider(next: ProviderId) {
     if (next === activeProvider) return;
@@ -278,254 +355,55 @@ export function IntegrationCenter({
       className="w-full min-w-0 space-y-6"
     >
       {/* Page Heading */}
-      <header>
-        <h2 className="text-section font-semibold text-foreground">
+      <header className="space-y-1">
+        <h2 className="text-section font-medium text-foreground">
           Integrations
         </h2>
-        <p className="mt-1 text-body text-muted-foreground">
-          Configure connected data providers and manage synchronization
-          settings.
+        <p className="text-body font-light text-muted-foreground">
+          Configure connected data providers and manage synchronization settings.
         </p>
       </header>
 
-      <TabsList aria-label="Integration providers" className="grid grid-cols-1 gap-3 overflow-visible border-0 p-0 sm:grid-cols-2 xl:grid-cols-4">
-        <TabsTrigger
+      <TabsList
+        aria-label="Integration providers"
+        className="grid grid-cols-1 gap-3 overflow-visible border-0 p-0 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <IntegrationProviderCard
           value="klaarin"
-          className="min-h-28 min-w-0 flex-col items-stretch justify-between rounded-panel border border-border bg-card p-3 text-left transition-colors hover:bg-muted data-[state=active]:border-status-info-border data-[state=active]:bg-status-info-surface/50"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span
-                className={cn(
-                  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border",
-                  activeProvider === "klaarin"
-                    ? "border-status-info-border bg-status-info-surface text-status-info-icon"
-                    : "border-border bg-muted/60 text-muted-foreground",
-                )}
-                aria-hidden="true"
-              >
-                <Plug className="size-4" />
-              </span>
-              <div>
-                <div className="text-subsection font-semibold text-foreground">
-                  Klaarin
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Project Management
-                </div>
-              </div>
-            </div>
-            <Badge variant={klaarinStatus.variant}>{klaarinStatus.label}</Badge>
-          </div>
-
-          <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 text-xs">
-            <div className="min-w-0">
-              <dt className="text-[11px] text-muted-foreground">{supabaseConfigured ? "Access" : "Connected"}</dt>
-              <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
-                {supabaseConfigured ? "Read-only" : `${connectedProjects} of ${activeProjects.length} projects`}
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-[11px] text-muted-foreground">Schedule</dt>
-              <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
-                {supabaseConfigured
-                  ? (automationReadiness?.label ?? (canConfigureKlaarin ? "Checking…" : "Managed by admin"))
-                  : dataset.settings.sync.dailyAutoSyncEnabled
-                    ? `Daily ${DAILY_SYNC_TIME_WIB} WIB`
-                    : "Paused"}
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-[11px] text-muted-foreground">{supabaseConfigured ? "Last Check" : "Last Sync"}</dt>
-              <dd
-                className="mt-0.5 truncate font-medium text-foreground tabular-nums"
-                suppressHydrationWarning
-              >
-                {supabaseConfigured
-                  ? (klaarinCheck ? formatTimestampJakarta(klaarinCheck) : "Never")
-                  : isHydrated
-                  ? formatTimestampJakarta(dataset.lastSyncedAt)
-                  : "07 Dec 2026, 09:00"}
-              </dd>
-            </div>
-          </dl>
-        </TabsTrigger>
-
-        <TabsTrigger
+          active={activeProvider === "klaarin"}
+          icon={Plug}
+          name="Klaarin"
+          description="Project Management"
+          statusLabel={klaarinStatus.label}
+          statusVariant={klaarinStatus.variant}
+        />
+        <IntegrationProviderCard
           value="mailjet"
-          className="min-h-28 min-w-0 flex-col items-stretch justify-between rounded-panel border border-border bg-card p-3 text-left transition-colors hover:bg-muted data-[state=active]:border-status-discovery-border data-[state=active]:bg-status-discovery-surface/50"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span
-                className={cn(
-                  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border",
-                  activeProvider === "mailjet"
-                    ? "border-status-discovery-border bg-status-discovery-surface text-status-discovery-icon"
-                    : "border-border bg-muted/60 text-muted-foreground",
-                )}
-                aria-hidden="true"
-              >
-                <Mail className="size-4" />
-              </span>
-              <div>
-                <div className="text-subsection font-semibold text-foreground">
-                  Mailjet
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Email Marketing
-                </div>
-              </div>
-            </div>
-            <Badge variant={mailjetBadge.variant}>{mailjetBadge.label}</Badge>
-          </div>
-
-          <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 text-xs">
-            <div className="min-w-0">
-              <dt className="text-[11px] text-muted-foreground">Campaigns</dt>
-              <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
-                {countFormat.format(mailjetStatus?.campaignCount ?? 0)}{" "}
-                retrieved
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-[11px] text-muted-foreground">Sync Mode</dt>
-              <dd className="mt-0.5 truncate font-medium text-foreground">
-                Manual only
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-[11px] text-muted-foreground">Last Sync</dt>
-              <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
-                {mailjetStatus?.lastSyncAt
-                  ? formatStatsRetrievedAt(mailjetStatus.lastSyncAt)
-                  : "Never"}
-              </dd>
-            </div>
-          </dl>
-        </TabsTrigger>
-
-        <TabsTrigger
+          active={activeProvider === "mailjet"}
+          icon={Mail}
+          name="Mailjet"
+          description="Email Marketing"
+          statusLabel={mailjetBadge.label}
+          statusVariant={mailjetBadge.variant}
+        />
+        <IntegrationProviderCard
           value="webpushr"
-          className="min-h-28 min-w-0 flex-col items-stretch justify-between rounded-panel border border-border bg-card p-3 text-left transition-colors hover:bg-muted data-[state=active]:border-status-teal-border data-[state=active]:bg-status-teal-surface/50"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span
-                className={cn(
-                  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border",
-                  activeProvider === "webpushr"
-                    ? "border-status-teal-border bg-status-teal-surface text-status-teal-icon"
-                    : "border-border bg-muted/60 text-muted-foreground",
-                )}
-                aria-hidden="true"
-              >
-                <Bell className="size-4" />
-              </span>
-              <div>
-                <div className="text-subsection font-semibold text-foreground">
-                  Webpushr
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Push Notification
-                </div>
-              </div>
-            </div>
-            <Badge variant={webpushrBadge.variant}>{webpushrBadge.label}</Badge>
-          </div>
-
-          <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 text-xs">
-            <div className="min-w-0">
-              <dt className="text-[11px] text-muted-foreground">Website</dt>
-              <dd className="mt-0.5 truncate font-medium text-foreground">
-                {webpushrStatus?.websiteName ?? "Not set"}
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-[11px] text-muted-foreground">Default Time</dt>
-              <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
-                {webpushrStatus
-                  ? `${webpushrStatus.defaultDeliveryTime}${webpushrStatus.timezone === "Asia/Jakarta" ? " WIB" : ""}`
-                  : "11:00 WIB"}
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-[11px] text-muted-foreground">Last Verified</dt>
-              <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums" suppressHydrationWarning>
-                {webpushrStatus?.verifiedAt
-                  ? formatTimestampJakarta(webpushrStatus.verifiedAt)
-                  : "Never"}
-              </dd>
-            </div>
-          </dl>
-        </TabsTrigger>
-
-        <TabsTrigger
+          active={activeProvider === "webpushr"}
+          icon={Bell}
+          name="Webpushr"
+          description="Push Notification"
+          statusLabel={webpushrBadge.label}
+          statusVariant={webpushrBadge.variant}
+        />
+        <IntegrationProviderCard
           value="object_storage"
-          className="min-h-28 min-w-0 flex-col items-stretch justify-between rounded-panel border border-border bg-card p-3 text-left transition-colors hover:bg-muted data-[state=active]:border-status-neutral-border data-[state=active]:bg-muted/60"
-        >
-          {(() => {
-            const conns = objectStorage.query.data?.connections ?? [];
-            const connectedCount = conns.filter((c) => c.connectionStatus === "connected").length;
-            const badge =
-              objectStorage.available && objectStorage.query.isPending
-                ? { label: "Checking…", variant: "neutral" as const }
-                : connectedCount > 0
-                  ? { label: "Connected", variant: "success" as const }
-                  : conns.length > 0
-                    ? { label: "Configured", variant: "info" as const }
-                    : { label: "Optional", variant: "neutral" as const };
-            return (
-              <>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={cn(
-                        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border",
-                        activeProvider === "object_storage"
-                          ? "border-border bg-background text-foreground"
-                          : "border-border bg-muted/60 text-muted-foreground",
-                      )}
-                      aria-hidden="true"
-                    >
-                      <HardDrive className="size-4" />
-                    </span>
-                    <div>
-                      <div className="text-subsection font-semibold text-foreground">
-                        Object Storage
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        File &amp; Media Storage
-                      </div>
-                    </div>
-                  </div>
-                  <Badge variant={badge.variant}>{badge.label}</Badge>
-                </div>
-
-                <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 text-xs">
-                  <div className="min-w-0">
-                    <dt className="text-[11px] text-muted-foreground">Connections</dt>
-                    <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
-                      {conns.length} saved
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-[11px] text-muted-foreground">Active</dt>
-                    <dd className="mt-0.5 truncate font-medium text-foreground tabular-nums">
-                      {connectedCount} verified
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-[11px] text-muted-foreground">Default</dt>
-                    <dd className="mt-0.5 truncate font-medium text-foreground">
-                      Optional
-                    </dd>
-                  </div>
-                </dl>
-              </>
-            );
-          })()}
-        </TabsTrigger>
+          active={activeProvider === "object_storage"}
+          icon={HardDrive}
+          name="Object Storage"
+          description="File & Media Storage"
+          statusLabel={objBadge.label}
+          statusVariant={objBadge.variant}
+        />
       </TabsList>
 
       <TabsContent value={activeProvider}>

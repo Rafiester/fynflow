@@ -78,9 +78,9 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/overview", label: "Dashboard", icon: LayoutDashboard, section: "REPORTING" },
   { href: "/timeline", label: "Master Timeline", icon: CalendarRange, section: "REPORTING" },
   { href: "/workload", label: "Team Workload", icon: Users, section: "REPORTING" },
-  { href: "/tools/website-pricing-calculator", label: "Website Pricing Calculator", icon: Calculator, section: "ADDITIONAL_TOOLS" },
-  { href: "/tools/push-notification", label: "Webpushr Push Notification", icon: Bell, section: "ADDITIONAL_TOOLS" },
-  { href: "/tools/email-marketing-report", label: "Mailjet Email Marketing", icon: Mail, section: "ADDITIONAL_TOOLS" },
+  { href: "/tools/website-pricing-calculator", label: "Price Calculator", icon: Calculator, section: "ADDITIONAL_TOOLS" },
+  { href: "/tools/push-notification", label: "Webpushr", icon: Bell, section: "ADDITIONAL_TOOLS" },
+  { href: "/tools/email-marketing-report", label: "Mailjet", icon: Mail, section: "ADDITIONAL_TOOLS" },
   { href: "/integration", label: "Integration Center", icon: Plug, section: "SYSTEM" },
   {
     href: "/users",
@@ -322,10 +322,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </DialogContent>
               </Dialog>
               <div className="min-w-0">
-                <h1 className="text-body font-semibold text-foreground sm:text-subsection">
+                <h1 className="text-body font-medium text-foreground sm:text-subsection">
                   {currentRouteMeta.title}
                 </h1>
-                <p className="hidden truncate text-support text-muted-foreground xl:block">
+                <p className="hidden truncate text-support font-light text-muted-foreground xl:block">
                   {currentRouteMeta.description}
                 </p>
               </div>
@@ -578,7 +578,7 @@ function SidebarNavigation({
           {collapsed ? (
             <div aria-hidden="true" className="mx-auto mb-2 h-px w-6 bg-border" />
           ) : (
-            <div aria-hidden="true" className="px-2 pb-1 text-support font-semibold text-muted-foreground">
+            <div aria-hidden="true" className="px-2 pb-1 text-support font-medium text-muted-foreground">
               {group.label}
             </div>
           )}
@@ -593,11 +593,11 @@ function SidebarNavigation({
                 aria-label={collapsed ? item.label : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center rounded-control font-medium transition-colors duration-(--motion-control) focus-visible:outline-offset-[-2px]",
+                  "relative flex items-center rounded-control font-normal transition-colors duration-(--motion-control) focus-visible:outline-offset-[-2px]",
                   collapsed ? "mx-auto size-control-large justify-center" : "gap-2 px-2.5 py-1.5",
                   !collapsed && (compact ? "min-h-control-compact text-table" : "min-h-control text-body"),
                   active
-                    ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground before:absolute before:start-0 before:inset-y-2 before:w-0.5 before:rounded-full before:bg-navigation-indicator"
+                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground before:absolute before:start-0 before:inset-y-2 before:w-0.5 before:rounded-full before:bg-navigation-indicator"
                     : "text-text-secondary hover:bg-muted hover:text-foreground active:bg-hover-surface",
                 )}
               >

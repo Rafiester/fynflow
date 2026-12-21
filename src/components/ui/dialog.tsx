@@ -55,7 +55,7 @@ export function DialogTitle({
 }: React.ComponentPropsWithoutRef<typeof RadixDialog.Title>) {
   return (
     <RadixDialog.Title
-      className={cn("text-subsection font-semibold text-foreground", className)}
+      className={cn("text-subsection font-medium text-foreground", className)}
       {...props}
     />
   );
@@ -67,7 +67,7 @@ export function DialogDescription({
 }: React.ComponentPropsWithoutRef<typeof RadixDialog.Description>) {
   return (
     <RadixDialog.Description
-      className={cn("text-body text-muted-foreground", className)}
+      className={cn("text-body font-light text-muted-foreground", className)}
       {...props}
     />
   );
