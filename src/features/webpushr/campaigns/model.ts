@@ -124,6 +124,7 @@ export const campaignActionSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("create_draft"),
+      connectionId: z.string().uuid().optional(),
       draft: campaignDraftFieldsSchema,
     })
     .strict(),
@@ -229,6 +230,8 @@ export type CampaignAction = z.infer<typeof campaignActionSchema>;
 
 export interface PushCampaign {
   id: string;
+  connectionId?: string | null;
+  connectionOwnershipStatus?: "assigned" | "legacy_unassigned" | "ambiguous" | null;
   campaignName: string;
   notificationTitle: string | null;
   notificationMessage: string | null;

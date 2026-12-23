@@ -4,6 +4,8 @@ export type WebpushrErrorCode =
   | "provider_unavailable"
   | "configuration_required"
   | "validation_error"
+  | "not_found"
+  | "conflict"
   | "storage_error";
 
 export class WebpushrError extends Error {

@@ -43,7 +43,7 @@ import {
   scheduleSingleCampaign,
   type ScheduleSingleCampaignResult,
 } from "./scheduling";
-import { loadHostedWebpushrSchedulingConnection } from "./workspace";
+import { resolveOperationalWebpushrConnection } from "./website-isolation";
 
 const WORKSPACE_ID = "default";
 const BATCHES_TABLE = "webpushr_schedule_batches";
@@ -810,6 +810,7 @@ async function defaultClaimRateSlot(): Promise<boolean> {
 export async function runBulkPreflight(
   input: {
     items: readonly BatchSelectionItem[];
+    connectionId?: string;
     connectionFingerprint?: string;
     excludeBatchId?: string;
   },
@@ -828,17 +829,10 @@ export async function runBulkPreflight(
   const listAll =
     deps.listAllCampaigns ??
     ((timeZone: string) => listHostedCampaigns({ scope: "all", timeZone }));
-  const loadConn = deps.loadConnection ?? loadHostedWebpushrSchedulingConnection;
   const checkImage =
     deps.checkImageExists ??
     ((assetId: string) => checkAssetExists(assetId, { isLocal: false }));
   const hasActiveAttempt = deps.hasActiveAttempt ?? defaultHasActiveAttempt;
-
-  const conn = await loadConn();
-  const connectionConsistent =
-    !input.connectionFingerprint ||
-    !conn.connectionFingerprint ||
-    input.connectionFingerprint === conn.connectionFingerprint;
 
   // Deduplicate selected campaign IDs cleanly.
   const uniqueMap = new Map<string, string>();
@@ -850,17 +844,42 @@ export async function runBulkPreflight(
   const duplicateSelectionsRemoved = input.items.length - uniqueMap.size;
   const uniqueIds = Array.from(uniqueMap.keys());
 
-  const [workspaceCampaigns, activeReservations] = await Promise.all([
+  const [workspaceCampaigns, activeReservations, preloadedList] = await Promise.all([
     listAll("Asia/Jakarta").catch(() => [] as PushCampaign[]),
     store.findActiveReservations(uniqueIds, input.excludeBatchId),
+    Promise.all(uniqueIds.map((id) => loadCampaign(id))),
   ]);
+  const preloadedMap = new Map<string, PushCampaign | null>();
+  const distinctConnIds = new Set<string>();
+  for (let i = 0; i < uniqueIds.length; i += 1) {
+    const c = preloadedList[i] ?? null;
+    preloadedMap.set(uniqueIds[i]!, c);
+    if (c?.connectionId) distinctConnIds.add(c.connectionId);
+  }
+  if (distinctConnIds.size > 1) {
+    throw new WebpushrError(
+      "Mixed-website batches are not allowed. Select campaigns from a single website.",
+      400,
+      "validation_error",
+    );
+  }
+  const targetConnId =
+    input.connectionId ??
+    (distinctConnIds.size === 1 ? Array.from(distinctConnIds)[0]! : null);
+  const conn = deps.loadConnection
+    ? await deps.loadConnection()
+    : await resolveOperationalWebpushrConnection(targetConnId, { isLocal: false });
+  const connectionConsistent =
+    !input.connectionFingerprint ||
+    !conn.connectionFingerprint ||
+    input.connectionFingerprint === conn.connectionFingerprint;
 
   const loadedCampaigns: { campaign: PushCampaign; expectedRevision: string }[] = [];
   const results: BulkPreflightItem[] = [];
 
   for (const campaignId of uniqueIds) {
     const expectedRevision = uniqueMap.get(campaignId)!;
-    const campaign = await loadCampaign(campaignId);
+    const campaign = preloadedMap.get(campaignId) ?? null;
     if (!campaign) {
       results.push({
         campaignId,
@@ -1190,7 +1209,6 @@ export async function confirmScheduleBatch(
 ): Promise<BatchDetailResponse> {
   const store = deps.store ?? createSupabaseBulkScheduleStore();
   const writeAudit = deps.writeAudit ?? defaultWriteBatchAudit;
-  const loadConn = deps.loadConnection ?? loadHostedWebpushrSchedulingConnection;
   const deliveryEnabled = deps.deliveryEnabled ?? isWebpushrDeliveryEnabled();
   const bulkDeliveryEnabled =
     deps.bulkDeliveryEnabled ?? isWebpushrBulkDeliveryEnabled();
@@ -1226,7 +1244,18 @@ export async function confirmScheduleBatch(
     );
   }
 
-  const conn = await loadConn();
+  let targetConnId = (batch as { connectionId?: string | null }).connectionId ?? null;
+  if (!targetConnId && !deps.loadConnection) {
+    const batchItems = await store.listBatchItems(batch.id);
+    const firstItem = batchItems[0];
+    if (firstItem) {
+      const c = await (deps.loadCampaign ?? getHostedCampaign)(firstItem.campaignId).catch(() => null);
+      targetConnId = c?.connectionId ?? null;
+    }
+  }
+  const conn = deps.loadConnection
+    ? await deps.loadConnection()
+    : await resolveOperationalWebpushrConnection(targetConnId, { isLocal: false });
   if (!conn.connected) {
     throw new WebpushrError("Webpushr is not connected.", 400, "validation_error");
   }
@@ -1321,7 +1350,6 @@ export async function processScheduleBatchStep(
   const loadCampaign =
     deps.loadCampaign ??
     (async (id: string) => getHostedCampaign(id).catch(() => null));
-  const loadConn = deps.loadConnection ?? loadHostedWebpushrSchedulingConnection;
   const checkImage =
     deps.checkImageExists ??
     ((assetId: string) => checkAssetExists(assetId, { isLocal: false }));
@@ -1388,7 +1416,18 @@ export async function processScheduleBatchStep(
     }
 
     // Check connection consistency before claiming/submitting next item.
-    const conn = await loadConn();
+    let stepConnId = (latestBatch as { connectionId?: string | null }).connectionId ?? null;
+    if (!stepConnId && !deps.loadConnection) {
+      const batchItems = await store.listBatchItems(latestBatch.id);
+      const pending = batchItems.find((i) => i.status === "pending") ?? batchItems[0];
+      if (pending) {
+        const c = await loadCampaign(pending.campaignId);
+        stepConnId = c?.connectionId ?? null;
+      }
+    }
+    const conn = deps.loadConnection
+      ? await deps.loadConnection()
+      : await resolveOperationalWebpushrConnection(stepConnId, { isLocal: false });
     if (!conn.connected) {
       await store.updateBatch(latestBatch.id, {
         status: "paused",
@@ -1703,7 +1742,6 @@ export async function resumeScheduleBatch(
 ): Promise<BatchDetailResponse> {
   const store = deps.store ?? createSupabaseBulkScheduleStore();
   const writeAudit = deps.writeAudit ?? defaultWriteBatchAudit;
-  const loadConn = deps.loadConnection ?? loadHostedWebpushrSchedulingConnection;
   const deliveryEnabled = deps.deliveryEnabled ?? isWebpushrDeliveryEnabled();
   const bulkDeliveryEnabled =
     deps.bulkDeliveryEnabled ?? isWebpushrBulkDeliveryEnabled();
@@ -1730,7 +1768,18 @@ export async function resumeScheduleBatch(
     );
   }
 
-  const conn = await loadConn();
+  let resumeConnId = (batch as { connectionId?: string | null }).connectionId ?? null;
+  if (!resumeConnId && !deps.loadConnection) {
+    const batchItems = await store.listBatchItems(batch.id);
+    const pending = batchItems.find((i) => i.status === "pending") ?? batchItems[0];
+    if (pending) {
+      const c = await (deps.loadCampaign ?? getHostedCampaign)(pending.campaignId).catch(() => null);
+      resumeConnId = c?.connectionId ?? null;
+    }
+  }
+  const conn = deps.loadConnection
+    ? await deps.loadConnection()
+    : await resolveOperationalWebpushrConnection(resumeConnId, { isLocal: false });
   if (!conn.connected) {
     throw new WebpushrError("Webpushr is not connected.", 400, "validation_error");
   }

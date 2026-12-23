@@ -32,8 +32,11 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/services/webpushr/local-access", () => ({
   allowsLocalWebpushr: mocks.local,
 }));
-vi.mock("@/services/webpushr/workspace", () => ({
-  loadHostedWebpushrConnectionFingerprint: mocks.connFp,
+vi.mock("@/services/webpushr/website-isolation", () => ({
+  resolveOperationalWebpushrConnection: async () => {
+    const fp = await mocks.connFp();
+    return { connected: Boolean(fp), connectionFingerprint: fp, credentials: null };
+  },
 }));
 vi.mock("@/services/webpushr/bulk-scheduling", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/webpushr/bulk-scheduling")>();
@@ -474,7 +477,7 @@ describe("/api/workspace/webpushr/batches/** routes", () => {
       });
 
       const res = await simulatePost(
-        new NextRequest(`${origin}/api/workspace/webpushr/batches/simulate`, {
+        new NextRequest(`${origin}/api/workspace/webpushr/batches/simulate?connectionId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({

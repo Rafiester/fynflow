@@ -37,7 +37,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { computeCampaignContentFingerprint } from "@/services/webpushr/content-fingerprint";
 import { allowsLocalWebpushr } from "@/services/webpushr/local-access";
-import { loadHostedWebpushrSchedulingConnection } from "@/services/webpushr/workspace";
+import { resolveOperationalWebpushrConnection } from "@/services/webpushr/website-isolation";
 
 export const runtime = "nodejs";
 
@@ -113,6 +113,7 @@ const importRowSchema = z
 const bulkImportSchema = z
   .object({
     batchId: z.string().uuid(),
+    connectionId: z.string().uuid().optional(),
     sourceType: z.enum(["excel", "paste"]),
     sourceFilename: z.string().max(255).nullable(),
     sourceWorksheet: z.string().max(255).nullable(),
@@ -422,13 +423,25 @@ export async function POST(request: NextRequest) {
     );
   }
   const db = createSupabaseAdminClient();
-  const hostedConn = await loadHostedWebpushrSchedulingConnection().catch(() => null);
+  const targetConnectionId =
+    payload.connectionId ??
+    request.nextUrl.searchParams.get("connectionId") ??
+    null;
+  const hostedConn = targetConnectionId
+    ? await resolveOperationalWebpushrConnection(targetConnectionId, {
+        isLocal: false,
+      }).catch(() => null)
+    : null;
   const connectionFingerprint = hostedConn?.connectionFingerprint ?? null;
 
-  const { data: existingRows } = await db
+  let existingQuery = db
     .from("webpushr_campaigns")
     .select("planned_at,notification_title,target_url,status,import_batch_id,import_row_key")
     .eq("workspace_id", WORKSPACE_ID);
+  if (targetConnectionId) {
+    existingQuery = existingQuery.eq("connection_id", targetConnectionId);
+  }
+  const { data: existingRows } = await existingQuery;
 
   const existingBatchRows = new Set<string>();
   const existingDupKeys = new Set<string>();
@@ -510,6 +523,8 @@ export async function POST(request: NextRequest) {
       .from("webpushr_campaigns")
       .insert({
         workspace_id: WORKSPACE_ID,
+        connection_id: targetConnectionId,
+        connection_ownership_status: targetConnectionId ? "assigned" : "legacy_unassigned",
         campaign_name: row.campaignName,
         notification_title: row.notificationTitle,
         notification_message: row.notificationMessage,

@@ -30,12 +30,15 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/services/webpushr/local-access", () => ({
   allowsLocalWebpushr: mocks.local,
 }));
-vi.mock("@/services/webpushr/workspace", () => ({
-  loadHostedWebpushrSchedulingConnection: mocks.loadConnection,
+vi.mock("@/services/webpushr/website-isolation", () => ({
+  resolveOperationalWebpushrConnection: mocks.loadConnection,
 }));
 vi.mock("@/services/webpushr/campaigns", () => ({
   listHostedCampaigns: vi.fn(),
-  getHostedCampaign: vi.fn(),
+  getHostedCampaign: vi.fn(async (id: string) => ({
+    id,
+    connectionId: "33333333-3333-4333-8333-333333333333",
+  })),
   createHostedDraft: vi.fn(),
   updateHostedDraft: vi.fn(),
   duplicateHostedDraft: vi.fn(),

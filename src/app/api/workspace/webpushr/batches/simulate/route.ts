@@ -12,7 +12,7 @@ import {
 import { DEFAULT_WEBPUSHR_AUDIENCE } from "@/features/webpushr/model";
 import { simulateBulkScheduleBatch } from "@/services/webpushr/bulk-scheduling";
 import { allowsLocalWebpushr } from "@/services/webpushr/local-access";
-import { loadHostedWebpushrConnectionFingerprint } from "@/services/webpushr/workspace";
+import { resolveOperationalWebpushrConnection } from "@/services/webpushr/website-isolation";
 import { getAppOrigin } from "@/lib/auth/app-origin";
 import { requireActiveUser } from "@/lib/supabase/server";
 import { canEditTimeline } from "@/lib/auth/permissions";
@@ -199,11 +199,15 @@ export async function POST(request: NextRequest) {
   let seq = 0;
 
   // Local mode uses `null` (matching local import/confirm_review baselines).
-  // Hosted mode reads only the non-secret server-derived connection fingerprint
-  // (never decrypts credentials, never trusts a client-supplied fingerprint).
+  // Hosted mode resolves the explicit website connection fingerprint server-side
+  // (never falls back to the legacy singleton table, never trusts client fingerprints).
+  const simConnId = request.nextUrl.searchParams.get("connectionId");
   const connectionFingerprint = isLocal
     ? null
-    : await loadHostedWebpushrConnectionFingerprint();
+    : simConnId
+      ? ((await resolveOperationalWebpushrConnection(simConnId, { isLocal: false }).catch(() => null))
+          ?.connectionFingerprint ?? null)
+      : null;
 
   const result = await simulateBulkScheduleBatch({
     campaigns: sanitizedCampaigns,

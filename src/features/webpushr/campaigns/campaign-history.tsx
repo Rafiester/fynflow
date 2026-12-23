@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   flexRender,
@@ -123,36 +123,48 @@ export function CampaignHistory({
   period,
   onSelectPeriod,
   defaultTimezone,
+  connectionId = null,
   websiteName,
   websiteDomain,
   canEdit,
   local,
+  onGuardChange,
 }: {
   period: string;
   onSelectPeriod: (next: string) => void;
   defaultTimezone: string;
   defaultDeliveryTime?: string;
+  connectionId?: string | null;
   websiteName?: string | null;
   websiteDomain?: string | null;
   canEdit: boolean;
   local: boolean;
+  onGuardChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
   const { query, available } = useWebpushrCampaigns({
     period,
     scope: "history",
     timeZone: defaultTimezone,
+    connectionId,
     local,
   });
 
   // Single cached bulk read per period (eliminates N+1 requests, aborts stale period changes).
   const statsQuery = useQuery<BulkStatsResponse, Error>({
-    queryKey: ["webpushr-campaign-stats", local ? "local" : "hosted", period, defaultTimezone],
+    queryKey: [
+      "webpushr-campaign-stats",
+      local ? "local" : "hosted",
+      connectionId ?? "none",
+      period,
+      defaultTimezone,
+    ],
     enabled: available,
     retry: false,
     refetchOnWindowFocus: false,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
       const qs = new URLSearchParams({ period, timezone: defaultTimezone });
+      if (connectionId) qs.set("connectionId", connectionId);
       const res = await fetch(`/api/workspace/webpushr/campaigns/stats?${qs.toString()}`, {
         cache: "no-store",
         signal,
@@ -189,6 +201,18 @@ export function CampaignHistory({
     text: string;
   } | null>(null);
   const syncInFlightRef = useRef(false);
+  const hasBlockingSync = Boolean(syncRun?.running || syncingSingleId !== null);
+
+  useEffect(() => {
+    onGuardChange?.({ dirty: false, busy: hasBlockingSync });
+  }, [hasBlockingSync, onGuardChange]);
+
+  useEffect(
+    () => () => {
+      onGuardChange?.({ dirty: false, busy: false });
+    },
+    [onGuardChange],
+  );
 
   const syncEnabled = !demoMode && !local && Boolean(statsQuery.data?.syncEnabled);
   const connected = demoMode || Boolean(statsQuery.data?.connected);

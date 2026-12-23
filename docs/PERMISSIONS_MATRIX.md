@@ -61,6 +61,9 @@ FynFlow memiliki tiga peran otoritatif di `public.app_role` (`public.user_profil
 | **Konfigurasi, Test, Replace Credentials, Update Preferences, Disconnect Webpushr (`POST /api/workspace/webpushr`)** | UI | Allow | Deny | Deny | `canConfigureIntegrations()` |
 | | Server | Allow | Deny (`403`) | Deny (`403`) | `canConfigureIntegrations(role)` + Origin check |
 | | DB | Server-only | Server-only | Server-only | `webpushr_connection` (`service_role` only) |
+| **Webpushr Multi-Website Connections (`GET/POST /api/workspace/webpushr/connections`)** | UI | Allow (Phase 11.4) | Read-only (Phase 11.4) | Read-only (Phase 11.4) | Redacted summaries, `delivery_enabled` default `false` |
+| | Server | Allow | `GET` only (`403` `POST`) | `GET` only (`403` `POST`) | `canConfigureIntegrations(role)` + Origin check + `revision` CAS + explicit `acknowledgeWebsiteIdentity` |
+| | DB | Server-only | Server-only | Server-only | `webpushr_website_connections` & `webpushr_connection_policy` (`service_role` only) |
 | **Object Storage Connections — Lihat Metadata Aman (`GET /api/workspace/object-storage`)** | UI | Allow | Allow (read-only) | Allow (read-only) | `integration-center.tsx`, `object-storage-workspace.tsx` |
 | | Server | Allow | Allow (tanpa secret) | Allow (tanpa secret) | `requireActiveUser()` (redacted summary) |
 | **Object Storage — Add, Edit, Test, Rotate, Disconnect, Delete (`POST /api/workspace/object-storage`)** | UI | Allow | Deny | Deny | `canConfigureIntegrations()` |

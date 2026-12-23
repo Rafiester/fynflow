@@ -33,6 +33,7 @@ import { useAuthSession } from "@/hooks/use-auth-context";
 import { canConfigureIntegrations } from "@/lib/auth/permissions";
 import { formatTimestampJakarta } from "@/lib/utils/date";
 import { ImageStorageTab } from "./storage/image-storage-tab";
+import { WebsiteConnectionsManager } from "./website-connections-manager";
 import {
   DEFAULT_WEBPUSHR_AUDIENCE,
   DEFAULT_WEBPUSHR_DELIVERY_TIME,
@@ -102,10 +103,12 @@ export function WebpushrWorkspace({
   webpushr,
   local = false,
   onDirtyChange,
+  onDemoModeChange,
 }: {
   webpushr: WebpushrHookState;
   local?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
+  onDemoModeChange?: (demo: boolean) => void;
 }) {
   const { effectiveRole } = useAuthSession();
   const { query, run, busy, error, message, lastErrorCode, available, clearFeedback } = webpushr;
@@ -132,6 +135,7 @@ export function WebpushrWorkspace({
 
   useEffect(() => {
     if (!status) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Legacy singleton form sync preserved until removal
     setTimezone(status.timezone || DEFAULT_WEBPUSHR_TIMEZONE);
     setDeliveryTime(status.defaultDeliveryTime || DEFAULT_WEBPUSHR_DELIVERY_TIME);
     if (status.websiteName && !apiKey && !authToken) {
@@ -466,6 +470,18 @@ export function WebpushrWorkspace({
         </TabsList>
 
         <TabsContent value="configuration" className="mt-0 space-y-4">
+          <WebsiteConnectionsManager
+            local={local}
+            canConfigure={canConfigure}
+            credentialStorageMode={status?.storageMode ?? null}
+            onDemoModeChange={onDemoModeChange}
+          />
+          {status?.websiteName || status?.credentialsConfigured ? (
+          <details className="rounded-panel border border-border bg-muted/15 px-3 py-2 text-xs">
+            <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
+              Legacy Single-Website Connection (Read-only Compatibility &amp; Recovery)
+            </summary>
+            <div className="mt-3 space-y-4">
           {query.isError ? (
             <SectionMessage tone="danger" role="alert">
               <div className="flex flex-wrap items-center gap-2">
@@ -519,12 +535,12 @@ export function WebpushrWorkspace({
                 </dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-[11px] text-muted-foreground">Storage Mode</dt>
+                <dt className="text-[11px] text-muted-foreground">Credential Storage</dt>
                 <dd className="mt-0.5 truncate font-medium text-foreground">
                   {status?.storageMode === "local_encrypted"
-                    ? "Local Encrypted"
+                    ? "Local File (Encrypted)"
                     : status?.storageMode === "hosted_supabase"
-                      ? "Supabase"
+                      ? "Supabase (Encrypted)"
                       : "—"}
                 </dd>
               </div>
@@ -756,6 +772,9 @@ export function WebpushrWorkspace({
           </CardContent>
         </Card>
       </div>
+            </div>
+          </details>
+          ) : null}
         </TabsContent>
 
         {canConfigure ? (

@@ -30,10 +30,12 @@ import { WebpushrError } from "./errors";
 const WORKSPACE_ID = "default";
 const TABLE = "webpushr_campaigns";
 const COLUMNS =
-  "id,campaign_name,notification_title,notification_message,target_url,planned_at,timezone,audience,status,provider_campaign_id,scheduled_at,scheduled_by,last_schedule_error_code,last_schedule_error,delivered_at,first_observed_sent_at,image_retention_removed_at,image_asset_id,source_worksheet,source_row_number,source_provenance,source_approval_status,source_approval_raw,source_approved_fingerprint,reviewed_content_fingerprint,original_title,original_message,original_target_url,original_image_asset_id,review_status,reviewed_by,reviewed_at,review_reason,image_review_status,remarks,image_reference_raw,image_reference_type,image_reference_url,image_reference_label,image_reference_filename,created_by,updated_by,created_at,updated_at,revision";
+  "id,connection_id,connection_ownership_status,campaign_name,notification_title,notification_message,target_url,planned_at,timezone,audience,status,provider_campaign_id,scheduled_at,scheduled_by,last_schedule_error_code,last_schedule_error,delivered_at,first_observed_sent_at,image_retention_removed_at,image_asset_id,source_worksheet,source_row_number,source_provenance,source_approval_status,source_approval_raw,source_approved_fingerprint,reviewed_content_fingerprint,original_title,original_message,original_target_url,original_image_asset_id,review_status,reviewed_by,reviewed_at,review_reason,image_review_status,remarks,image_reference_raw,image_reference_type,image_reference_url,image_reference_label,image_reference_filename,created_by,updated_by,created_at,updated_at,revision";
 
 type CampaignRow = {
   id: string;
+  connection_id?: string | null;
+  connection_ownership_status?: "assigned" | "legacy_unassigned" | "ambiguous" | null;
   campaign_name: string;
   notification_title: string | null;
   notification_message: string | null;
@@ -129,6 +131,8 @@ function mapRow(
   const assetRecord = row.image_asset_id ? assets.get(row.image_asset_id) : undefined;
   return {
     id: row.id,
+    connectionId: row.connection_id ?? null,
+    connectionOwnershipStatus: row.connection_ownership_status ?? null,
     campaignName: row.campaign_name,
     notificationTitle: row.notification_title,
     notificationMessage: row.notification_message,
@@ -256,12 +260,20 @@ export async function listHostedCampaigns(opts: {
   period?: string;
   scope: "scheduler" | "history" | "all";
   timeZone: string;
+  connectionId?: string;
+  ownershipFilter?: "unassigned";
 }): Promise<PushCampaign[]> {
   const db = requireDb();
   let query = db
     .from(TABLE)
     .select(COLUMNS)
     .eq("workspace_id", WORKSPACE_ID);
+
+  if (opts.ownershipFilter === "unassigned") {
+    query = query.in("connection_ownership_status", ["legacy_unassigned", "ambiguous"]);
+  } else if (opts.connectionId) {
+    query = query.eq("connection_id", opts.connectionId);
+  }
 
   if (opts.period) {
     const { startUtcIso, endUtcIso } = periodBoundsInTimeZone(opts.period, opts.timeZone);
@@ -306,6 +318,7 @@ export async function getHostedCampaign(id: string): Promise<PushCampaign> {
 export async function createHostedDraft(
   draft: CampaignDraftFields,
   actorUserId: string,
+  connectionId?: string,
 ): Promise<PushCampaign> {
   const db = requireDb();
   if (draft.imageAssetId) {
@@ -316,6 +329,8 @@ export async function createHostedDraft(
     .from(TABLE)
     .insert({
       workspace_id: WORKSPACE_ID,
+      connection_id: connectionId ?? null,
+      connection_ownership_status: connectionId ? "assigned" : "legacy_unassigned",
       campaign_name: draft.campaignName,
       notification_title: draft.notificationTitle,
       notification_message: draft.notificationMessage,
@@ -470,6 +485,8 @@ export async function duplicateHostedDraft(
     .from(TABLE)
     .insert({
       workspace_id: WORKSPACE_ID,
+      connection_id: source.connectionId ?? null,
+      connection_ownership_status: source.connectionId ? "assigned" : (source.connectionOwnershipStatus ?? "legacy_unassigned"),
       campaign_name: buildDuplicateCampaignName(source.campaignName),
       notification_title: source.notificationTitle,
       notification_message: source.notificationMessage,

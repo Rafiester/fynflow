@@ -27,7 +27,7 @@ import {
 import { publicWebpushrError } from "@/services/webpushr/errors";
 import { allowsLocalWebpushr } from "@/services/webpushr/local-access";
 import { localWebpushrCampaigns } from "@/services/webpushr/local-campaigns";
-import { loadHostedWebpushrSchedulingConnection } from "@/services/webpushr/workspace";
+import { resolveOperationalWebpushrConnection } from "@/services/webpushr/website-isolation";
 
 export const runtime = "nodejs";
 
@@ -108,10 +108,34 @@ export async function GET(request: NextRequest) {
   const scope =
     scopeParam === "history" || scopeParam === "all" ? scopeParam : "scheduler";
 
+  const connectionIdParam = params.get("connectionId");
+  let connectionId: string | undefined;
+  if (connectionIdParam !== null && connectionIdParam.trim() !== "") {
+    const parsedConnId = z.string().uuid().safeParse(connectionIdParam.trim());
+    if (!parsedConnId.success) {
+      return jsonResponse({ error: "Invalid website connectionId." }, 400);
+    }
+    connectionId = parsedConnId.data;
+  }
+  const ownershipFilter =
+    params.get("ownership") === "unassigned" ? ("unassigned" as const) : undefined;
+
   try {
     const campaigns = access.isLocal
-      ? await localWebpushrCampaigns.list({ period, scope, timeZone })
-      : await listHostedCampaigns({ period, scope, timeZone });
+      ? await localWebpushrCampaigns.list({
+          period,
+          scope,
+          timeZone,
+          connectionId,
+          ownershipFilter,
+        })
+      : await listHostedCampaigns({
+          period,
+          scope,
+          timeZone,
+          connectionId,
+          ownershipFilter,
+        });
     return jsonResponse({
       campaigns,
       period: period ?? "all",
@@ -159,8 +183,12 @@ export async function POST(request: NextRequest) {
     switch (command.action) {
       case "create_draft": {
         const campaign = access.isLocal
-          ? await localWebpushrCampaigns.createDraft(command.draft)
-          : await createHostedDraft(command.draft, access.userId);
+          ? command.connectionId
+            ? await localWebpushrCampaigns.createDraft(command.draft, command.connectionId)
+            : await localWebpushrCampaigns.createDraft(command.draft)
+          : command.connectionId
+            ? await createHostedDraft(command.draft, access.userId, command.connectionId)
+            : await createHostedDraft(command.draft, access.userId);
         return jsonResponse({ campaign, message: "Draft campaign created." }, 201);
       }
       case "update_draft": {
@@ -231,8 +259,18 @@ export async function POST(request: NextRequest) {
       case "confirm_review": {
         let connectionFingerprint: string | null = null;
         if (!access.isLocal) {
-          const conn = await loadHostedWebpushrSchedulingConnection().catch(() => null);
-          connectionFingerprint = conn?.connectionFingerprint ?? null;
+          const existing = await getHostedCampaign(command.id);
+          const explicitConnId =
+            request.nextUrl.searchParams.get("connectionId") ??
+            existing.connectionId ??
+            null;
+          if (explicitConnId) {
+            const conn = await resolveOperationalWebpushrConnection(
+              explicitConnId,
+              { isLocal: false },
+            ).catch(() => null);
+            connectionFingerprint = conn?.connectionFingerprint ?? null;
+          }
         }
         const campaign = access.isLocal
           ? await localWebpushrCampaigns.confirmReview({

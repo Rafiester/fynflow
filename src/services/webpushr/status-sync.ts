@@ -27,7 +27,7 @@ import {
   type ParsedWebpushrStatusMetrics,
   type WebpushrStatusFetchOutcome,
 } from "./status-client";
-import { loadHostedWebpushrSchedulingConnection } from "./workspace";
+import { resolveOperationalWebpushrConnection } from "./website-isolation";
 
 const WORKSPACE_ID = "default";
 const STATS_TABLE = "webpushr_campaign_delivery_stats";
@@ -625,7 +625,6 @@ export async function getCampaignDeliveryStatsView(
   const loadCampaign =
     deps.loadCampaign ??
     (async (id: string) => getHostedCampaign(id).catch(() => null));
-  const loadConn = deps.loadConnection ?? loadHostedWebpushrSchedulingConnection;
   const syncEnabled = deps.syncEnabled ?? isWebpushrStatusSyncEnabled();
 
   const campaign = await loadCampaign(campaignId);
@@ -635,7 +634,10 @@ export async function getCampaignDeliveryStatsView(
 
   const [stats, conn] = await Promise.all([
     store.getByCampaignId(campaign.id),
-    loadConn().catch(() => ({
+    (deps.loadConnection
+      ? deps.loadConnection()
+      : resolveOperationalWebpushrConnection(campaign.connectionId ?? null, { isLocal: false })
+    ).catch(() => ({
       connected: false,
       connectionFingerprint: null,
       credentials: null,
@@ -691,7 +693,6 @@ export async function syncSingleCampaignStatus(
   const loadCampaign =
     deps.loadCampaign ??
     (async (id: string) => getHostedCampaign(id).catch(() => null));
-  const loadConn = deps.loadConnection ?? loadHostedWebpushrSchedulingConnection;
   const claimRate = deps.claimRateSlot ?? defaultClaimRateSlot;
   const sleep =
     deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -704,7 +705,9 @@ export async function syncSingleCampaignStatus(
 
   const [existingStats, conn] = await Promise.all([
     store.getByCampaignId(campaign.id),
-    loadConn(),
+    deps.loadConnection
+      ? deps.loadConnection()
+      : resolveOperationalWebpushrConnection(campaign.connectionId ?? null, { isLocal: false }),
   ]);
 
   const eligibility = evaluateCampaignStatusSyncEligibility(campaign, {
@@ -923,11 +926,33 @@ export async function syncMultipleCampaignStatuses(
     deps.listAllCampaigns ??
     (() => listHostedCampaigns({ scope: "history", timeZone: "Asia/Jakarta" }));
   const store = deps.store ?? createSupabaseStatusSyncStore();
-  const loadConn = deps.loadConnection ?? loadHostedWebpushrSchedulingConnection;
   const sleep =
     deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 
-  const [allCampaigns, conn] = await Promise.all([listAll(), loadConn()]);
+  const allCampaigns = await listAll();
+  type StatusConn = {
+    connected: boolean;
+    connectionFingerprint: string | null;
+    credentials: WebpushrCredentials | null;
+  };
+  const connCache = new Map<string, StatusConn>();
+  const resolveForCampaign = async (c: PushCampaign): Promise<StatusConn> => {
+    if (deps.loadConnection) return deps.loadConnection();
+    const key = c.connectionId ?? "";
+    if (!key) {
+      return {
+        connected: false,
+        connectionFingerprint: null,
+        credentials: null,
+      };
+    }
+    const hit = connCache.get(key);
+    if (hit) return hit;
+    const resolved = await resolveOperationalWebpushrConnection(key, { isLocal: false });
+    connCache.set(key, resolved);
+    return resolved;
+  };
+
   const requestedSet = input.campaignIds?.length
     ? new Set(input.campaignIds)
     : null;
@@ -936,14 +961,19 @@ export async function syncMultipleCampaignStatuses(
     requestedSet ? requestedSet.has(c.id) : true,
   );
   const statsMap = await store.listByCampaignIds(candidates.map((c) => c.id));
+  const resolvedByCampaign = new Map<string, StatusConn>();
+  for (const c of candidates) {
+    resolvedByCampaign.set(c.id, await resolveForCampaign(c));
+  }
 
   // Eligible campaigns (both Scheduled and Sent are included so post-send metrics update).
-  const eligibleCandidates = candidates.filter((c) =>
-    evaluateCampaignStatusSyncEligibility(c, {
-      connectionFingerprint: conn.connected ? conn.connectionFingerprint : null,
+  const eligibleCandidates = candidates.filter((c) => {
+    const conn = resolvedByCampaign.get(c.id);
+    return evaluateCampaignStatusSyncEligibility(c, {
+      connectionFingerprint: conn?.connected ? conn.connectionFingerprint : null,
       existingStats: statsMap.get(c.id) ?? null,
-    }).eligible,
-  );
+    }).eligible;
+  });
 
   // Sort least-recently-attempted first so Phase 7.3 rotation stays fair.
   eligibleCandidates.sort((a, b) => {
@@ -977,10 +1007,11 @@ export async function syncMultipleCampaignStatuses(
     }
 
     const target = eligibleCandidates[i]!;
+    const targetConn = resolvedByCampaign.get(target.id)!;
     const single = await syncSingleCampaignStatus(target.id, {
       ...deps,
       loadCampaign: async (id) => (id === target.id ? target : null),
-      loadConnection: async () => conn,
+      loadConnection: async () => targetConn,
     });
     results.push(single);
 
@@ -1203,12 +1234,68 @@ export async function runAutomaticStatusSync(
     const listAll =
       deps.listAllCampaigns ??
       (() => listHostedCampaigns({ scope: "history", timeZone: "Asia/Jakarta" }));
-    const loadConn = deps.loadConnection ?? loadHostedWebpushrSchedulingConnection;
     const sleep =
       deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 
-    const [allCampaigns, conn] = await Promise.all([listAll(), loadConn()]);
-    if (!conn.connected || !conn.connectionFingerprint) {
+    const allCampaigns = await listAll();
+    type AutoStatusConn = {
+      connected: boolean;
+      connectionFingerprint: string | null;
+      credentials: WebpushrCredentials | null;
+    };
+    const connCache = new Map<string, AutoStatusConn>();
+    const resolveForCampaign = async (c: PushCampaign): Promise<AutoStatusConn> => {
+      if (deps.loadConnection) return deps.loadConnection();
+      const key = c.connectionId ?? "";
+      if (!key) {
+        return {
+          connected: false,
+          connectionFingerprint: null,
+          credentials: null,
+        };
+      }
+      const hit = connCache.get(key);
+      if (hit) return hit;
+      const resolved = await resolveOperationalWebpushrConnection(key, { isLocal: false });
+      connCache.set(key, resolved);
+      return resolved;
+    };
+
+    const statsMap = await store.listByCampaignIds(allCampaigns.map((c) => c.id));
+    const eligibleEntries: {
+      campaign: PushCampaign;
+      conn: AutoStatusConn;
+      priority: number;
+      lastAttemptMs: number;
+    }[] = [];
+
+    let anyConnected = false;
+    for (const c of allCampaigns) {
+      const cConn = await resolveForCampaign(c);
+      if (cConn.connected && cConn.connectionFingerprint) {
+        anyConnected = true;
+      } else {
+        continue;
+      }
+      const stats = statsMap.get(c.id) ?? null;
+      const decision = evaluateAutoSyncEligibility(c, stats, {
+        connectionFingerprint: cConn.connectionFingerprint,
+        nowMs: getNow(),
+      });
+      if (decision.needsManualReview) manualReviewCount += 1;
+      if (decision.eligible) {
+        eligibleEntries.push({
+          campaign: c,
+          conn: cConn,
+          priority: decision.priority,
+          lastAttemptMs: stats?.lastAttemptedSyncAt
+            ? Date.parse(stats.lastAttemptedSyncAt)
+            : 0,
+        });
+      }
+    }
+
+    if (!anyConnected) {
       runStatus = "skipped";
       stoppedReason = "not_connected";
       return {
@@ -1219,35 +1306,10 @@ export async function runAutomaticStatusSync(
         failedCount: 0,
         skippedCount: 0,
         remainingCount: 0,
-        manualReviewCount: 0,
+        manualReviewCount,
         transitionedToSentCount: 0,
         stoppedReason,
       };
-    }
-
-    const statsMap = await store.listByCampaignIds(allCampaigns.map((c) => c.id));
-    const eligibleEntries: {
-      campaign: PushCampaign;
-      priority: number;
-      lastAttemptMs: number;
-    }[] = [];
-
-    for (const c of allCampaigns) {
-      const stats = statsMap.get(c.id) ?? null;
-      const decision = evaluateAutoSyncEligibility(c, stats, {
-        connectionFingerprint: conn.connectionFingerprint,
-        nowMs: getNow(),
-      });
-      if (decision.needsManualReview) manualReviewCount += 1;
-      if (decision.eligible) {
-        eligibleEntries.push({
-          campaign: c,
-          priority: decision.priority,
-          lastAttemptMs: stats?.lastAttemptedSyncAt
-            ? Date.parse(stats.lastAttemptedSyncAt)
-            : 0,
-        });
-      }
     }
 
     // Prioritize overdue/never-synced, then fair least-recently-attempted rotation.
@@ -1273,12 +1335,13 @@ export async function runAutomaticStatusSync(
       }
 
       const target = eligibleEntries[i]!.campaign;
+      const targetConn = eligibleEntries[i]!.conn;
       const single = await syncSingleCampaignStatus(target.id, {
         ...deps,
         store,
         syncEnabled: true,
         loadCampaign: async (id) => (id === target.id ? target : null),
-        loadConnection: async () => conn,
+        loadConnection: async () => targetConn,
       });
       processedCount += 1;
       if (single.outcome === "synced") {

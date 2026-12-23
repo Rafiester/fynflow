@@ -44,7 +44,9 @@ import {
 } from "../campaigns/campaign-image-preview";
 import { formatBytes } from "../images/image-validation";
 import { useObjectStorage } from "@/features/object-storage/use-object-storage";
+import { useAuthSession } from "@/hooks/use-auth-context";
 import { AssetDetailsDialog } from "./asset-details-dialog";
+import { CollapsibleStorageSection } from "./collapsible-storage-section";
 import {
   MigrationProgressDialog,
   formatEndpointLabel,
@@ -136,7 +138,40 @@ function estimateShorteningCount(
 
 export function ImageStorageTab({ local = false }: { local?: boolean }) {
   const isDevEnvironment = process.env.NODE_ENV !== "production";
+  const { user } = useAuthSession();
   const storage = useAssetStorageManagement(true, local);
+  const sectionsStorageKey = `fynflow:webpushr:storage-sections:${local ? "local" : (user?.id ?? "anon")}`;
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(() => {
+    const defaults = {
+      cleanup: false,
+      health: false,
+      library: false,
+      migrations: false,
+      cleanupHistory: false,
+    };
+    if (typeof window === "undefined") return defaults;
+    try {
+      const raw = window.localStorage.getItem(sectionsStorageKey);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw) as Partial<typeof defaults>;
+      return { ...defaults, ...parsed };
+    } catch {
+      return defaults;
+    }
+  });
+  const toggleSection = (key: keyof typeof expandedSections) => {
+    setExpandedSections((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(sectionsStorageKey, JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      return next;
+    });
+  };
   const [demoMode, setDemoMode] = useState(false);
   const [demoData, setDemoData] = useState(() => (isDevEnvironment ? buildDemoAssetManagementData() : null));
   const [demoConnections] = useState(() =>
@@ -976,149 +1011,172 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
         </CardContent>
       </Card>
 
-      {/* Retention Settings + Storage & Scheduler Health */}
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-        <Card className="flex flex-col lg:col-span-7">
-          <CardHeader className="border-b border-border px-4 py-2.5">
-            <CardTitle className="text-sm font-semibold">Automatic Cleanup</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-3.5 p-4 text-xs">
-            <label className="flex items-center justify-between gap-3">
-              <div>
-                <span className="block font-medium text-foreground">
-                  Enable Automatic Cleanup
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  Requires a configured server scheduler. Protected images are never deleted.
-                </span>
-              </div>
-              <input
-                type="checkbox"
-                checked={cleanupEnabled}
-                disabled={Boolean(storage.busy)}
-                onChange={(e) => setCleanupEnabled(e.target.checked)}
-                className="size-4 accent-primary"
-              />
-            </label>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="space-y-1">
-                <label htmlFor="ret-days" className="block font-medium text-foreground">
-                  Image Retention
-                </label>
-                <NativeSelect
-                  id="ret-days"
-                  value={retentionValue}
-                  disabled={Boolean(storage.busy)}
-                  onChange={(e) => setRetentionValue(e.target.value)}
-                >
-                  {RETENTION_PERIOD_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="orphan-days" className="block font-medium text-foreground">
-                  Orphan Grace Period (days)
-                </label>
-                <Input
-                  id="orphan-days"
-                  type="number"
-                  min={1}
-                  max={90}
-                  value={orphanDays}
-                  disabled={Boolean(storage.busy)}
-                  onChange={(e) => setOrphanDays(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="cleanup-time" className="block font-medium text-foreground">
-                  Execution Time (WIB)
-                </label>
-                <Input
-                  id="cleanup-time"
-                  type="time"
-                  value={cleanupTime}
-                  disabled={Boolean(storage.busy)}
-                  onChange={(e) => setCleanupTime(e.target.value)}
-                />
-              </div>
+      {/* Collapsible Secondary Sections (default collapsed, persisted per user) */}
+      <CollapsibleStorageSection
+        id="wp-storage-cleanup"
+        title="Automatic Cleanup"
+        badgeLabel={cleanupEnabled ? "Enabled" : "Disabled"}
+        badgeVariant={cleanupEnabled ? "warning" : "neutral"}
+        summary={
+          retentionValue === "never"
+            ? "Retention: Never"
+            : `Retention: ${retentionValue} days`
+        }
+        expanded={Boolean(expandedSections.cleanup)}
+        onToggle={() => toggleSection("cleanup")}
+      >
+        <div className="flex flex-1 flex-col gap-3.5 p-4 text-xs">
+          <label className="flex items-center justify-between gap-3">
+            <div>
+              <span className="block font-medium text-foreground">
+                Enable Automatic Cleanup
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                Requires a configured server scheduler. Protected images are never deleted.
+              </span>
             </div>
+            <input
+              type="checkbox"
+              checked={cleanupEnabled}
+              disabled={Boolean(storage.busy)}
+              onChange={(e) => setCleanupEnabled(e.target.checked)}
+              className="size-4 accent-primary"
+            />
+          </label>
 
-            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-              <div className="text-[11px] text-muted-foreground tabular-nums" suppressHydrationWarning>
-                Last cleanup:{" "}
-                {data?.settings.lastCleanupAt
-                  ? formatTimestampJakarta(data.settings.lastCleanupAt)
-                  : "Never"}
-                {data?.settings.lastCleanupStatus
-                  ? ` (${data.settings.lastCleanupStatus})`
-                  : ""}
-              </div>
-              <Button
-                size="sm"
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="space-y-1">
+              <label htmlFor="ret-days" className="block font-medium text-foreground">
+                Image Retention
+              </label>
+              <NativeSelect
+                id="ret-days"
+                value={retentionValue}
                 disabled={Boolean(storage.busy)}
-                onClick={handleSavePreferences}
+                onChange={(e) => setRetentionValue(e.target.value)}
               >
-                {storage.busy === "save_settings" ? "Saving…" : "Save Preferences"}
-              </Button>
+                {RETENTION_PERIOD_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </NativeSelect>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="flex flex-col lg:col-span-5">
-          <CardHeader className="border-b border-border px-4 py-2.5">
-            <CardTitle className="text-sm font-semibold">
-              Storage &amp; Scheduler Health
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-2.5 p-4 text-xs">
-            {[
-              { label: "Storage Configured", ok: Boolean(health?.storageConfigured) },
-              { label: "Directory Accessible", ok: Boolean(health?.storageAccessible) },
-              { label: "Directory Writable", ok: Boolean(health?.storageWritable) },
-              { label: "Automatic Cleanup Toggle", ok: Boolean(health?.automaticCleanupEnabled) },
-              { label: "Scheduler Configured", ok: Boolean(health?.schedulerConfigured) },
-            ].map((item) => (
-              <div key={item.label} className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">{item.label}</span>
-                <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                  {item.ok ? (
-                    <>
-                      <CheckCircle2 className="size-3.5 text-status-success-icon" aria-hidden="true" />
-                      <span>Yes</span>
-                    </>
-                  ) : (
-                    <>
-                      <XCircle className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                      <span>No</span>
-                    </>
-                  )}
-                </span>
-              </div>
-            ))}
-            <div className="mt-auto space-y-1 border-t border-border pt-2.5 text-[11px] text-muted-foreground tabular-nums">
-              <p suppressHydrationWarning>
-                Next scheduled:{" "}
-                {health?.nextScheduledCleanupAt
-                  ? formatTimestampJakarta(health.nextScheduledCleanupAt)
-                  : "Not scheduled"}
-              </p>
-              {health?.lastCleanupError ? (
-                <p className="text-status-danger-foreground">{health.lastCleanupError}</p>
-              ) : null}
-              {health?.errorMessage ? (
-                <p className="text-status-warning-foreground">{health.errorMessage}</p>
-              ) : null}
+            <div className="space-y-1">
+              <label htmlFor="orphan-days" className="block font-medium text-foreground">
+                Orphan Grace Period (days)
+              </label>
+              <Input
+                id="orphan-days"
+                type="number"
+                min={1}
+                max={90}
+                value={orphanDays}
+                disabled={Boolean(storage.busy)}
+                onChange={(e) => setOrphanDays(e.target.value)}
+              />
             </div>
-          </CardContent>
-        </Card>
-      </div>
+            <div className="space-y-1">
+              <label htmlFor="cleanup-time" className="block font-medium text-foreground">
+                Execution Time (WIB)
+              </label>
+              <Input
+                id="cleanup-time"
+                type="time"
+                value={cleanupTime}
+                disabled={Boolean(storage.busy)}
+                onChange={(e) => setCleanupTime(e.target.value)}
+              />
+            </div>
+          </div>
 
-      {/* Asset Management Table */}
-      <Card className="overflow-hidden">
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            <div className="text-[11px] text-muted-foreground tabular-nums" suppressHydrationWarning>
+              Last cleanup:{" "}
+              {data?.settings.lastCleanupAt
+                ? formatTimestampJakarta(data.settings.lastCleanupAt)
+                : "Never"}
+              {data?.settings.lastCleanupStatus
+                ? ` (${data.settings.lastCleanupStatus})`
+                : ""}
+            </div>
+            <Button
+              size="sm"
+              disabled={Boolean(storage.busy)}
+              onClick={handleSavePreferences}
+            >
+              {storage.busy === "save_settings" ? "Saving…" : "Save Preferences"}
+            </Button>
+          </div>
+        </div>
+      </CollapsibleStorageSection>
+
+      <CollapsibleStorageSection
+        id="wp-storage-health"
+        title="Storage & Scheduler Health"
+        badgeLabel={`${[
+          health?.storageConfigured,
+          health?.storageAccessible,
+          health?.storageWritable,
+          health?.automaticCleanupEnabled,
+          health?.schedulerConfigured,
+        ].filter(Boolean).length}/5 OK`}
+        badgeVariant={health?.storageConfigured && health?.storageAccessible ? "success" : "warning"}
+        summary={health?.nextScheduledCleanupAt ? "Scheduled" : "Not scheduled"}
+        expanded={Boolean(expandedSections.health)}
+        onToggle={() => toggleSection("health")}
+      >
+        <div className="flex flex-1 flex-col gap-2.5 p-4 text-xs">
+          {[
+            { label: "Storage Configured", ok: Boolean(health?.storageConfigured) },
+            { label: "Directory Accessible", ok: Boolean(health?.storageAccessible) },
+            { label: "Directory Writable", ok: Boolean(health?.storageWritable) },
+            { label: "Automatic Cleanup Toggle", ok: Boolean(health?.automaticCleanupEnabled) },
+            { label: "Scheduler Configured", ok: Boolean(health?.schedulerConfigured) },
+          ].map((item) => (
+            <div key={item.label} className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">{item.label}</span>
+              <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                {item.ok ? (
+                  <>
+                    <CheckCircle2 className="size-3.5 text-status-success-icon" aria-hidden="true" />
+                    <span>Yes</span>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span>No</span>
+                  </>
+                )}
+              </span>
+            </div>
+          ))}
+          <div className="mt-auto space-y-1 border-t border-border pt-2.5 text-[11px] text-muted-foreground tabular-nums">
+            <p suppressHydrationWarning>
+              Next scheduled:{" "}
+              {health?.nextScheduledCleanupAt
+                ? formatTimestampJakarta(health.nextScheduledCleanupAt)
+                : "Not scheduled"}
+            </p>
+            {health?.lastCleanupError ? (
+              <p className="text-status-danger-foreground">{health.lastCleanupError}</p>
+            ) : null}
+            {health?.errorMessage ? (
+              <p className="text-status-warning-foreground">{health.errorMessage}</p>
+            ) : null}
+          </div>
+        </div>
+      </CollapsibleStorageSection>
+
+      {/* Collapsible Image Library */}
+      <CollapsibleStorageSection
+        id="wp-storage-library"
+        title="Image Library"
+        badgeLabel={String(assets.length)}
+        summary={formatBytes(overview?.storageUsedBytes ?? 0)}
+        expanded={Boolean(expandedSections.library)}
+        onToggle={() => toggleSection("library")}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
@@ -1423,13 +1481,17 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
             </div>
           </div>
         ) : null}
-      </Card>
+      </CollapsibleStorageSection>
 
-      {/* Migration History */}
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b border-border px-4 py-2.5">
-          <CardTitle className="text-sm font-semibold">Migration History</CardTitle>
-        </CardHeader>
+      {/* Collapsible Migration History */}
+      <CollapsibleStorageSection
+        id="wp-storage-migrations"
+        title="Migration History"
+        badgeLabel={String(migrations.length)}
+        summary={migrations[0] ? `Latest: ${migrations[0].status.replace(/_/g, " ")}` : "No runs yet"}
+        expanded={Boolean(expandedSections.migrations)}
+        onToggle={() => toggleSection("migrations")}
+      >
         <TableViewport label="Storage migration history">
           <table className="w-full min-w-[740px] border-collapse text-left text-xs">
             <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1519,13 +1581,17 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
             </tbody>
           </table>
         </TableViewport>
-      </Card>
+      </CollapsibleStorageSection>
 
-      {/* Cleanup History (max 20 records) */}
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b border-border px-4 py-2.5">
-          <CardTitle className="text-sm font-semibold">Cleanup History</CardTitle>
-        </CardHeader>
+      {/* Collapsible Cleanup History */}
+      <CollapsibleStorageSection
+        id="wp-storage-cleanup-history"
+        title="Cleanup History"
+        badgeLabel={String(history.length)}
+        summary={history[0] ? `Latest: ${history[0].status}` : "No runs yet"}
+        expanded={Boolean(expandedSections.cleanupHistory)}
+        onToggle={() => toggleSection("cleanupHistory")}
+      >
         <TableViewport label="Asset cleanup execution history">
           <table className="w-full min-w-[700px] border-collapse text-left text-xs">
             <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1583,7 +1649,7 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
             </tbody>
           </table>
         </TableViewport>
-      </Card>
+      </CollapsibleStorageSection>
 
       <CampaignImagePreviewDialog
         image={previewImage}

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { currentPeriodInTimeZone } from "@/features/webpushr/campaigns/calendar-utils";
 import {
   campaignPeriodSchema,
@@ -66,10 +67,20 @@ export async function GET(request: NextRequest) {
   }
   const source = parsedSource.data;
 
+  const connectionIdParam = params.get("connectionId");
+  let connectionId: string | undefined;
+  if (connectionIdParam !== null && connectionIdParam.trim() !== "") {
+    const parsedConn = z.string().uuid().safeParse(connectionIdParam.trim());
+    if (!parsedConn.success) {
+      return jsonResponse({ error: "Invalid website connectionId." }, 400);
+    }
+    connectionId = parsedConn.data;
+  }
+
   try {
     const report = isLocal
-      ? await loadLocalAutomaticReport({ period, timezone, source })
-      : await loadHostedAutomaticReport({ period, timezone, source });
+      ? await loadLocalAutomaticReport({ period, timezone, source, connectionId })
+      : await loadHostedAutomaticReport({ period, timezone, source, connectionId });
     return jsonResponse(report, 200);
   } catch {
     return jsonResponse(

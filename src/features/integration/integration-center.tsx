@@ -29,6 +29,7 @@ import {
 import type { KlaarinAutomationOverview } from "@/features/klaarin/schedule-model";
 import { useMailjet } from "@/features/mailjet/use-mailjet";
 import { useWebpushr } from "@/features/webpushr/use-webpushr";
+import { useWebpushrConnections } from "@/features/webpushr/use-webpushr-connections";
 import { resolveWebpushrBadge } from "@/features/webpushr/webpushr-integration";
 import { useObjectStorage } from "@/features/object-storage/use-object-storage";
 
@@ -223,6 +224,7 @@ export function IntegrationCenter({
   const [klaarinTab, setKlaarinTab] = useState<KlaarinTab>("projects");
   const [mailjetDirty, setMailjetDirty] = useState(false);
   const [webpushrDirty, setWebpushrDirty] = useState(false);
+  const [webpushrDemoActive, setWebpushrDemoActive] = useState(false);
   const [objectStorageDirty, setObjectStorageDirty] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<ProviderId | null>(null);
 
@@ -291,13 +293,30 @@ export function IntegrationCenter({
             ? { label: "Ready to test", variant: "warning" as const }
             : { label: "Disconnected", variant: "neutral" as const };
 
+  const webpushrConnections = useWebpushrConnections(localWebpushr);
+  const webpushrMultiList = webpushrConnections.query.data?.connections ?? [];
+  const webpushrConnectedCount = webpushrMultiList.filter(
+    (c) => c.enabled && c.connectionStatus === "connected",
+  ).length;
   const webpushrStatus = webpushr.query.data;
-  const webpushrBadge = resolveWebpushrBadge(webpushrStatus, {
-    available: webpushr.available,
-    isPending: webpushr.query.isPending,
-    isError: webpushr.query.isError,
-    lastTestErrorCode: webpushr.lastErrorCode,
-  });
+  const webpushrBadge = webpushrDemoActive
+    ? { label: "Demo Mode", variant: "warning" as const }
+    : !webpushrConnections.query.isError && webpushrMultiList.length > 0
+      ? webpushrConnectedCount > 0
+        ? {
+            label:
+              webpushrConnectedCount > 1
+                ? `${webpushrConnectedCount} Connected`
+                : "Connected",
+            variant: "success" as const,
+          }
+        : { label: "Configured", variant: "info" as const }
+      : resolveWebpushrBadge(webpushrStatus, {
+          available: webpushr.available,
+          isPending: webpushr.query.isPending,
+          isError: webpushr.query.isError,
+          lastTestErrorCode: webpushr.lastErrorCode,
+        });
 
   const objConns = objectStorage.query.data?.connections ?? [];
   const objConnectedCount = objConns.filter((c) => c.connectionStatus === "connected").length;
@@ -529,6 +548,7 @@ export function IntegrationCenter({
             webpushr={webpushr}
             local={localWebpushr}
             onDirtyChange={setWebpushrDirty}
+            onDemoModeChange={setWebpushrDemoActive}
           />
         ) : (
           <ObjectStorageWorkspace

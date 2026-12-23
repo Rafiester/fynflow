@@ -25,8 +25,11 @@ vi.mock("@/services/webpushr/campaigns", () => ({
 vi.mock("@/services/webpushr/local-campaigns", () => ({
   localWebpushrCampaigns: { list: mocks.listLocal },
 }));
-vi.mock("@/services/webpushr/workspace", () => ({
-  loadHostedWebpushrConnectionFingerprint: mocks.connFp,
+vi.mock("@/services/webpushr/website-isolation", () => ({
+  resolveOperationalWebpushrConnection: async () => {
+    const fp = await mocks.connFp();
+    return { connected: Boolean(fp), connectionFingerprint: fp, credentials: null };
+  },
 }));
 vi.mock("@/services/webpushr/status-sync", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/webpushr/status-sync")>();
@@ -91,7 +94,7 @@ describe("GET /api/workspace/webpushr/campaigns/stats (cached bulk read)", () =>
 
     const res = await bulkStatsGet(
       new NextRequest(
-        "https://fynflow.example.test/api/workspace/webpushr/campaigns/stats?period=2026-12&timezone=Asia/Jakarta",
+        "https://fynflow.example.test/api/workspace/webpushr/campaigns/stats?period=2026-12&timezone=Asia/Jakarta&connectionId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
       ),
     );
     expect(res.status).toBe(200);

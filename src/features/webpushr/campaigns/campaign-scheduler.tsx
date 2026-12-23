@@ -72,24 +72,29 @@ export function CampaignScheduler({
   onSelectPeriod,
   defaultTimezone,
   defaultDeliveryTime,
+  connectionId = null,
   websiteName,
   websiteDomain,
   canEdit,
   local,
+  onGuardChange,
 }: {
   period: string;
   onSelectPeriod: (next: string) => void;
   defaultTimezone: string;
   defaultDeliveryTime: string;
+  connectionId?: string | null;
   websiteName?: string | null;
   websiteDomain?: string | null;
   canEdit: boolean;
   local: boolean;
+  onGuardChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
   const { query, mutate, busy, available } = useWebpushrCampaigns({
     period,
     scope: "scheduler",
     timeZone: defaultTimezone,
+    connectionId,
     local,
   });
 
@@ -115,6 +120,25 @@ export function CampaignScheduler({
 
   const continuationAbortRef = useRef<AbortController | null>(null);
   const continuationRunningRef = useRef<string | null>(null);
+
+  const hasUnsavedWork = Boolean(
+    (editor && editor.mode !== "view") ||
+      importOpen ||
+      matchImagesOpen ||
+      bulkEditOpen,
+  );
+  const hasBlockingSubmission = Boolean(busy !== null || batchBusy);
+
+  useEffect(() => {
+    onGuardChange?.({ dirty: hasUnsavedWork, busy: hasBlockingSubmission });
+  }, [hasUnsavedWork, hasBlockingSubmission, onGuardChange]);
+
+  useEffect(
+    () => () => {
+      onGuardChange?.({ dirty: false, busy: false });
+    },
+    [onGuardChange],
+  );
 
   const notify = (tone: "success" | "danger", text: string) => {
     setToast({ tone, text });
@@ -328,7 +352,11 @@ export function CampaignScheduler({
   async function handleSaveCreate(
     draft: CampaignDraftFields,
   ): Promise<PushCampaign | null> {
-    const res = await mutate({ action: "create_draft", draft });
+    const res = await mutate({
+      action: "create_draft",
+      ...(connectionId ? { connectionId } : {}),
+      draft,
+    });
     if (!res.ok) {
       notify("danger", res.error);
       return null;

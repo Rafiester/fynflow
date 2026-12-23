@@ -29,8 +29,8 @@ import {
   loadLocalWebpushrStatus,
 } from "./local-workspace";
 import {
-  loadHostedWebpushrSchedulingConnection,
-} from "./workspace";
+  resolveOperationalWebpushrConnection,
+} from "./website-isolation";
 
 const WORKSPACE_ID = "default";
 const ATTEMPTS_TABLE = "webpushr_campaign_schedule_attempts";
@@ -137,7 +137,9 @@ export async function readCampaignSchedulingReadiness(
     websiteName = status.websiteName;
     websiteUrl = status.websiteUrl;
   } else {
-    const conn = await loadHostedWebpushrSchedulingConnection();
+    const conn = campaign.connectionId
+      ? await resolveOperationalWebpushrConnection(campaign.connectionId, { isLocal: false })
+      : { connected: false, connectionId: null, websiteName: null, websiteUrl: null, connectionFingerprint: null, credentials: null };
     connected = conn.connected;
     websiteName = conn.websiteName;
     websiteUrl = conn.websiteUrl;
@@ -352,7 +354,6 @@ export async function scheduleSingleCampaign(
   // image confirmation -> planned delivery timestamp -> delivery flag -> atomic claim.
   const nowMs = deps.nowMs ?? Date.now();
   const loadCampaign = deps.loadCampaign ?? getHostedCampaign;
-  const loadConnection = deps.loadConnection ?? loadHostedWebpushrSchedulingConnection;
   const checkImage =
     deps.checkImageExists ??
     ((assetId: string) => checkAssetExists(assetId, { isLocal: false }));
@@ -367,10 +368,13 @@ export async function scheduleSingleCampaign(
     deps.publicBaseUrlConfigured ?? readPublicAssetBaseUrl() !== null;
   const writeAudit = deps.writeAudit ?? writeScheduleAudit;
 
-  const [campaign, conn] = await Promise.all([
-    loadCampaign(input.campaignId),
-    loadConnection(),
-  ]);
+  const campaign = await loadCampaign(input.campaignId);
+  const conn = deps.loadConnection
+    ? await deps.loadConnection()
+    : await resolveOperationalWebpushrConnection(campaign.connectionId ?? null, {
+        isLocal: false,
+        requireExplicit: true,
+      });
 
   if (campaign.revision !== input.expectedRevision) {
     throw new WebpushrError(
@@ -467,7 +471,16 @@ export async function scheduleSingleCampaign(
     deps.claimSchedule ??
     (async (args) => {
       const db = createSupabaseAdminClient();
-      const { data, error } = await db.rpc("claim_webpushr_campaign_schedule", {
+      const targetConnId = (conn as { connectionId?: string | null }).connectionId ?? null;
+      if (!targetConnId) {
+        throw new WebpushrError(
+          "An explicit website connection is required before scheduling (claim_webpushr_campaign_schedule_v2).",
+          409,
+          "configuration_required",
+        );
+      }
+      const { data, error } = await db.rpc("claim_webpushr_campaign_schedule_v2", {
+        p_connection_id: targetConnId,
         p_campaign_id: args.campaignId,
         p_expected_revision: args.expectedRevision,
         p_operation_id: args.operationId,

@@ -118,8 +118,20 @@ export function createLocalCampaignsStore(root?: string) {
       period?: string;
       scope: "scheduler" | "history" | "all";
       timeZone: string;
+      connectionId?: string;
+      ownershipFilter?: "unassigned";
     }): Promise<PushCampaign[]> {
       let items = await readAll(file);
+      if (opts.ownershipFilter === "unassigned") {
+        items = items.filter(
+          (item) =>
+            !item.connectionId ||
+            item.connectionOwnershipStatus === "legacy_unassigned" ||
+            item.connectionOwnershipStatus === "ambiguous",
+        );
+      } else if (opts.connectionId) {
+        items = items.filter((item) => item.connectionId === opts.connectionId);
+      }
       if (opts.period) {
         const { startUtcIso, endUtcIso } = periodBoundsInTimeZone(
           opts.period,
@@ -156,7 +168,10 @@ export function createLocalCampaignsStore(root?: string) {
       return hydrated!;
     },
 
-    async createDraft(draft: CampaignDraftFields): Promise<PushCampaign> {
+    async createDraft(
+      draft: CampaignDraftFields,
+      connectionId?: string,
+    ): Promise<PushCampaign> {
       if (draft.imageAssetId) {
         const exists = await assetsMeta.getById(draft.imageAssetId);
         if (!exists || exists.deletionState !== "active") {
@@ -171,6 +186,8 @@ export function createLocalCampaignsStore(root?: string) {
         const now = new Date().toISOString();
         const nextItem: PushCampaign = {
           id: randomUUID(),
+          connectionId: connectionId ?? null,
+          connectionOwnershipStatus: connectionId ? "assigned" : "legacy_unassigned",
           campaignName: draft.campaignName,
           notificationTitle: draft.notificationTitle,
           notificationMessage: draft.notificationMessage,
@@ -917,10 +934,16 @@ export function createLocalCampaignsStore(root?: string) {
 }
 
 export const localWebpushrCampaigns = {
-  list: (opts: { period?: string; scope: "scheduler" | "history" | "all"; timeZone: string }) =>
-    createLocalCampaignsStore().list(opts),
+  list: (opts: {
+    period?: string;
+    scope: "scheduler" | "history" | "all";
+    timeZone: string;
+    connectionId?: string;
+    ownershipFilter?: "unassigned";
+  }) => createLocalCampaignsStore().list(opts),
   get: (id: string) => createLocalCampaignsStore().get(id),
-  createDraft: (draft: CampaignDraftFields) => createLocalCampaignsStore().createDraft(draft),
+  createDraft: (draft: CampaignDraftFields, connectionId?: string) =>
+    createLocalCampaignsStore().createDraft(draft, connectionId),
   updateDraft: (id: string, expectedRevision: string, draft: CampaignDraftFields) =>
     createLocalCampaignsStore().updateDraft(id, expectedRevision, draft),
   duplicateDraft: (id: string) => createLocalCampaignsStore().duplicateDraft(id),

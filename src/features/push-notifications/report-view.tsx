@@ -283,15 +283,19 @@ function automaticRowToMonitoringRow(
 export function PushNotificationReportView({
   initialPeriod,
   embedded = false,
+  connectionId = null,
   websiteName = null,
   websiteDomain = null,
   localWebpushr = false,
+  onGuardChange,
 }: {
   initialPeriod: string;
   embedded?: boolean;
+  connectionId?: string | null;
   websiteName?: string | null;
   websiteDomain?: string | null;
   localWebpushr?: boolean;
+  onGuardChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
   const { effectiveRole, user } = useAuthSession();
   const search = useSearchParams();
@@ -375,9 +379,11 @@ export function PushNotificationReportView({
       userId={user?.id ?? "local"}
       editable={!isReadOnlyViewer(effectiveRole)}
       embedded={embedded}
+      connectionId={connectionId}
       websiteName={websiteName}
       websiteDomain={websiteDomain}
       localWebpushr={localWebpushr}
+      onGuardChange={onGuardChange}
     />
   );
 }
@@ -396,9 +402,11 @@ function PeriodReport({
   userId,
   editable,
   embedded = false,
+  connectionId = null,
   websiteName,
   websiteDomain,
   localWebpushr,
+  onGuardChange,
 }: {
   period: string;
   reportSource: ReportSource;
@@ -413,9 +421,11 @@ function PeriodReport({
   userId: string;
   editable: boolean;
   embedded?: boolean;
+  connectionId?: string | null;
   websiteName: string | null;
   websiteDomain: string | null;
   localWebpushr: boolean;
+  onGuardChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
   const queryClient = useQueryClient();
   const { rows, status, write, reload } = useReportDraft(period, userId);
@@ -439,6 +449,22 @@ function PeriodReport({
   const [reconcileError, setReconcileError] = useState<string | null>(null);
   const [inspectRow, setInspectRow] = useState<MonitoringRow | null>(null);
 
+  const reportDirty = Boolean(
+    paste !== null || reconcileOpen || status.phase === "save-error",
+  );
+  const reportBusy = Boolean(status.phase === "saving" || reconcileBusy);
+
+  useEffect(() => {
+    onGuardChange?.({ dirty: reportDirty, busy: reportBusy });
+  }, [reportDirty, reportBusy, onGuardChange]);
+
+  useEffect(
+    () => () => {
+      onGuardChange?.({ dirty: false, busy: false });
+    },
+    [onGuardChange],
+  );
+
   const toastIdRef = useRef(0);
   const [toast, setToast] = useState<{
     kind: "success" | "error";
@@ -456,16 +482,22 @@ function PeriodReport({
 
   // Fetch cached automatic report only for Webpushr / Combined modes when NOT in demo.
   const autoQuery = useQuery<AutomaticReportResponse>({
-    queryKey: ["webpushr-automatic-report", period, reportSource],
+    queryKey: ["webpushr-automatic-report", connectionId ?? "all", period, reportSource],
     enabled: reportSource !== "manual" && !demoMode,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
-      const res = await fetch(
-        `/api/workspace/webpushr/reports?period=${encodeURIComponent(period)}&source=${encodeURIComponent(reportSource)}&timezone=Asia%2FJakarta`,
-        { signal, cache: "no-store" },
-      );
+      const qs = new URLSearchParams({
+        period,
+        source: reportSource,
+        timezone: "Asia/Jakarta",
+      });
+      if (connectionId) qs.set("connectionId", connectionId);
+      const res = await fetch(`/api/workspace/webpushr/reports?${qs.toString()}`, {
+        signal,
+        cache: "no-store",
+      });
       const data = (await res.json().catch(() => null)) as
         | (AutomaticReportResponse & { error?: string })
         | null;

@@ -21,7 +21,7 @@ import {
   createSupabaseStatusSyncStore,
   evaluateCampaignStatusSyncEligibility,
 } from "@/services/webpushr/status-sync";
-import { loadHostedWebpushrConnectionFingerprint } from "@/services/webpushr/workspace";
+import { resolveOperationalWebpushrConnection } from "@/services/webpushr/website-isolation";
 
 export const runtime = "nodejs";
 
@@ -83,6 +83,16 @@ export async function GET(request: NextRequest) {
   }
   const period = parsedPeriod.data;
 
+  const connectionIdParam = params.get("connectionId");
+  let connectionId: string | undefined;
+  if (connectionIdParam !== null && connectionIdParam.trim() !== "") {
+    const parsedConn = z.string().uuid().safeParse(connectionIdParam.trim());
+    if (!parsedConn.success) {
+      return jsonResponse({ error: "Invalid website connectionId." }, 400);
+    }
+    connectionId = parsedConn.data;
+  }
+
   // Validate optional explicit IDs filter if provided.
   const idsParam = params.get("ids");
   let filterIds: Set<string> | null = null;
@@ -105,6 +115,7 @@ export async function GET(request: NextRequest) {
         period,
         scope: "history",
         timeZone,
+        connectionId,
       });
       const eligibleList = filterIds
         ? campaigns.filter((c) => filterIds.has(c.id))
@@ -142,10 +153,13 @@ export async function GET(request: NextRequest) {
 
   try {
     const syncEnabled = isWebpushrStatusSyncEnabled();
-    const [campaigns, connFp] = await Promise.all([
-      listHostedCampaigns({ period, scope: "history", timeZone }),
-      loadHostedWebpushrConnectionFingerprint(),
+    const [campaigns, conn] = await Promise.all([
+      listHostedCampaigns({ period, scope: "history", timeZone, connectionId }),
+      connectionId
+        ? resolveOperationalWebpushrConnection(connectionId, { isLocal: false }).catch(() => null)
+        : Promise.resolve(null),
     ]);
+    const connFp = conn?.connectionFingerprint ?? null;
     const eligibleList = filterIds
       ? campaigns.filter((c) => filterIds.has(c.id))
       : campaigns;

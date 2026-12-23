@@ -164,6 +164,7 @@ export async function loadHostedAutomaticReport(input: {
   period: string;
   timezone: string;
   source: ReportSource;
+  connectionId?: string;
 }): Promise<AutomaticReportResponse> {
   if (!getSupabaseSecretKey()) {
     throw new Error("Supabase configuration is required for hosted reports.");
@@ -177,23 +178,31 @@ export async function loadHostedAutomaticReport(input: {
 
   return loadCompleteMonthlyReport(input, {
     async fetchCampaignPage(offset, limit) {
-      const { data, error } = await db
+      let query = db
         .from("webpushr_campaigns")
         .select(
-          "id,campaign_name,notification_title,notification_message,target_url,planned_at,timezone,audience,status,provider_campaign_id,delivered_at,first_observed_sent_at,image_asset_id,image_retention_removed_at,created_by,updated_by,created_at,updated_at,revision",
+          "id,connection_id,connection_ownership_status,campaign_name,notification_title,notification_message,target_url,planned_at,timezone,audience,status,provider_campaign_id,delivered_at,first_observed_sent_at,image_asset_id,image_retention_removed_at,created_by,updated_by,created_at,updated_at,revision",
         )
         .eq("workspace_id", WORKSPACE_ID)
         .eq("status", "sent")
         .not("provider_campaign_id", "is", null)
         .or(
           `and(planned_at.gte.${startIso},planned_at.lt.${endIso}),and(delivered_at.gte.${startIso},delivered_at.lt.${endIso})`,
-        )
+        );
+      if (input.connectionId) {
+        query = query.eq("connection_id", input.connectionId);
+      }
+      const { data, error } = await query
         .order("planned_at", { ascending: true })
         .order("id", { ascending: true })
         .range(offset, offset + limit - 1);
       if (error) throw error;
       return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
         id: String(r.id),
+        connectionId: (r.connection_id as string | null) ?? null,
+        connectionOwnershipStatus:
+          (r.connection_ownership_status as "assigned" | "legacy_unassigned" | "ambiguous" | null) ??
+          null,
         campaignName: String(r.campaign_name),
         notificationTitle: (r.notification_title as string | null) ?? null,
         notificationMessage: (r.notification_message as string | null) ?? null,
@@ -239,6 +248,7 @@ export async function loadLocalAutomaticReport(input: {
   period: string;
   timezone: string;
   source: ReportSource;
+  connectionId?: string;
 }): Promise<AutomaticReportResponse> {
   return loadCompleteMonthlyReport(input, {
     async fetchCampaignPage(offset) {
@@ -246,6 +256,7 @@ export async function loadLocalAutomaticReport(input: {
       const all = await localWebpushrCampaigns.list({
         scope: "history",
         timeZone: input.timezone,
+        connectionId: input.connectionId,
       });
       return all.filter((c) => c.status === "sent");
     },

@@ -27,6 +27,7 @@ export function useWebpushrCampaigns(opts: {
   period: string;
   scope: "scheduler" | "history";
   timeZone: string;
+  connectionId?: string | null;
   local?: boolean;
 }) {
   const { supabaseConfigured, user } = useAuthSession();
@@ -36,6 +37,7 @@ export function useWebpushrCampaigns(opts: {
   const queryKey = [
     "webpushr-campaigns",
     identity,
+    opts.connectionId ?? "none",
     opts.scope,
     opts.period,
     opts.timeZone,
@@ -52,6 +54,9 @@ export function useWebpushrCampaigns(opts: {
         period: opts.period,
         timezone: opts.timeZone,
       });
+      if (opts.connectionId) {
+        qs.set("connectionId", opts.connectionId);
+      }
       return readJson<CampaignListResponse>(
         await fetch(`${ENDPOINT}?${qs.toString()}`, {
           signal,
