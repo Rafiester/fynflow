@@ -48,9 +48,8 @@ interface SelectedItemsTableProps {
 }
 
 /**
- * Final Selected Items table:
- * Columns: Item · Qty · Freq · Unit Price · Markup · Subtotal · Actions
- * Supports "Unavailable in Master Pricing" indicator for missing catalog references.
+ * Selected Items table (Phase 10.7.4 + readability refinements).
+ * Columns: Item · Qty · Freq · Unit Price · Markup · Subtotal · Actions.
  */
 export function SelectedItemsTable({
   lines,
@@ -118,7 +117,7 @@ export function SelectedItemsTable({
           <p className="text-[13.5px] font-medium text-foreground">
             No items added yet
           </p>
-          <p className="mt-1 text-[12px] text-muted-foreground">
+          <p className="mt-1 text-[12px] text-text-secondary">
             Click <strong className="font-medium text-foreground">Add Items</strong> to pick services from Master Pricing or create a custom item.
           </p>
         </div>
@@ -342,7 +341,7 @@ export function SelectedItemsTable({
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <IconButton label={`Actions for ${title}`} tooltip="Item actions">
-                              <MoreHorizontal className="size-4 text-muted-foreground" aria-hidden="true" />
+                              <MoreHorizontal className="size-4 text-text-secondary" aria-hidden="true" />
                             </IconButton>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -400,7 +399,7 @@ export function SelectedItemsTable({
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[14px] font-medium text-foreground">
                           {title}
@@ -412,7 +411,7 @@ export function SelectedItemsTable({
                         {isOverridden ? <Badge variant="warning">Modified</Badge> : null}
                       </div>
                       {description ? (
-                        <p className="mt-0.5 text-[12.5px] leading-snug text-text-secondary">
+                        <p className="text-[12.5px] leading-snug text-text-secondary">
                           {description}
                         </p>
                       ) : null}
@@ -420,7 +419,7 @@ export function SelectedItemsTable({
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <IconButton label={`Actions for ${title}`}>
-                          <MoreHorizontal className="size-4 text-muted-foreground" aria-hidden="true" />
+                          <MoreHorizontal className="size-4 text-text-secondary" aria-hidden="true" />
                         </IconButton>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">

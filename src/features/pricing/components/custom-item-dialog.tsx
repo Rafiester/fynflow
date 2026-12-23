@@ -151,7 +151,7 @@ function CustomItemFormContent({
     if (validPrice === null) nextErrors.price = "Enter a valid unit price (IDR).";
     const validQty = Number.parseInt(qtyDraft.replace(/\D/g, ""), 10);
     if (!Number.isFinite(validQty) || validQty < 1) {
-      nextErrors.qty = "Quantity must be at least 1.";
+      nextErrors.qty = "Qty must be ≥ 1.";
     }
     const validMarkup = parseMarkupPctInput(markupDraft);
     if (validMarkup === null) {
@@ -219,6 +219,7 @@ function CustomItemFormContent({
                 setQtyDraft(e.target.value.replace(/\D/g, ""));
                 setErrors((prev) => ({ ...prev, qty: undefined }));
               }}
+              className="text-center tabular-nums"
             />
           </FormField>
 

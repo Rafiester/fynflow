@@ -7,8 +7,13 @@ import {
   classifyBillingBucket,
   computeMarkupAmount,
   defaultFrequencyForBillingBucket,
+  MAX_CUSTOM_MONTHS,
+  MAX_PRICING_QUANTITY,
+  normalizeFrequency,
+  normalizeQuantity,
   parseMarkupPctInput,
   resolveFrequencyRate,
+  toSafeIdr,
   type SelectedPricingLine,
 } from "./website-pricing";
 
@@ -241,6 +246,116 @@ describe("Website Pricing calculation engine (Phase 10.7.4)", () => {
     expect(lines[0]?.frequency).toEqual({ kind: "monthly", months: 6 });
     expect(lines[0]?.overrideUnitPrice).toBe(4_500_000);
     expect(lines[0]?.markupPct).toBe(12.5);
+  });
+
+  it("clamps invalid quantities, frequencies, and unsafe integer amounts safely", () => {
+    expect(normalizeQuantity(undefined)).toBe(1);
+    expect(normalizeQuantity(0)).toBe(1);
+    expect(normalizeQuantity(-3)).toBe(1);
+    expect(normalizeQuantity(Number.NaN)).toBe(1);
+    expect(normalizeQuantity(999_999)).toBe(MAX_PRICING_QUANTITY);
+    expect(normalizeQuantity(2.9)).toBe(2);
+
+    expect(normalizeFrequency({ kind: "monthly", months: 0 })).toEqual({ kind: "monthly", months: 1 });
+    expect(normalizeFrequency({ kind: "monthly", months: -5 })).toEqual({ kind: "monthly", months: 1 });
+    expect(normalizeFrequency({ kind: "monthly", months: Number.NaN })).toEqual({ kind: "monthly", months: 1 });
+    expect(normalizeFrequency({ kind: "monthly", months: 9999 })).toEqual({ kind: "monthly", months: MAX_CUSTOM_MONTHS });
+    expect(normalizeFrequency({ kind: "monthly", months: 3.9 })).toEqual({ kind: "monthly", months: 3 });
+
+    expect(toSafeIdr(-100)).toBe(0);
+    expect(toSafeIdr(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(toSafeIdr(Number.MAX_SAFE_INTEGER * 2)).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it("computes the mixed-duration project scenario accurately with consistent rounding", () => {
+    const summary = calculateWebsitePricing({
+      lines: [
+        {
+          id: "cp",
+          itemKey: "pkg::company-profile",
+          isCustom: true,
+          section: "Custom Item",
+          category: "Custom",
+          name: "Company Profile",
+          billingModel: "One-Time",
+          billingBucket: "one_time",
+          frequency: { kind: "one_time" },
+          masterUnitPrice: 35_000_000,
+          overrideUnitPrice: null,
+          quantity: 1,
+          markupPct: 3,
+        },
+        {
+          id: "maint",
+          itemKey: "maint::std",
+          isCustom: false,
+          section: "Website Maintenance",
+          category: "Maintenance Standard",
+          name: "Maintenance Standard",
+          billingModel: "Monthly",
+          billingBucket: "monthly",
+          frequency: { kind: "monthly", months: 12 },
+          masterUnitPrice: 7_000_000,
+          overrideUnitPrice: null,
+          quantity: 1,
+          markupPct: 3,
+        },
+        {
+          id: "aws",
+          itemKey: "3rd::lightsail",
+          isCustom: false,
+          section: "Website Server Hosting & 3rd Party",
+          category: "AWS Lightsail",
+          name: "AWS Lightsail",
+          billingModel: "Monthly",
+          billingBucket: "monthly",
+          frequency: { kind: "monthly", months: 12 },
+          masterUnitPrice: 809_182,
+          overrideUnitPrice: null,
+          quantity: 1,
+          markupPct: 3,
+        },
+        {
+          id: "domain",
+          itemKey: "3rd::domain",
+          isCustom: false,
+          section: "Website Server Hosting & 3rd Party",
+          category: "Domain",
+          name: "Domain",
+          billingModel: "Yearly",
+          billingBucket: "yearly",
+          frequency: { kind: "yearly" },
+          masterUnitPrice: 350_000,
+          overrideUnitPrice: null,
+          quantity: 1,
+          markupPct: 3,
+        },
+        {
+          id: "fe",
+          itemKey: "mp::fe",
+          isCustom: false,
+          section: "Man Power Pricing",
+          category: "Front End",
+          name: "Front End",
+          billingModel: "Monthly",
+          billingBucket: "monthly",
+          frequency: { kind: "monthly", months: 3 },
+          masterUnitPrice: 12_500_000,
+          overrideUnitPrice: null,
+          quantity: 2,
+          markupPct: 3,
+        },
+      ],
+    });
+
+    expect(summary.totalCost).toBe(204_060_184);
+    expect(summary.totalMarkup).toBe(6_121_806);
+    expect(summary.finalPrice).toBe(210_181_990);
+    expect(
+      summary.buckets.one_time.baseCost +
+        summary.buckets.monthly.baseCost +
+        summary.buckets.yearly.baseCost,
+    ).toBe(summary.totalCost);
   });
 
   it("returns zero totals for an empty Start from Scratch estimate", () => {

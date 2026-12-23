@@ -1,12 +1,3 @@
--- Standalone Object Storage Infrastructure Migration
--- Independent of Webpushr migrations (can be applied cleanly to FynFlow-Live while Webpushr is on HOLD).
--- Forward-only, idempotent with 20261220000800_object_storage_connections.sql:
---   - 20261220000800 uses `CREATE TABLE IF NOT EXISTS public.object_storage_connections`
---     and `CREATE INDEX IF NOT EXISTS idx_object_storage_connections_workspace`,
---     so applying this standalone migration first creates zero duplicate table,
---     constraint, policy, trigger, or index conflicts when Webpushr resumes later.
---   - Intentionally does NOT alter public.webpushr_campaign_assets or public.webpushr_asset_settings.
-
 CREATE TABLE IF NOT EXISTS public.object_storage_connections (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id text NOT NULL DEFAULT 'default',
@@ -37,9 +28,6 @@ CREATE TABLE IF NOT EXISTS public.object_storage_connections (
   UNIQUE (workspace_id, name)
 );
 
--- Server-only table: encrypted credentials must NEVER be exposed directly to anon/authenticated clients.
--- All reads/writes go through Next.js API routes guarded by requireActiveUser() + canConfigureIntegrations()
--- using the server-side Supabase service role key.
 ALTER TABLE public.object_storage_connections ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.object_storage_connections FROM PUBLIC, anon, authenticated;

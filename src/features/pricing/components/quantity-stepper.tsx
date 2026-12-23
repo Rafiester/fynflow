@@ -85,7 +85,7 @@ export function QuantityStepper({
         aria-label={`Decrease quantity for ${label}`}
         disabled={value <= min}
         onClick={handleDecrement}
-        className="flex h-full w-7 shrink-0 cursor-pointer items-center justify-center bg-surface/60 text-foreground/85 transition-colors duration-(--motion-control) hover:bg-hover-surface hover:text-foreground disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-disabled focus-visible:bg-hover-surface focus-visible:outline-none"
+        className="flex h-full w-6 shrink-0 cursor-pointer items-center justify-center bg-surface/60 text-foreground/85 transition-colors duration-(--motion-control) hover:bg-hover-surface hover:text-foreground disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-disabled focus-visible:bg-hover-surface focus-visible:outline-none"
       >
         <Minus className="size-3.5" aria-hidden="true" />
       </button>
@@ -98,13 +98,13 @@ export function QuantityStepper({
         onBlur={handleBlur}
         onChange={handleInputChange}
         onKeyDown={handleKeyDown}
-        className="h-full w-9 min-w-0 border-x border-border bg-transparent text-center text-[13px] font-semibold text-foreground tabular-nums focus:outline-none"
+        className="h-full w-8 min-w-0 border-x border-border bg-transparent text-center text-[13px] font-semibold text-foreground tabular-nums focus:outline-none"
       />
       <button
         type="button"
         aria-label={`Increase quantity for ${label}`}
         onClick={handleIncrement}
-        className="flex h-full w-7 shrink-0 cursor-pointer items-center justify-center bg-surface/60 text-foreground/85 transition-colors duration-(--motion-control) hover:bg-hover-surface hover:text-foreground focus-visible:bg-hover-surface focus-visible:outline-none"
+        className="flex h-full w-6 shrink-0 cursor-pointer items-center justify-center bg-surface/60 text-foreground/85 transition-colors duration-(--motion-control) hover:bg-hover-surface hover:text-foreground focus-visible:bg-hover-surface focus-visible:outline-none"
       >
         <Plus className="size-3.5" aria-hidden="true" />
       </button>

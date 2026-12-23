@@ -13,6 +13,7 @@ export const MARKUP_PRESETS = [0, 3, 5, 10, 15, 20, 30] as const;
 
 export const MAX_MARKUP_PCT = 1000;
 export const MAX_CUSTOM_MONTHS = 120;
+export const MAX_PRICING_QUANTITY = 10_000;
 
 export interface SelectedPricingLine {
   id: string;
@@ -122,11 +123,19 @@ export function defaultFrequencyForBillingBucket(
 }
 
 /**
- * Rounds to nearest integer IDR safely.
+ * Rounds to nearest integer IDR safely, clamping to JS safe integer bounds.
  */
 export function toSafeIdr(value: number): number {
   if (!Number.isFinite(value) || value < 0) return 0;
-  return Math.round(value);
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.round(value));
+}
+
+/**
+ * Clamps quantity to a safe positive integer (minimum 1, max 10,000).
+ */
+export function normalizeQuantity(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value) || value < 1) return 1;
+  return Math.min(MAX_PRICING_QUANTITY, Math.trunc(value));
 }
 
 /**
@@ -159,7 +168,8 @@ export function computeMarkupAmount(modalIdr: number, markupPct: number): number
   const safePct = normalizeMarkupPct(markupPct);
   const bps = Math.round(safePct * 100);
   if (bps === 0 || safeModal === 0) return 0;
-  return Math.round((safeModal * bps) / 10_000);
+  const raw = (safeModal * bps) / 10_000;
+  return Number.isFinite(raw) ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(raw)) : 0;
 }
 
 export function getEffectiveUnitPrice(
@@ -247,7 +257,7 @@ export function resolveFrequencyRate(input: {
         multiplier: 12,
         isConverted: true,
         conversionNote: "Monthly rate × 12 months",
-        unitPeriodCost: unitPrice * 12,
+        unitPeriodCost: toSafeIdr(unitPrice * 12),
       };
     }
     return {
@@ -275,7 +285,7 @@ export function resolveFrequencyRate(input: {
         unitPeriodCost: unitPrice,
       };
     }
-    const proRated = Math.round((unitPrice * months) / 12);
+    const proRated = toSafeIdr((unitPrice * months) / 12);
     return {
       shortLabel,
       periodLabel,
@@ -292,7 +302,7 @@ export function resolveFrequencyRate(input: {
     multiplier: months,
     isConverted: false,
     conversionNote: null,
-    unitPeriodCost: unitPrice * months,
+    unitPeriodCost: toSafeIdr(unitPrice * months),
   };
 }
 
@@ -314,10 +324,7 @@ export function calculateLinePricing(input: {
     input.masterUnitPrice,
     input.overrideUnitPrice,
   );
-  const quantity = Math.max(
-    1,
-    Math.trunc(Number.isFinite(input.quantity) ? input.quantity : 1),
-  );
+  const quantity = normalizeQuantity(input.quantity);
   const frequency = normalizeFrequency(input.frequency);
   const frequencyInfo = resolveFrequencyRate({
     masterBillingBucket: input.masterBillingBucket,
@@ -336,7 +343,7 @@ export function calculateLinePricing(input: {
     baseCost,
     markupPct,
     markupAmount,
-    finalSubtotal: baseCost + markupAmount,
+    finalSubtotal: toSafeIdr(baseCost + markupAmount),
   };
 }
 
@@ -366,7 +373,9 @@ export function addCatalogItemToLines(
   );
   if (existingIdx >= 0) {
     return lines.map((line, idx) =>
-      idx === existingIdx ? { ...line, quantity: line.quantity + 1 } : line,
+      idx === existingIdx
+        ? { ...line, quantity: normalizeQuantity(line.quantity + 1) }
+        : line,
     );
   }
   const billingBucket = classifyBillingBucket(item.billingModel);
@@ -432,15 +441,15 @@ export function calculateWebsitePricing(input: {
     lineResults[line.id] = res;
 
     if (line.isCustom) {
-      customItemsCost += res.baseCost;
+      customItemsCost = toSafeIdr(customItemsCost + res.baseCost);
     } else {
-      catalogItemsCost += res.baseCost;
+      catalogItemsCost = toSafeIdr(catalogItemsCost + res.baseCost);
     }
-    totalMarkup += res.markupAmount;
+    totalMarkup = toSafeIdr(totalMarkup + res.markupAmount);
 
     const bucket = frequencyToBreakdownBucket(res.frequency);
-    bucketCost[bucket] += res.baseCost;
-    bucketMarkup[bucket] += res.markupAmount;
+    bucketCost[bucket] = toSafeIdr(bucketCost[bucket] + res.baseCost);
+    bucketMarkup[bucket] = toSafeIdr(bucketMarkup[bucket] + res.markupAmount);
     bucketCount[bucket] += 1;
   }
 
@@ -452,7 +461,7 @@ export function calculateWebsitePricing(input: {
       label: BUCKET_LABELS[bucket],
       baseCost: cost,
       markupAmount: markup,
-      finalTotal: cost + markup,
+      finalTotal: toSafeIdr(cost + markup),
       itemCount: bucketCount[bucket],
     };
   };
@@ -463,14 +472,14 @@ export function calculateWebsitePricing(input: {
     yearly: makeBucket("yearly"),
   };
 
-  const totalCost = catalogItemsCost + customItemsCost;
+  const totalCost = toSafeIdr(catalogItemsCost + customItemsCost);
 
   return {
     catalogItemsCost,
     customItemsCost,
     totalCost,
     totalMarkup,
-    finalPrice: totalCost + totalMarkup,
+    finalPrice: toSafeIdr(totalCost + totalMarkup),
     itemCount: input.lines.length,
     lineResults,
     buckets,

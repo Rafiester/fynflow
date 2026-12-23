@@ -111,6 +111,47 @@ export function getBucketShortSuffix(bucket: PricingBillingBucket): string {
   return "";
 }
 
+export const MONTHLY_FREQUENCY_PRESETS = [1, 3, 6, 9, 12, 24, 36] as const;
+export const YEARLY_FREQUENCY_PRESETS = [1, 2, 3, 5] as const;
+
+export function getFrequencyPresets(bucket: PricingBillingBucket): readonly number[] {
+  if (bucket === "monthly") return MONTHLY_FREQUENCY_PRESETS;
+  if (bucket === "yearly") return YEARLY_FREQUENCY_PRESETS;
+  return [];
+}
+
+/**
+ * Compact frequency display label for Selected Items table ("1×", "3 mo", "2 yrs").
+ */
+export function formatFrequencyLabel(
+  frequency: number | undefined,
+  bucket: PricingBillingBucket,
+): string {
+  if (bucket === "one_time") return "1×";
+  const safe = frequency && Number.isFinite(frequency) && frequency >= 1 ? Math.trunc(frequency) : 1;
+  if (bucket === "monthly") return `${safe} mo`;
+  return `${safe} ${safe === 1 ? "yr" : "yrs"}`;
+}
+
+/**
+ * Verbose duration label for breakdown & tooltips ("3 months", "2 years", "1×").
+ */
+export function formatFrequencyLong(
+  frequency: number | undefined,
+  bucket: PricingBillingBucket,
+): string {
+  if (bucket === "one_time") return "1×";
+  const safe = frequency && Number.isFinite(frequency) && frequency >= 1 ? Math.trunc(frequency) : 1;
+  if (bucket === "monthly") return `${safe} ${safe === 1 ? "month" : "months"}`;
+  return `${safe} ${safe === 1 ? "year" : "years"}`;
+}
+
+export function getFrequencyUnitLabel(bucket: PricingBillingBucket): string {
+  if (bucket === "monthly") return "months";
+  if (bucket === "yearly") return "years";
+  return "fixed";
+}
+
 /**
  * Compact category navigation label derived from actual Master Pricing section name.
  */

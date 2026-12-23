@@ -32,7 +32,7 @@ interface PricingSummaryProps {
 
 /**
  * Clean read-only financial summary (Phase 10.7.4 — no base package cost, no global markup).
- * Avoids repeating Selected Items Cost & Total Cost when identical.
+ * Displays Final Project Price, Total Cost, Total Markup, and expandable per-item breakdown.
  */
 export function PricingSummary({
   summary,
@@ -157,7 +157,10 @@ export function PricingSummary({
 
               {breakdownOpen ? (
                 <div className="mt-2.5 space-y-3 text-[12px] tabular-nums">
-                  <ul className="divide-y divide-border/60 rounded-panel border border-border bg-card px-2.5">
+                  <ul
+                    className="max-h-64 divide-y divide-border/60 overflow-y-auto rounded-panel border border-border bg-card px-2.5"
+                    data-lenis-prevent
+                  >
                     {lines.map((line) => {
                       const res = summary.lineResults[line.id];
                       if (!res) return null;
@@ -227,6 +230,10 @@ interface MobilePricingSummaryProps {
   isResetDisabled: boolean;
 }
 
+/**
+ * Sticky mobile bottom summary bar + expandable bottom sheet (< lg).
+ * Always surfaces Final Project Price including all item durations and markups.
+ */
 export function MobilePricingSummary({
   open,
   onOpenChange,
@@ -243,8 +250,8 @@ export function MobilePricingSummary({
           <div className="min-w-0">
             {summary.itemCount === 0 ? (
               <>
-                <p className="text-[11px] font-medium text-muted-foreground">
-                  Pricing Summary
+                <p className="text-[11.5px] font-medium text-text-secondary">
+                  Final Project Price
                 </p>
                 <p className="text-[14px] font-medium text-foreground">
                   No items yet
@@ -252,7 +259,7 @@ export function MobilePricingSummary({
               </>
             ) : (
               <>
-                <p className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                <p className="text-[11.5px] font-medium text-text-secondary tabular-nums">
                   Final Project Price · {summary.itemCount}{" "}
                   {summary.itemCount === 1 ? "item" : "items"}
                   {summary.totalMarkup > 0 ? (
@@ -261,7 +268,7 @@ export function MobilePricingSummary({
                     </span>
                   ) : null}
                 </p>
-                <p className="truncate text-[16px] font-semibold text-foreground tabular-nums">
+                <p className="truncate text-[17px] font-semibold text-foreground tabular-nums">
                   {formatCompactIdr(summary.finalPrice)}
                 </p>
               </>

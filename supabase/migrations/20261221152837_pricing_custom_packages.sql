@@ -1,8 +1,3 @@
--- Phase 10.7.4: Reusable Custom Packages for Website Pricing Calculator.
--- Forward-only migration after 20261221000400_master_pricing.sql.
--- NOTE: Do NOT modify or re-run earlier migrations. Verify remote migration
--- timestamp history before applying to production. Do NOT apply to production in this phase.
-
 create table if not exists public.pricing_custom_packages (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null default 'default' check (workspace_id = 'default'),
@@ -86,7 +81,6 @@ using (
   )
 );
 
--- Atomic create/update RPC to prevent partial custom package saves.
 create or replace function public.save_pricing_custom_package(
   p_workspace_id text,
   p_owner_user_id uuid,
