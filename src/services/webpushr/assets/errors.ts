@@ -5,6 +5,8 @@ export type WebpushrAssetErrorCode =
   | "not_found"
   | "conflict"
   | "forbidden"
+  | "checksum_mismatch"
+  | "key_collision"
   | "storage_error";
 
 export class WebpushrAssetError extends Error {

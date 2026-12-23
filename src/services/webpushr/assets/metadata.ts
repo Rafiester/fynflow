@@ -49,6 +49,15 @@ export interface CampaignAssetRecord {
   deletionError: string | null;
   deletionStartedAt: string | null;
   lastReconciledAt: string | null;
+  storageRevision?: string;
+  activeMigrationId?: string | null;
+  retainedSourceProvider?: StorageProvider | null;
+  retainedSourceBucket?: string | null;
+  retainedSourceConnectionId?: string | null;
+  retainedSourceKey?: string | null;
+  retainedSourceExpiresAt?: string | null;
+  retainedSourceMigrationId?: string | null;
+  retainedSourceVerifiedAt?: string | null;
 }
 
 /** Client-safe metadata DTO — never exposes storageKey, publicToken, or filesystem paths. */
@@ -87,7 +96,7 @@ export interface StorageUsageSummary {
 
 const TABLE = "webpushr_campaign_assets";
 const COLUMNS =
-  "id,workspace_id,storage_provider,storage_bucket,storage_connection_id,storage_key,public_token,original_filename,mime_type,width,height,size_bytes,checksum,visibility,created_by,created_at,updated_at,published_at,expires_at,deleted_at,orphaned_at,deletion_state,deletion_error,deletion_started_at,last_reconciled_at";
+  "id,workspace_id,storage_provider,storage_bucket,storage_connection_id,storage_key,public_token,original_filename,mime_type,width,height,size_bytes,checksum,visibility,created_by,created_at,updated_at,published_at,expires_at,deleted_at,orphaned_at,deletion_state,deletion_error,deletion_started_at,last_reconciled_at,storage_revision,active_migration_id,retained_source_provider,retained_source_bucket,retained_source_connection_id,retained_source_key,retained_source_expires_at,retained_source_migration_id,retained_source_verified_at";
 
 type AssetRow = {
   id: string;
@@ -115,6 +124,15 @@ type AssetRow = {
   deletion_error?: string | null;
   deletion_started_at?: string | null;
   last_reconciled_at?: string | null;
+  storage_revision?: string | null;
+  active_migration_id?: string | null;
+  retained_source_provider?: StorageProvider | null;
+  retained_source_bucket?: string | null;
+  retained_source_connection_id?: string | null;
+  retained_source_key?: string | null;
+  retained_source_expires_at?: string | null;
+  retained_source_migration_id?: string | null;
+  retained_source_verified_at?: string | null;
 };
 
 function mapRow(row: AssetRow): CampaignAssetRecord {
@@ -144,6 +162,15 @@ function mapRow(row: AssetRow): CampaignAssetRecord {
     deletionError: row.deletion_error ?? null,
     deletionStartedAt: row.deletion_started_at ?? null,
     lastReconciledAt: row.last_reconciled_at ?? null,
+    storageRevision: row.storage_revision ?? undefined,
+    activeMigrationId: row.active_migration_id ?? null,
+    retainedSourceProvider: row.retained_source_provider ?? null,
+    retainedSourceBucket: row.retained_source_bucket ?? null,
+    retainedSourceConnectionId: row.retained_source_connection_id ?? null,
+    retainedSourceKey: row.retained_source_key ?? null,
+    retainedSourceExpiresAt: row.retained_source_expires_at ?? null,
+    retainedSourceMigrationId: row.retained_source_migration_id ?? null,
+    retainedSourceVerifiedAt: row.retained_source_verified_at ?? null,
   };
 }
 
@@ -364,6 +391,15 @@ export function createLocalAssetMetadataStore(metaRoot?: string) {
           deletionError: null,
           deletionStartedAt: null,
           lastReconciledAt: null,
+          storageRevision: randomUUID(),
+          activeMigrationId: null,
+          retainedSourceProvider: null,
+          retainedSourceBucket: null,
+          retainedSourceConnectionId: null,
+          retainedSourceKey: null,
+          retainedSourceExpiresAt: null,
+          retainedSourceMigrationId: null,
+          retainedSourceVerifiedAt: null,
         };
         return { next: [...records, created], result: created };
       });
@@ -478,6 +514,21 @@ export function createLocalAssetMetadataStore(metaRoot?: string) {
         const next = [...records];
         next[idx] = updated;
         return { next, result: updated };
+      });
+    },
+
+    async mutateById<T>(
+      id: string,
+      fn: (record: CampaignAssetRecord) => { record: CampaignAssetRecord | null; result: T },
+    ): Promise<T | null> {
+      return mutateLocalAll(file, (records) => {
+        const idx = records.findIndex((r) => r.id === id && r.deletedAt === null);
+        if (idx === -1) return { next: records, result: null };
+        const { record, result } = fn(records[idx]!);
+        if (!record) return { next: records, result };
+        const next = [...records];
+        next[idx] = record;
+        return { next, result };
       });
     },
   };

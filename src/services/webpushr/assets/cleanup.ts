@@ -192,6 +192,7 @@ export async function loadManagedAssetsOverview(
     filesystem: { count: 0, bytes: 0 },
     object_storage: { count: 0, bytes: 0 },
   };
+  const byConnection: AssetOverviewStats["byConnection"] = {};
 
   const assets: ManagedAssetItem[] = records.map((record) => {
     const references = refsByAsset.get(record.id) ?? [];
@@ -210,6 +211,14 @@ export async function loadManagedAssetsOverview(
       },
     );
 
+    const isMigrating = Boolean(record.activeMigrationId);
+    const effectiveLifecycle = isMigrating ? "migrating" : evalRes.lifecycleStatus;
+    const effectiveEligible = isMigrating ? false : evalRes.eligibleForCleanup;
+    const effectiveCategory = isMigrating ? null : evalRes.cleanupCategory;
+    const effectiveReason = isMigrating
+      ? "Asset is currently participating in a storage migration or rollback."
+      : evalRes.protectionReason;
+
     const providerKey =
       record.storageProvider === "supabase"
         ? "supabase"
@@ -218,18 +227,42 @@ export async function loadManagedAssetsOverview(
           : "filesystem";
     byProvider[providerKey].count += 1;
     byProvider[providerKey].bytes += record.sizeBytes;
+    if (record.storageProvider === "object_storage" && record.storageConnectionId) {
+      const entry = byConnection[record.storageConnectionId] ?? {
+        count: 0,
+        bytes: 0,
+        retainedCount: 0,
+        retainedBytes: 0,
+      };
+      entry.count += 1;
+      entry.bytes += record.sizeBytes;
+      byConnection[record.storageConnectionId] = entry;
+    }
+    if (record.retainedSourceProvider === "object_storage" && record.retainedSourceConnectionId) {
+      const entry = byConnection[record.retainedSourceConnectionId] ?? {
+        count: 0,
+        bytes: 0,
+        retainedCount: 0,
+        retainedBytes: 0,
+      };
+      entry.retainedCount += 1;
+      entry.retainedBytes += record.sizeBytes;
+      byConnection[record.retainedSourceConnectionId] = entry;
+    }
+
     storageUsedBytes += record.sizeBytes;
     if (
-      evalRes.lifecycleStatus === "protected" ||
-      evalRes.lifecycleStatus === "available" ||
-      evalRes.lifecycleStatus === "deleting"
+      effectiveLifecycle === "protected" ||
+      effectiveLifecycle === "available" ||
+      effectiveLifecycle === "deleting" ||
+      effectiveLifecycle === "migrating"
     ) {
       protectedImages += 1;
     }
-    if (evalRes.lifecycleStatus === "unreferenced") unreferencedImages += 1;
-    if (evalRes.lifecycleStatus === "expired") expiredImages += 1;
-    if (evalRes.lifecycleStatus === "missing_file") missingFiles += 1;
-    if (evalRes.eligibleForCleanup) reclaimableBytes += evalRes.reclaimableBytes;
+    if (effectiveLifecycle === "unreferenced") unreferencedImages += 1;
+    if (effectiveLifecycle === "expired") expiredImages += 1;
+    if (effectiveLifecycle === "missing_file") missingFiles += 1;
+    if (effectiveEligible) reclaimableBytes += evalRes.reclaimableBytes;
 
     return {
       id: record.id,
@@ -255,10 +288,22 @@ export async function loadManagedAssetsOverview(
       references,
       verifiedDeliveredAt: evalRes.verifiedDeliveredAt,
       expiresAt: evalRes.expiresAt,
-      lifecycleStatus: evalRes.lifecycleStatus,
-      eligibleForCleanup: evalRes.eligibleForCleanup,
-      cleanupCategory: evalRes.cleanupCategory,
-      protectionReason: evalRes.protectionReason,
+      lifecycleStatus: effectiveLifecycle,
+      eligibleForCleanup: effectiveEligible,
+      cleanupCategory: effectiveCategory,
+      protectionReason: effectiveReason,
+      activeMigrationId: record.activeMigrationId ?? null,
+      retainedSource:
+        record.retainedSourceProvider && record.retainedSourceKey
+          ? {
+              provider: record.retainedSourceProvider,
+              bucket: record.retainedSourceBucket ?? null,
+              connectionId: record.retainedSourceConnectionId ?? null,
+              expiresAt: record.retainedSourceExpiresAt ?? null,
+              sizeBytes: record.sizeBytes,
+              canRollback: !isMigrating && Boolean(record.retainedSourceMigrationId),
+            }
+          : null,
     };
   });
 
@@ -285,6 +330,7 @@ export async function loadManagedAssetsOverview(
       missingFiles,
       reclaimableBytes,
       byProvider,
+      byConnection,
     },
   };
 }
@@ -553,6 +599,17 @@ export async function executeAssetCleanup(
           nowMs: opts.nowMs ?? Date.now(),
         },
       );
+
+      if (freshRecord.activeMigrationId) {
+        protectedSkipped += 1;
+        outcomes.push({
+          id: freshRecord.id,
+          fileName: freshRecord.originalFilename,
+          outcome: "skipped",
+          reason: "Asset is currently participating in a storage migration or rollback.",
+        });
+        continue;
+      }
 
       if (!freshEval.eligibleForCleanup) {
         protectedSkipped += 1;

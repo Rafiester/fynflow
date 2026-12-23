@@ -38,7 +38,137 @@ export type AssetLifecycleStatus =
   | "expired"
   | "unreferenced"
   | "missing_file"
-  | "deleting";
+  | "deleting"
+  | "migrating";
+
+export type StorageMigrationKind = "migration" | "rollback";
+
+export type StorageMigrationStatus =
+  | "running"
+  | "paused"
+  | "completed"
+  | "completed_with_errors"
+  | "stopped"
+  | "failed";
+
+export type StorageMigrationItemStatus =
+  | "pending"
+  | "processing"
+  | "uploading"
+  | "verifying"
+  | "migrated"
+  | "rolled_back"
+  | "skipped"
+  | "failed";
+
+export interface StorageEndpointRef {
+  provider: StorageProvider;
+  bucket: string | null;
+  connectionId: string | null;
+}
+
+export interface RetainedSourceSummary {
+  totalRetainedCount: number;
+  totalRetainedBytes: number;
+  reclaimableCount: number;
+  reclaimableBytes: number;
+  protectedCount: number;
+  activePeriodCount: number;
+  byProvider: Record<string, { count: number; bytes: number; provider: StorageProvider; connectionId: string | null; bucket: string | null }>;
+}
+
+export interface StorageMigrationSummary {
+  id: string;
+  kind: StorageMigrationKind;
+  sourceProvider: StorageProvider;
+  sourceBucket: string | null;
+  sourceConnectionId: string | null;
+  destinationProvider: StorageProvider;
+  destinationBucket: string | null;
+  destinationConnectionId: string | null;
+  status: StorageMigrationStatus;
+  retentionDays: number;
+  totalAssets: number;
+  completedAssets: number;
+  processingAssets: number;
+  failedAssets: number;
+  skippedAssets: number;
+  pendingAssets: number;
+  transferredBytes: number;
+  totalBytes: number;
+  startedAt: string;
+  updatedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+  canRollback: boolean;
+  rollbackEligibleCount: number;
+}
+
+export interface StorageMigrationItemView {
+  id: string;
+  migrationId: string;
+  assetId: string;
+  fileName: string;
+  status: StorageMigrationItemStatus;
+  sourceProvider: StorageProvider;
+  sourceBucket: string | null;
+  sourceConnectionId: string | null;
+  destinationProvider: StorageProvider;
+  destinationBucket: string | null;
+  destinationConnectionId: string | null;
+  expectedSizeBytes: number;
+  verifiedSizeBytes: number | null;
+  uploadAmbiguous: boolean;
+  sourceRetainedUntil: string | null;
+  sourceCleanedAt: string | null;
+  attempts: number;
+  lastError: string | null;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface StorageMigrationPreflight {
+  source: StorageEndpointRef;
+  destination: StorageEndpointRef;
+  totalManagedAssets: number;
+  eligibleCount: number;
+  transferBytes: number;
+  protectedSkippedCount: number;
+  alreadyOnDestinationCount: number;
+  publishedUrlCount: number;
+  targetVerified: boolean;
+  targetError: string | null;
+  retentionDays: number;
+}
+
+export interface RetainedSourceCleanupPreview {
+  eligibleCount: number;
+  reclaimableBytes: number;
+  protectedSkipped: number;
+  items: {
+    assetId: string;
+    fileName: string;
+    sourceProvider: StorageProvider;
+    sourceBucket: string | null;
+    sourceConnectionId: string | null;
+    sizeBytes: number;
+    expiredAt: string | null;
+  }[];
+}
+
+export interface RetainedSourceCleanupResult {
+  deletedCount: number;
+  reclaimedBytes: number;
+  skippedCount: number;
+  failedCount: number;
+  items: {
+    assetId: string;
+    fileName: string;
+    outcome: "deleted" | "skipped" | "failed";
+    reason?: string;
+    reclaimedBytes?: number;
+  }[];
+}
 
 export type CleanupScope = "all" | "expired" | "orphan" | "selected";
 export type CleanupTrigger = "manual" | "scheduled" | "dry_run";
@@ -77,6 +207,15 @@ export interface ManagedAssetItem {
   eligibleForCleanup: boolean;
   cleanupCategory: "expired" | "orphan" | null;
   protectionReason: string | null;
+  activeMigrationId?: string | null;
+  retainedSource?: {
+    provider: StorageProvider;
+    bucket: string | null;
+    connectionId: string | null;
+    expiresAt: string | null;
+    sizeBytes: number;
+    canRollback: boolean;
+  } | null;
 }
 
 export interface AssetOverviewStats {
@@ -95,6 +234,8 @@ export interface AssetOverviewStats {
     filesystem: { count: number; bytes: number };
     object_storage: { count: number; bytes: number };
   };
+  byConnection: Record<string, { count: number; bytes: number; retainedCount: number; retainedBytes: number }>;
+  retainedCopies?: RetainedSourceSummary;
 }
 
 export interface AssetRetentionSettings {
@@ -193,4 +334,7 @@ export interface AssetManagementResponse {
   health: StorageHealthStatus;
   history: CleanupRunRecord[];
   providers: StorageProviderOptionInfo[];
+  activeMigration?: StorageMigrationSummary | null;
+  migrations?: StorageMigrationSummary[];
+  retainedCopies?: RetainedSourceSummary;
 }

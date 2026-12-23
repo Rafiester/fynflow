@@ -223,7 +223,14 @@ const ReportingStoreContext = createContext<ReportingStoreValue | null>(null);
 type WorkspaceState = "idle" | "loading" | "ready" | "empty-shared" | "new-local" | "error";
 
 function needsReportingWorkspace(pathname: string, hasAuthenticatedAccount: boolean) {
-  if (pathname === "/users" || pathname.startsWith("/tools/")) return false;
+  if (
+    pathname === "/users" ||
+    pathname.startsWith("/tools/") ||
+    pathname === "/integration" ||
+    pathname.startsWith("/integration/")
+  ) {
+    return false;
+  }
   if (hasAuthenticatedAccount) {
     // Connected workspaces load dedicated Klaarin / Management Overview APIs independently;
     // only routes whose primary view renders Master Timeline or Workspace Settings auto-load the full dataset.
@@ -1042,10 +1049,19 @@ export function WorkspaceRouteContent({ children }: { children: React.ReactNode 
           </>}
         </div>
       )}
-      {state === "error" && <div className="my-4 flex items-center justify-between gap-4 rounded-md border border-border bg-surface p-4">
-        <p role="alert" className="text-sm text-error">{workspace.storageError}</p>
-        <Button variant="outline" onClick={() => void workspace.reloadWorkspace()}>Retry</Button>
-      </div>}
+      {state === "error" && (
+        <div className="my-4 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-surface p-4">
+          <div className="space-y-1">
+            <p role="alert" className="text-sm text-error">{workspace.storageError}</p>
+            {workspace.storageError.includes("Recover the browser workspace") && (
+              <p className="text-xs text-muted-foreground">
+                Browser data was preserved untouched. Restore the saved local workspace file and retry. Integration Center and Additional Tools remain accessible independently.
+              </p>
+            )}
+          </div>
+          <Button variant="outline" onClick={() => void workspace.reloadWorkspace()}>Retry</Button>
+        </div>
+      )}
       {hasDataset && <div className="contents" inert={state !== "ready"}>{children}</div>}
       {state === "new-local" && <div className="space-y-4 py-6 text-sm">
         <p>This storage directory contains no workspace. Restore a backup or create an empty workspace.</p>

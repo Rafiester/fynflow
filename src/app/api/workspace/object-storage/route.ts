@@ -166,22 +166,41 @@ async function buildSafeSummaries(isLocal: boolean): Promise<{
   try {
     const { assets } = await loadManagedAssetsOverview({ isLocal });
     for (const a of assets) {
-      if (a.storageProvider !== "object_storage" || !a.storageConnectionId) continue;
-      const entry = usageByConn.get(a.storageConnectionId) ?? {
-        referencedAssets: 0,
-        protectedAssets: 0,
-        managedBytes: 0,
-        usedBy: [],
-      };
-      entry.referencedAssets += 1;
-      entry.managedBytes += a.sizeBytes;
-      if (a.lifecycleStatus === "protected" || a.lifecycleStatus === "available") {
-        entry.protectedAssets += 1;
+      if (a.storageProvider === "object_storage" && a.storageConnectionId) {
+        const entry = usageByConn.get(a.storageConnectionId) ?? {
+          referencedAssets: 0,
+          protectedAssets: 0,
+          managedBytes: 0,
+          usedBy: [],
+        };
+        entry.referencedAssets += 1;
+        entry.managedBytes += a.sizeBytes;
+        if (
+          a.lifecycleStatus === "protected" ||
+          a.lifecycleStatus === "available" ||
+          a.lifecycleStatus === "migrating"
+        ) {
+          entry.protectedAssets += 1;
+        }
+        if (!entry.usedBy.includes("Webpushr Campaigns")) {
+          entry.usedBy.push("Webpushr Campaigns");
+        }
+        usageByConn.set(a.storageConnectionId, entry);
       }
-      if (!entry.usedBy.includes("Webpushr Campaigns")) {
-        entry.usedBy.push("Webpushr Campaigns");
+      if (a.retainedSource?.provider === "object_storage" && a.retainedSource.connectionId) {
+        const retainedEntry = usageByConn.get(a.retainedSource.connectionId) ?? {
+          referencedAssets: 0,
+          protectedAssets: 0,
+          managedBytes: 0,
+          usedBy: [],
+        };
+        retainedEntry.referencedAssets += 1;
+        retainedEntry.protectedAssets += 1;
+        if (!retainedEntry.usedBy.includes("Migration Recovery Copies")) {
+          retainedEntry.usedBy.push("Migration Recovery Copies");
+        }
+        usageByConn.set(a.retainedSource.connectionId, retainedEntry);
       }
-      usageByConn.set(a.storageConnectionId, entry);
     }
   } catch {
     // Missing Webpushr metadata tables must not break listing Object Storage connections.

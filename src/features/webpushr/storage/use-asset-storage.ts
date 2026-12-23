@@ -9,12 +9,19 @@ import type {
   CleanupExecuteResult,
   CleanupPreviewResult,
   CleanupScope,
+  RetainedSourceCleanupPreview,
+  RetainedSourceCleanupResult,
+  StorageEndpointRef,
+  StorageMigrationItemView,
+  StorageMigrationPreflight,
+  StorageMigrationSummary,
   StorageProvider,
   StorageProviderCheckResult,
   StorageReconciliationReport,
 } from "./storage-model";
 
 const ENDPOINT = "/api/workspace/webpushr/assets/management";
+const MIGRATIONS_ENDPOINT = "/api/workspace/webpushr/assets/migrations";
 
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => null);
@@ -207,6 +214,183 @@ export function useAssetStorageManagement(enabled: boolean, local = false) {
     }
   }
 
+  async function preflightMigration(destination: StorageEndpointRef) {
+    setBusy("preflight_migration");
+    try {
+      const data = await readJson<{ preflight: StorageMigrationPreflight }>(
+        await fetch(MIGRATIONS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "preflight", destination }),
+        }),
+      );
+      return { ok: true as const, preflight: data.preflight };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : "Could not inspect migration target.",
+      };
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function startMigration(input: {
+    destination: StorageEndpointRef;
+    switchDefault?: boolean;
+    retentionDays?: number;
+  }) {
+    setBusy("start_migration");
+    try {
+      const data = await readJson<{ batch: StorageMigrationSummary }>(
+        await fetch(MIGRATIONS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "start",
+            destination: input.destination,
+            switchDefault: input.switchDefault ?? true,
+            retentionDays: input.retentionDays ?? 7,
+            confirmMigration: true,
+          }),
+        }),
+      );
+      await queryClient.invalidateQueries({ queryKey });
+      return { ok: true as const, batch: data.batch };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : "Could not start asset migration.",
+      };
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function stepMigration(migrationId: string, maxItems = 5) {
+    const data = await readJson<{
+      batch: StorageMigrationSummary;
+      processedCount: number;
+      items: StorageMigrationItemView[];
+    }>(
+      await fetch(MIGRATIONS_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "step", migrationId, maxItems }),
+      }),
+    );
+    await queryClient.invalidateQueries({ queryKey });
+    await queryClient.invalidateQueries({ queryKey: ["object-storage"] });
+    return data;
+  }
+
+  async function controlMigration(
+    migrationId: string,
+    action: "pause" | "resume" | "retry_failed" | "stop",
+  ) {
+    setBusy(action);
+    try {
+      const data = await readJson<{ batch: StorageMigrationSummary }>(
+        await fetch(MIGRATIONS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, migrationId }),
+        }),
+      );
+      await queryClient.invalidateQueries({ queryKey });
+      return { ok: true as const, batch: data.batch };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : "Could not update migration state.",
+      };
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function getMigrationDetail(migrationId: string) {
+    return readJson<{
+      batch: StorageMigrationSummary;
+      items: StorageMigrationItemView[];
+    }>(
+      await fetch(`${MIGRATIONS_ENDPOINT}?id=${encodeURIComponent(migrationId)}`, {
+        cache: "no-store",
+      }),
+    );
+  }
+
+  async function rollbackMigration(migrationId: string) {
+    setBusy("rollback");
+    try {
+      const data = await readJson<{ batch: StorageMigrationSummary }>(
+        await fetch(MIGRATIONS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "rollback",
+            migrationId,
+            confirmRollback: true,
+          }),
+        }),
+      );
+      await queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey: ["object-storage"] });
+      return { ok: true as const, batch: data.batch };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : "Could not start rollback.",
+      };
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function previewSourceCleanup() {
+    setBusy("preview_source_cleanup");
+    try {
+      const data = await readJson<{ preview: RetainedSourceCleanupPreview }>(
+        await fetch(MIGRATIONS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "preview_source_cleanup" }),
+        }),
+      );
+      return { ok: true as const, preview: data.preview };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : "Could not preview source cleanup.",
+      };
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function cleanupSources() {
+    setBusy("cleanup_sources");
+    try {
+      const data = await readJson<{ result: RetainedSourceCleanupResult }>(
+        await fetch(MIGRATIONS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "cleanup_sources", confirmCleanup: true }),
+        }),
+      );
+      await queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey: ["object-storage"] });
+      return { ok: true as const, result: data.result };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : "Could not clean up retained sources.",
+      };
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return {
     query,
     busy,
@@ -216,5 +400,13 @@ export function useAssetStorageManagement(enabled: boolean, local = false) {
     reconcileStorage,
     testStorage,
     saveProvider,
+    preflightMigration,
+    startMigration,
+    stepMigration,
+    controlMigration,
+    getMigrationDetail,
+    rollbackMigration,
+    previewSourceCleanup,
+    cleanupSources,
   };
 }

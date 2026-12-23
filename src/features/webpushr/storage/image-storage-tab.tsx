@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Eye,
+  FlaskConical,
   ImageIcon,
   Info,
   MoreHorizontal,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   Trash2,
   XCircle,
@@ -41,10 +43,25 @@ import {
   type ImagePreviewTarget,
 } from "../campaigns/campaign-image-preview";
 import { formatBytes } from "../images/image-validation";
-import Link from "next/link";
 import { useObjectStorage } from "@/features/object-storage/use-object-storage";
-import { getObjectStoragePreset } from "@/features/object-storage/model";
 import { AssetDetailsDialog } from "./asset-details-dialog";
+import {
+  MigrationProgressDialog,
+  formatEndpointLabel,
+} from "./migration-progress-dialog";
+import { ProviderSwitchDialog } from "./provider-switch-dialog";
+import {
+  StorageProviderCards,
+  buildProviderCardDescriptors,
+  type StorageProviderCardDescriptor,
+} from "./storage-provider-cards";
+import {
+  buildDemoAssetManagementData,
+  buildDemoMigrationBatch,
+  buildDemoObjectStorageConnections,
+  buildDemoPreflight,
+  recomputeDemoManagementSnapshot,
+} from "./storage-demo-fixtures";
 import {
   RETENTION_PERIOD_OPTIONS,
   type AllowedRetentionDays,
@@ -52,7 +69,10 @@ import {
   type CleanupPreviewResult,
   type CleanupScope,
   type ManagedAssetItem,
-  type StorageProvider,
+  type RetainedSourceCleanupPreview,
+  type StorageMigrationItemView,
+  type StorageMigrationPreflight,
+  type StorageMigrationSummary,
   type StorageProviderCheckResult,
   type StorageReconciliationReport,
 } from "./storage-model";
@@ -64,6 +84,7 @@ type FilterMode =
   | "unreferenced"
   | "expired"
   | "available"
+  | "migrating"
   | "missing_file";
 
 type SortMode = "uploaded_desc" | "size_desc" | "expiry_asc";
@@ -87,6 +108,8 @@ function statusBadgeMeta(status: AssetLifecycleStatus): {
       return { label: "Missing File", variant: "error" };
     case "deleting":
       return { label: "Deleting", variant: "neutral" };
+    case "migrating":
+      return { label: "Migrating", variant: "neutral" };
   }
 }
 
@@ -112,8 +135,14 @@ function estimateShorteningCount(
 }
 
 export function ImageStorageTab({ local = false }: { local?: boolean }) {
+  const isDevEnvironment = process.env.NODE_ENV !== "production";
   const storage = useAssetStorageManagement(true, local);
-  const data = storage.query.data;
+  const [demoMode, setDemoMode] = useState(false);
+  const [demoData, setDemoData] = useState(() => (isDevEnvironment ? buildDemoAssetManagementData() : null));
+  const [demoConnections] = useState(() =>
+    isDevEnvironment ? buildDemoObjectStorageConnections() : [],
+  );
+  const data = demoMode && demoData ? demoData : storage.query.data;
 
   const [toast, setToast] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [search, setSearch] = useState("");
@@ -122,22 +151,45 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Provider selector state
+  // Provider cards & migration state
   const objectStorage = useObjectStorage(local);
   const objectConnections = useMemo(
-    () => (objectStorage.query.data?.connections ?? []).filter((c) => c.enabled),
-    [objectStorage.query.data?.connections],
+    () => (demoMode ? demoConnections : (objectStorage.query.data?.connections ?? [])),
+    [demoMode, demoConnections, objectStorage.query.data?.connections],
   );
-  const [selectedProvider, setSelectedProvider] = useState<StorageProvider>("supabase");
-  const [selectedConnectionId, setSelectedConnectionId] = useState<string>("");
-  const [confirmProviderSwitch, setConfirmProviderSwitch] = useState<StorageProvider | null>(null);
-  const [lastCheckResult, setLastCheckResult] = useState<StorageProviderCheckResult | null>(null);
+  const connectionNameById = useMemo(
+    () => new Map(objectConnections.map((c) => [c.id, c.name])),
+    [objectConnections],
+  );
+  const [usageProviderFilter, setUsageProviderFilter] = useState<string>("all");
+  const [testingKey, setTestingKey] = useState<string | null>(null);
+  const [lastCheckByKey, setLastCheckByKey] = useState<Map<string, StorageProviderCheckResult>>(
+    () => new Map(),
+  );
+  const [switchTarget, setSwitchTarget] = useState<StorageProviderCardDescriptor | null>(null);
+  const [switchPreflight, setSwitchPreflight] = useState<StorageMigrationPreflight | null>(null);
+  const [preflightLoading, setPreflightLoading] = useState(false);
 
-  // Settings form state
-  const [cleanupEnabled, setCleanupEnabled] = useState(false);
-  const [retentionValue, setRetentionValue] = useState<string>("30");
-  const [orphanDays, setOrphanDays] = useState("7");
-  const [cleanupTime, setCleanupTime] = useState("02:00");
+  const [migrationDialogOpen, setMigrationDialogOpen] = useState(false);
+  const [activeBatch, setActiveBatch] = useState<StorageMigrationSummary | null>(null);
+  const [batchItems, setBatchItems] = useState<StorageMigrationItemView[]>([]);
+  const [sourceCleanupPreview, setSourceCleanupPreview] =
+    useState<RetainedSourceCleanupPreview | null>(null);
+  const steppingRef = useRef(false);
+
+  // Settings form state (dirty overrides over server values)
+  const [cleanupEnabledOverride, setCleanupEnabled] = useState<boolean | null>(null);
+  const [retentionValueOverride, setRetentionValue] = useState<string | null>(null);
+  const [orphanDaysOverride, setOrphanDays] = useState<string | null>(null);
+  const [cleanupTimeOverride, setCleanupTime] = useState<string | null>(null);
+  const cleanupEnabled = cleanupEnabledOverride ?? data?.settings.cleanupEnabled ?? false;
+  const retentionValue =
+    retentionValueOverride ??
+    (data?.settings.imageRetentionDays === null
+      ? "never"
+      : String(data?.settings.imageRetentionDays ?? 30));
+  const orphanDays = orphanDaysOverride ?? String(data?.settings.orphanRetentionDays ?? 7);
+  const cleanupTime = cleanupTimeOverride ?? data?.settings.cleanupTime ?? "02:00";
   const [confirmShorten, setConfirmShorten] = useState<{
     eligibleCount: number;
     nextDays: AllowedRetentionDays;
@@ -150,54 +202,229 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
   const [cleanupPreviewIds, setCleanupPreviewIds] = useState<string[] | undefined>(undefined);
   const [reconReport, setReconReport] = useState<StorageReconciliationReport | null>(null);
 
-  useEffect(() => {
-    if (!data?.settings) return;
-    setSelectedProvider(data.settings.storageProvider);
-    setSelectedConnectionId(data.settings.storageConnectionId ?? "");
-    setCleanupEnabled(data.settings.cleanupEnabled);
-    setRetentionValue(
-      data.settings.imageRetentionDays === null
-        ? "never"
-        : String(data.settings.imageRetentionDays),
-    );
-    setOrphanDays(String(data.settings.orphanRetentionDays));
-    setCleanupTime(data.settings.cleanupTime);
-  }, [data?.settings]);
-
-  const notify = (tone: "success" | "danger", text: string) => {
+  const notify = useCallback((tone: "success" | "danger", text: string) => {
     setToast({ tone, text });
     window.setTimeout(() => {
       setToast((curr) => (curr?.text === text ? null : curr));
     }, 4500);
-  };
+  }, []);
+
+  const currentBatch = activeBatch ?? data?.activeMigration ?? null;
+
+  // Bounded client-driven worker stepping (no overlapping calls, stops when paused/unmounted).
+  useEffect(() => {
+    if (!currentBatch || currentBatch.status !== "running") return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled || steppingRef.current) return;
+      if (demoMode) {
+        setBatchItems((prevItems) => {
+          const nextIdx = prevItems.findIndex((i) => i.status === "pending");
+          if (nextIdx === -1) return prevItems;
+          const next = [...prevItems];
+          const item = next[nextIdx]!;
+          const nowIso = new Date().toISOString();
+          const retainedUntil = new Date(Date.now() + 7 * 86_400_000).toISOString();
+          next[nextIdx] = {
+            ...item,
+            status: "migrated",
+            verifiedSizeBytes: item.expectedSizeBytes,
+            sourceRetainedUntil: retainedUntil,
+            attempts: 1,
+            completedAt: nowIso,
+          };
+          const completed = next.filter((i) => i.status === "migrated").length;
+          const pending = next.filter((i) => i.status === "pending").length;
+          const bytes = next
+            .filter((i) => i.status === "migrated")
+            .reduce((s, i) => s + (i.verifiedSizeBytes ?? 0), 0);
+
+          const updatedBatch: StorageMigrationSummary = {
+            ...currentBatch,
+            completedAssets: completed,
+            pendingAssets: pending,
+            transferredBytes: bytes,
+            status: pending === 0 ? "completed" : "running",
+            finishedAt: pending === 0 ? nowIso : null,
+            updatedAt: nowIso,
+            canRollback: pending === 0,
+            rollbackEligibleCount: pending === 0 ? completed : 0,
+          };
+          setActiveBatch(updatedBatch);
+          setDemoData((prevData) => {
+            if (!prevData) return prevData;
+            const nextAssets = prevData.assets.map((a) =>
+              a.id === item.assetId
+                ? {
+                    ...a,
+                    storageProvider: item.destinationProvider,
+                    storageBucket: item.destinationBucket,
+                    storageConnectionId: item.destinationConnectionId,
+                    retainedSource: {
+                      provider: item.sourceProvider,
+                      bucket: item.sourceBucket,
+                      connectionId: item.sourceConnectionId,
+                      expiresAt: retainedUntil,
+                      sizeBytes: item.expectedSizeBytes,
+                      canRollback: true,
+                    },
+                  }
+                : a,
+            );
+            const nextMigrations = (prevData.migrations ?? []).map((m) =>
+              m.id === updatedBatch.id ? updatedBatch : m,
+            );
+            return recomputeDemoManagementSnapshot(
+              prevData,
+              nextAssets,
+              prevData.settings,
+              nextMigrations,
+            );
+          });
+          if (pending === 0) {
+            notify("success", `Simulated migration completed (${completed} verified).`);
+          }
+          return next;
+        });
+        return;
+      }
+      steppingRef.current = true;
+      void storage
+        .stepMigration(currentBatch.id, 5)
+        .then((res) => {
+          if (cancelled) return;
+          setActiveBatch(res.batch);
+          setBatchItems(res.items);
+          if (res.batch.status === "completed") {
+            notify("success", `Migration completed (${res.batch.completedAssets} verified).`);
+          } else if (res.batch.status === "completed_with_errors") {
+            notify("danger", `Migration finished with ${res.batch.failedAssets} failed item(s).`);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            notify("danger", err instanceof Error ? err.message : "Migration step interrupted.");
+          }
+        })
+        .finally(() => {
+          steppingRef.current = false;
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentBatch?.id, currentBatch?.status, currentBatch?.completedAssets, currentBatch?.failedAssets, currentBatch?.skippedAssets, demoMode, notify]);
 
   const assets = useMemo(() => data?.assets ?? [], [data?.assets]);
   const overview = data?.overview;
   const health = data?.health;
   const history = data?.history ?? [];
+  const migrations = data?.migrations ?? [];
+  const retainedCopies = data?.retainedCopies ?? overview?.retainedCopies;
   const providers = useMemo(() => data?.providers ?? [], [data?.providers]);
-  const activeProvider = data?.settings.storageProvider ?? "supabase";
-  const activeConnectionId = data?.settings.storageConnectionId ?? "";
-  const activeConnection = objectConnections.find((c) => c.id === activeConnectionId) ?? null;
-  const selectedProviderInfo = providers.find((p) => p.provider === selectedProvider);
-  const activeProviderInfo = providers.find((p) => p.provider === activeProvider);
-  const providerChanged =
-    selectedProvider !== activeProvider ||
-    (selectedProvider === "object_storage" && selectedConnectionId !== activeConnectionId);
 
-  async function handleTestStorage() {
+  const providerCards = useMemo(
+    () =>
+      buildProviderCardDescriptors({
+        providers,
+        connections: objectConnections,
+        settings: data?.settings,
+        overview,
+        isLocal: local && !demoMode,
+      }),
+    [providers, objectConnections, data?.settings, overview, local, demoMode],
+  );
+  const activeCard = providerCards.find((c) => c.isActive) ?? null;
+
+  const filteredUsage = useMemo(() => {
+    if (!overview) {
+      return { bytes: 0, count: 0, retainedCount: 0, retainedBytes: 0, label: "All Providers" };
+    }
+    if (usageProviderFilter === "all") {
+      return {
+        bytes: overview.storageUsedBytes,
+        count: overview.totalImages,
+        retainedCount: retainedCopies?.totalRetainedCount ?? 0,
+        retainedBytes: retainedCopies?.totalRetainedBytes ?? 0,
+        label: "All Providers",
+      };
+    }
+    if (usageProviderFilter === "supabase") {
+      const supaBucket = providers.find((p) => p.provider === "supabase")?.bucketName ?? "webpushr-campaign-images";
+      const ret = retainedCopies?.byProvider[`supabase:${supaBucket}`];
+      return {
+        bytes: overview.byProvider.supabase.bytes,
+        count: overview.byProvider.supabase.count,
+        retainedCount: ret?.count ?? 0,
+        retainedBytes: ret?.bytes ?? 0,
+        label: "Supabase Storage",
+      };
+    }
+    if (usageProviderFilter === "filesystem") {
+      return {
+        bytes: overview.byProvider.filesystem.bytes,
+        count: overview.byProvider.filesystem.count,
+        retainedCount: 0,
+        retainedBytes: 0,
+        label: "Local Filesystem",
+      };
+    }
+    if (usageProviderFilter.startsWith("object_storage:")) {
+      const connId = usageProviderFilter.slice("object_storage:".length);
+      const stats = overview.byConnection?.[connId];
+      return {
+        bytes: stats?.bytes ?? 0,
+        count: stats?.count ?? 0,
+        retainedCount: stats?.retainedCount ?? 0,
+        retainedBytes: stats?.retainedBytes ?? 0,
+        label: connectionNameById.get(connId) ?? "Object Storage",
+      };
+    }
+    return {
+      bytes: overview.storageUsedBytes,
+      count: overview.totalImages,
+      retainedCount: retainedCopies?.totalRetainedCount ?? 0,
+      retainedBytes: retainedCopies?.totalRetainedBytes ?? 0,
+      label: "All Providers",
+    };
+  }, [overview, usageProviderFilter, retainedCopies, providers, connectionNameById]);
+
+  async function handleTestCard(card: StorageProviderCardDescriptor) {
+    if (demoMode) {
+      const check: StorageProviderCheckResult = {
+        provider: card.endpoint.provider,
+        configured: true,
+        available: true,
+        readVerified: true,
+        writeVerified: true,
+        bucketName: card.bucket,
+        errorMessage: null,
+        checkedAt: new Date().toISOString(),
+      };
+      setLastCheckByKey((prev) => new Map(prev).set(card.key, check));
+      notify("success", `[DEMO] ${card.title}: simulated read & write verified.`);
+      return;
+    }
+    setTestingKey(card.key);
     const res = await storage.testStorage(
-      selectedProvider,
+      card.endpoint.provider,
       true,
-      selectedProvider === "object_storage" ? selectedConnectionId || null : null,
+      card.endpoint.connectionId,
     );
+    setTestingKey(null);
     if (!res.ok) {
       notify("danger", res.error);
       return;
     }
-    setLastCheckResult(res.check);
+    setLastCheckByKey((prev) => {
+      const next = new Map(prev);
+      next.set(card.key, res.check);
+      return next;
+    });
     if (res.check.readVerified && res.check.writeVerified) {
-      notify("success", "Storage read and write access verified.");
+      notify("success", `${card.title}: read and write access verified.`);
     } else if (res.check.readVerified) {
       notify("danger", res.check.errorMessage ?? "Read access verified, but write test failed.");
     } else {
@@ -205,31 +432,217 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
     }
   }
 
-  function handleSaveProviderClick() {
-    if (!providerChanged) return;
-    setConfirmProviderSwitch(selectedProvider);
+  async function handleOpenSwitchDialog(card: StorageProviderCardDescriptor) {
+    setSwitchTarget(card);
+    setSwitchPreflight(null);
+    if (demoMode && demoData) {
+      setSwitchPreflight(buildDemoPreflight(demoData.settings, card.endpoint, demoData.assets));
+      return;
+    }
+    if ((overview?.totalImages ?? 0) === 0) return;
+    setPreflightLoading(true);
+    const res = await storage.preflightMigration(card.endpoint);
+    setPreflightLoading(false);
+    if (res.ok) {
+      setSwitchPreflight(res.preflight);
+    } else {
+      notify("danger", res.error);
+    }
   }
 
-  async function confirmSaveProvider() {
-    if (!confirmProviderSwitch) return;
-    const next = confirmProviderSwitch;
-    const nextConnId = next === "object_storage" ? selectedConnectionId || null : null;
-    setConfirmProviderSwitch(null);
-    const res = await storage.saveProvider(next, nextConnId);
+  async function handleConfirmSwitchOnly() {
+    if (!switchTarget) return;
+    const target = switchTarget;
+    if (demoMode && demoData) {
+      setDemoData({
+        ...demoData,
+        settings: {
+          ...demoData.settings,
+          storageProvider: target.endpoint.provider,
+          storageConnectionId: target.endpoint.connectionId,
+        },
+      });
+      setSwitchTarget(null);
+      notify("success", `[DEMO] New uploads now default to ${target.title}.`);
+      return;
+    }
+    const res = await storage.saveProvider(
+      target.endpoint.provider,
+      target.endpoint.connectionId,
+    );
     if (!res.ok) {
       notify("danger", res.error);
       return;
     }
-    setLastCheckResult(null);
+    setSwitchTarget(null);
+    notify("success", `New uploads now default to ${target.title}. Existing assets preserved.`);
+  }
+
+  async function handleConfirmSwitchAndMigrate() {
+    if (!switchTarget) return;
+    const target = switchTarget;
+    if (demoMode && demoData) {
+      const sim = buildDemoMigrationBatch(demoData.settings, target.endpoint, demoData.assets);
+      setDemoData({
+        ...demoData,
+        settings: {
+          ...demoData.settings,
+          storageProvider: target.endpoint.provider,
+          storageConnectionId: target.endpoint.connectionId,
+        },
+        migrations: [sim.batch, ...(demoData.migrations ?? [])],
+      });
+      setSwitchTarget(null);
+      setActiveBatch(sim.batch);
+      setBatchItems(sim.items);
+      setMigrationDialogOpen(true);
+      notify("success", `[DEMO] Simulated migration started to ${target.title}.`);
+      return;
+    }
+    const res = await storage.startMigration({
+      destination: target.endpoint,
+      switchDefault: true,
+      retentionDays: 7,
+    });
+    if (!res.ok) {
+      notify("danger", res.error);
+      return;
+    }
+    setSwitchTarget(null);
+    setActiveBatch(res.batch);
+    setBatchItems([]);
+    setMigrationDialogOpen(true);
+    notify("success", `Switched default to ${target.title} and started asset migration.`);
+  }
+
+  async function openMigrationDetail(batch: StorageMigrationSummary) {
+    setActiveBatch(batch);
+    setMigrationDialogOpen(true);
+    if (demoMode) return;
+    try {
+      const detail = await storage.getMigrationDetail(batch.id);
+      setActiveBatch(detail.batch);
+      setBatchItems(detail.items);
+    } catch (err) {
+      notify("danger", err instanceof Error ? err.message : "Could not load migration details.");
+    }
+  }
+
+  async function handleMigrationControl(action: "pause" | "resume" | "retry_failed" | "stop") {
+    if (!currentBatch) return;
+    if (demoMode) {
+      const nextStatus =
+        action === "pause"
+          ? "paused"
+          : action === "resume" || action === "retry_failed"
+            ? "running"
+            : "stopped";
+      setActiveBatch((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+      return;
+    }
+    const res = await storage.controlMigration(currentBatch.id, action);
+    if (!res.ok) {
+      notify("danger", res.error);
+      return;
+    }
+    setActiveBatch(res.batch);
+  }
+
+  async function handleRollback(batchId: string) {
+    if (demoMode && demoData) {
+      const targetBatch = (demoData.migrations ?? []).find((m) => m.id === batchId);
+      if (!targetBatch) return;
+      const nowIso = new Date().toISOString();
+      const restoredAssets = demoData.assets.map((a) =>
+        a.retainedSource
+          ? {
+              ...a,
+              storageProvider: a.retainedSource.provider,
+              storageBucket: a.retainedSource.bucket,
+              storageConnectionId: a.retainedSource.connectionId,
+              retainedSource: null,
+            }
+          : a,
+      );
+      const rbBatch: StorageMigrationSummary = {
+        ...targetBatch,
+        id: `demo-rb-${Date.now()}`,
+        kind: "rollback",
+        sourceProvider: targetBatch.destinationProvider,
+        sourceBucket: targetBatch.destinationBucket,
+        sourceConnectionId: targetBatch.destinationConnectionId,
+        destinationProvider: targetBatch.sourceProvider,
+        destinationBucket: targetBatch.sourceBucket,
+        destinationConnectionId: targetBatch.sourceConnectionId,
+        status: "completed",
+        startedAt: nowIso,
+        updatedAt: nowIso,
+        finishedAt: nowIso,
+        canRollback: false,
+        rollbackEligibleCount: 0,
+      };
+      const updatedMigrations = [
+        rbBatch,
+        ...(demoData.migrations ?? []).map((m) =>
+          m.id === batchId ? { ...m, canRollback: false, rollbackEligibleCount: 0 } : m,
+        ),
+      ];
+      setDemoData(
+        recomputeDemoManagementSnapshot(
+          demoData,
+          restoredAssets,
+          {
+            ...demoData.settings,
+            storageProvider: targetBatch.sourceProvider,
+            storageConnectionId: targetBatch.sourceConnectionId,
+          },
+          updatedMigrations,
+        ),
+      );
+      setActiveBatch(rbBatch);
+      setBatchItems([]);
+      setMigrationDialogOpen(true);
+      notify("success", "[DEMO] Simulated rollback completed. Assets restored to original provider.");
+      return;
+    }
+    const res = await storage.rollbackMigration(batchId);
+    if (!res.ok) {
+      notify("danger", res.error);
+      return;
+    }
+    setActiveBatch(res.batch);
+    setBatchItems([]);
+    setMigrationDialogOpen(true);
+    notify("success", "Rollback started. Verifying retained originals before switching back.");
+  }
+
+  async function handleOpenRetainedCleanupPreview() {
+    if (demoMode) {
+      notify("success", "[DEMO] Retained recovery copies are protected during the 7-day window.");
+      return;
+    }
+    const res = await storage.previewSourceCleanup();
+    if (!res.ok) {
+      notify("danger", res.error);
+      return;
+    }
+    setSourceCleanupPreview(res.preview);
+  }
+
+  async function handleConfirmRetainedCleanup() {
+    if (demoMode) {
+      setSourceCleanupPreview(null);
+      return;
+    }
+    setSourceCleanupPreview(null);
+    const res = await storage.cleanupSources();
+    if (!res.ok) {
+      notify("danger", res.error);
+      return;
+    }
     notify(
-      "success",
-      `Storage provider switched to ${
-        next === "supabase"
-          ? "Supabase Storage"
-          : next === "object_storage"
-            ? "Object Storage"
-            : "Local Filesystem"
-      } for new uploads.`,
+      res.result.failedCount > 0 ? "danger" : "success",
+      `Cleaned up ${res.result.deletedCount} retained copy/copies (${formatBytes(res.result.reclaimedBytes)} reclaimed). ${res.result.skippedCount} skipped${res.result.failedCount > 0 ? `, ${res.result.failedCount} failed` : ""}.`,
     );
   }
 
@@ -256,7 +669,11 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
   const currentPage = Math.min(page, totalPages);
   const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  const usagePercent = overview?.usagePercent ?? 0;
+  const quotaBytes = overview?.storageLimitBytes ?? 0;
+  const usagePercent =
+    quotaBytes > 0
+      ? Math.min(100, Math.round((filteredUsage.bytes / quotaBytes) * 10000) / 100)
+      : 0;
   const barColor =
     usagePercent >= 90
       ? "bg-status-danger-icon"
@@ -277,6 +694,10 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
       return;
     }
     setConfirmShorten(null);
+    setCleanupEnabled(null);
+    setRetentionValue(null);
+    setOrphanDays(null);
+    setCleanupTime(null);
     notify("success", "Retention preferences saved.");
   }
 
@@ -355,185 +776,103 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
         </SectionMessage>
       ) : null}
 
-      {/* Storage Provider Selection */}
+      {/* Storage Provider Management Cards */}
       <Card>
-        <CardHeader className="flex-row items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-          <CardTitle className="text-sm font-semibold">Storage Provider</CardTitle>
-          <Badge variant={activeProviderInfo?.available ? "success" : "warning"}>
-            {activeProviderInfo?.available ? "Available" : "Unavailable"}
-          </Badge>
-        </CardHeader>
-        <CardContent className="space-y-3.5 p-4 text-xs">
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-12">
-            <div className="space-y-1 sm:col-span-6">
-              <label htmlFor="storage-provider-select" className="block font-medium text-foreground">
-                Active Storage for New Uploads
-              </label>
-              <NativeSelect
-                id="storage-provider-select"
-                value={selectedProvider}
-                disabled={Boolean(storage.busy)}
-                onChange={(e) => {
-                  setLastCheckResult(null);
-                  setSelectedProvider(e.target.value as StorageProvider);
-                }}
-              >
-                {providers.length > 0 ? (
-                  providers.map((opt) => (
-                    <option key={opt.provider} value={opt.provider} disabled={!opt.available}>
-                      {opt.label}
-                      {!opt.available ? " (Unavailable)" : ""}
-                    </option>
-                  ))
-                ) : (
-                  <>
-                    <option value="supabase">Supabase Storage</option>
-                    <option value="filesystem">Local Filesystem</option>
-                  </>
-                )}
-              </NativeSelect>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:col-span-6 sm:justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={
-                  Boolean(storage.busy) ||
-                  (selectedProvider === "object_storage" && !selectedConnectionId)
-                }
-                onClick={() => void handleTestStorage()}
-              >
-                {storage.busy === "test_storage" ? "Testing…" : "Test Storage"}
-              </Button>
-              <Button
-                size="sm"
-                disabled={
-                  Boolean(storage.busy) ||
-                  !providerChanged ||
-                  selectedProviderInfo?.available === false ||
-                  (selectedProvider === "object_storage" && !selectedConnectionId)
-                }
-                onClick={handleSaveProviderClick}
-              >
-                {storage.busy === "save_provider" ? "Saving…" : "Save Provider"}
-              </Button>
-            </div>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-sm font-semibold">Storage Provider</CardTitle>
+            {demoMode ? <Badge variant="warning">DEMO DATA</Badge> : null}
           </div>
-
-          {selectedProvider === "object_storage" ? (
-            <div className="space-y-1.5 rounded-panel border border-border bg-muted/20 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="storage-connection-select" className="font-medium text-foreground">
-                  Storage Connection
-                </label>
-                <Link
-                  href="/integration#object-storage"
-                  className="text-[11px] font-medium text-link hover:underline"
-                >
-                  Manage Storage Connections
-                </Link>
-              </div>
-              {objectConnections.length > 0 ? (
-                <NativeSelect
-                  id="storage-connection-select"
-                  value={selectedConnectionId}
-                  disabled={Boolean(storage.busy)}
-                  onChange={(e) => {
-                    setLastCheckResult(null);
-                    setSelectedConnectionId(e.target.value);
+          <div className="flex flex-wrap items-center gap-2">
+            {isDevEnvironment ? (
+              demoMode ? (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => {
+                    setDemoMode(false);
+                    setActiveBatch(null);
+                    setBatchItems([]);
+                    setLastCheckByKey(new Map());
                   }}
                 >
-                  <option value="">Select a connection…</option>
-                  {objectConnections.map((conn) => (
-                    <option key={conn.id} value={conn.id}>
-                      {conn.name} ({getObjectStoragePreset(conn.provider).shortLabel} · {conn.bucket})
-                    </option>
-                  ))}
-                </NativeSelect>
+                  Exit Demo
+                </Button>
               ) : (
-                <p className="text-[11px] text-muted-foreground">
-                  Add an object storage connection in Integration Center to use this provider.
-                </p>
-              )}
-            </div>
-          ) : null}
-
-          <dl className="grid grid-cols-2 gap-3 rounded-panel border border-border bg-muted/25 p-3 sm:grid-cols-4">
-            <div>
-              <dt className="text-[11px] text-muted-foreground">Active Provider</dt>
-              <dd className="mt-0.5 font-medium text-foreground">
-                {activeProvider === "supabase"
-                  ? "Supabase Storage"
-                  : activeProvider === "object_storage"
-                    ? activeConnection?.name ?? "Object Storage"
-                    : "Local Filesystem"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] text-muted-foreground">Bucket</dt>
-              <dd className="mt-0.5 truncate font-medium text-foreground">
-                {activeProvider === "supabase"
-                  ? activeProviderInfo?.bucketName ?? "webpushr-campaign-images"
-                  : activeProvider === "object_storage"
-                    ? activeConnection?.bucket ?? "—"
-                    : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] text-muted-foreground">Application Quota</dt>
-              <dd className="mt-0.5 font-medium text-foreground tabular-nums">
-                {formatBytes(overview?.storageLimitBytes ?? 0)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] text-muted-foreground">Last Checked</dt>
-              <dd className="mt-0.5 font-medium text-foreground tabular-nums" suppressHydrationWarning>
-                {data?.settings.lastStorageCheckAt
-                  ? formatTimestampJakarta(data.settings.lastStorageCheckAt)
-                  : "Never"}
-              </dd>
-            </div>
-          </dl>
-
-          {selectedProviderInfo && !selectedProviderInfo.available && selectedProviderInfo.reason ? (
-            <p className="text-[11px] text-status-warning-foreground">
-              {selectedProviderInfo.reason}
-            </p>
-          ) : null}
-
-          {lastCheckResult ? (
-            <p
-              className={cn(
-                "text-[11px]",
-                lastCheckResult.readVerified && lastCheckResult.writeVerified
-                  ? "text-status-success-foreground"
-                  : lastCheckResult.readVerified
-                    ? "text-status-warning-foreground"
-                    : "text-status-danger-foreground",
-              )}
-            >
-              Read access: {lastCheckResult.readVerified ? "Verified" : "Failed"} · Write access:{" "}
-              {lastCheckResult.writeVerified ? "Verified" : "Failed"}
-              {lastCheckResult.errorMessage ? ` — ${lastCheckResult.errorMessage}` : ""}
-            </p>
-          ) : null}
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => {
+                    setDemoData(buildDemoAssetManagementData());
+                    setDemoMode(true);
+                    setLastCheckByKey(new Map());
+                  }}
+                >
+                  <FlaskConical className="size-3.5" aria-hidden="true" />
+                  <span>Preview Demo Data</span>
+                </Button>
+              )
+            ) : null}
+            {currentBatch && (currentBatch.status === "running" || currentBatch.status === "paused") ? (
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => void openMigrationDetail(currentBatch)}
+              >
+                {currentBatch.status === "running" ? "View Active Migration" : "Resume Migration"}
+              </Button>
+            ) : null}
+            <Badge variant={activeCard?.available ? "success" : "warning"}>
+              {activeCard?.title ?? "Unconfigured"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4">
+          <StorageProviderCards
+            cards={providerCards}
+            busyKey={storage.busy}
+            testingKey={testingKey}
+            lastCheckByKey={lastCheckByKey}
+            disabled={Boolean(storage.busy && storage.busy !== "test_storage")}
+            onTest={(card) => void handleTestCard(card)}
+            onSwitch={(card) => void handleOpenSwitchDialog(card)}
+          />
         </CardContent>
       </Card>
 
       {/* Single Compact Storage Overview Card */}
       <Card>
-        <CardHeader className="flex-row items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
           <CardTitle className="text-sm font-semibold">Storage Usage</CardTitle>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            Application quota (separate from physical disk)
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <NativeSelect
+              aria-label="Filter storage usage by provider"
+              value={usageProviderFilter}
+              onChange={(e) => setUsageProviderFilter(e.target.value)}
+              className="h-7 w-48 text-[11px]"
+            >
+              <option value="all">All Providers</option>
+              <option value="supabase">Supabase Storage</option>
+              {objectConnections.map((conn) => (
+                <option key={conn.id} value={`object_storage:${conn.id}`}>
+                  {conn.name}
+                </option>
+              ))}
+              {(local && !demoMode) || (overview?.byProvider.filesystem.count ?? 0) > 0 ? (
+                <option value="filesystem">Local Filesystem</option>
+              ) : null}
+            </NativeSelect>
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              App quota (separate from provider capacity)
+            </span>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4 p-4">
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
               <span className="font-medium text-foreground">
-                {formatBytes(overview?.storageUsedBytes ?? 0)} of{" "}
-                {formatBytes(overview?.storageLimitBytes ?? 0)} used
+                {formatBytes(filteredUsage.bytes)} of{" "}
+                {formatBytes(quotaBytes)} managed ({filteredUsage.label})
               </span>
               <span
                 className={cn(
@@ -571,9 +910,9 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-muted-foreground">Total Images</dt>
+              <dt className="text-[11px] text-muted-foreground">Managed Images</dt>
               <dd className="mt-0.5 font-semibold text-foreground tabular-nums">
-                {overview?.totalImages ?? 0}
+                {filteredUsage.count}
               </dd>
             </div>
             <div>
@@ -608,22 +947,30 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
             </div>
           </dl>
 
-          {overview &&
-          overview.byProvider.supabase.count > 0 &&
-          overview.byProvider.filesystem.count > 0 ? (
-            <div className="flex flex-wrap items-center gap-4 border-t border-border pt-2.5 text-[11px] text-muted-foreground tabular-nums">
-              <span>
-                Supabase Storage:{" "}
-                <strong className="font-medium text-foreground">
-                  {overview.byProvider.supabase.count} images ({formatBytes(overview.byProvider.supabase.bytes)})
-                </strong>
-              </span>
-              <span>
-                Local Filesystem:{" "}
-                <strong className="font-medium text-foreground">
-                  {overview.byProvider.filesystem.count} images ({formatBytes(overview.byProvider.filesystem.bytes)})
-                </strong>
-              </span>
+          {(retainedCopies?.totalRetainedCount ?? 0) > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-border bg-muted/25 px-3 py-2 text-[11px] tabular-nums">
+              <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
+                <span>
+                  Retained migration copies:{" "}
+                  <strong className="font-semibold text-foreground">
+                    {retainedCopies?.totalRetainedCount} ({formatBytes(retainedCopies?.totalRetainedBytes ?? 0)})
+                  </strong>
+                </span>
+                <span>
+                  Reclaimable after recovery:{" "}
+                  <strong className="font-semibold text-foreground">
+                    {retainedCopies?.reclaimableCount ?? 0} ({formatBytes(retainedCopies?.reclaimableBytes ?? 0)})
+                  </strong>
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={Boolean(storage.busy)}
+                onClick={() => void handleOpenRetainedCleanupPreview()}
+              >
+                Clean Up Retained Copies
+              </Button>
             </div>
           ) : null}
         </CardContent>
@@ -798,6 +1145,7 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
               <option value="unreferenced">Unreferenced</option>
               <option value="expired">Expired</option>
               <option value="available">Available</option>
+              <option value="migrating">Migrating</option>
               <option value="missing_file">Missing File</option>
             </NativeSelect>
             <NativeSelect
@@ -899,6 +1247,7 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
                 </th>
                 <th className="w-20 px-2 py-2">Image</th>
                 <th className="px-2 py-2">Filename</th>
+                <th className="px-2 py-2">Provider</th>
                 <th className="px-2 py-2">Dimensions</th>
                 <th className="px-2 py-2">Size</th>
                 <th className="px-2 py-2">Campaigns</th>
@@ -913,7 +1262,7 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
             <tbody className="divide-y divide-border/70">
               {pageItems.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={11} className="px-4 py-10 text-center text-muted-foreground">
                     <ImageIcon className="mx-auto mb-2 size-5 opacity-60" aria-hidden="true" />
                     <p>{storage.query.isPending ? "Loading images…" : "No images match the current filter."}</p>
                   </td>
@@ -962,6 +1311,24 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
                       </td>
                       <td className="max-w-[200px] truncate px-2 py-2 font-medium text-foreground" title={asset.fileName}>
                         {asset.fileName}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <span>
+                            {formatEndpointLabel(
+                              asset.storageProvider,
+                              asset.storageBucket,
+                              asset.storageConnectionId
+                                ? connectionNameById.get(asset.storageConnectionId)
+                                : null,
+                            )}
+                          </span>
+                          {asset.retainedSource ? (
+                            <Badge variant="neutral" className="text-[10px]">
+                              +copy
+                            </Badge>
+                          ) : null}
+                        </span>
                       </td>
                       <td className="whitespace-nowrap px-2 py-2 tabular-nums text-muted-foreground">
                         {asset.width} × {asset.height}
@@ -1058,6 +1425,102 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
         ) : null}
       </Card>
 
+      {/* Migration History */}
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-border px-4 py-2.5">
+          <CardTitle className="text-sm font-semibold">Migration History</CardTitle>
+        </CardHeader>
+        <TableViewport label="Storage migration history">
+          <table className="w-full min-w-[740px] border-collapse text-left text-xs">
+            <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2">Date</th>
+                <th className="px-2 py-2">Type</th>
+                <th className="px-2 py-2">Route</th>
+                <th className="px-2 py-2">Status</th>
+                <th className="px-2 py-2">Progress</th>
+                <th className="px-2 py-2">Transferred</th>
+                <th className="px-2 py-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/70">
+              {migrations.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
+                    No storage migrations recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                migrations.map((m) => (
+                  <tr key={m.id}>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums text-foreground" suppressHydrationWarning>
+                      {formatTimestampJakarta(m.startedAt)}
+                    </td>
+                    <td className="px-2 py-2 capitalize text-muted-foreground">{m.kind}</td>
+                    <td className="max-w-[220px] truncate px-2 py-2 text-foreground">
+                      {formatEndpointLabel(
+                        m.sourceProvider,
+                        m.sourceBucket,
+                        m.sourceConnectionId ? connectionNameById.get(m.sourceConnectionId) : null,
+                      )}{" "}
+                      →{" "}
+                      {formatEndpointLabel(
+                        m.destinationProvider,
+                        m.destinationBucket,
+                        m.destinationConnectionId ? connectionNameById.get(m.destinationConnectionId) : null,
+                      )}
+                    </td>
+                    <td className="px-2 py-2">
+                      <Badge
+                        variant={
+                          m.status === "completed"
+                            ? "success"
+                            : m.status === "completed_with_errors" || m.status === "failed"
+                              ? "error"
+                              : m.status === "running"
+                                ? "info"
+                                : "neutral"
+                        }
+                        className="capitalize"
+                      >
+                        {m.status.replace(/_/g, " ")}
+                      </Badge>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 tabular-nums">
+                      {m.completedAssets}/{m.totalAssets}
+                      {m.failedAssets > 0 ? (
+                        <span className="text-status-danger-foreground"> ({m.failedAssets} failed)</span>
+                      ) : null}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 tabular-nums">
+                      {formatBytes(m.transferredBytes)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <Button variant="ghost" size="xs" onClick={() => void openMigrationDetail(m)}>
+                          Details
+                        </Button>
+                        {m.canRollback ? (
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            disabled={Boolean(storage.busy)}
+                            onClick={() => void handleRollback(m.id)}
+                          >
+                            <RotateCcw className="size-3" aria-hidden="true" />
+                            <span>Rollback</span>
+                          </Button>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </TableViewport>
+      </Card>
+
       {/* Cleanup History (max 20 records) */}
       <Card className="overflow-hidden">
         <CardHeader className="border-b border-border px-4 py-2.5">
@@ -1138,25 +1601,111 @@ export function ImageStorageTab({ local = false }: { local?: boolean }) {
         }}
       />
 
-      {/* Provider Switch Confirmation */}
+      {/* Provider Switch Confirmation & Migration Choice */}
+      <ProviderSwitchDialog
+        key={switchTarget?.key ?? "none"}
+        open={switchTarget !== null}
+        targetCard={switchTarget}
+        sourceLabel={activeCard?.title ?? "Current Provider"}
+        totalExistingAssets={overview?.totalImages ?? 0}
+        preflight={switchPreflight}
+        preflightLoading={preflightLoading}
+        busy={storage.busy === "save_provider" || storage.busy === "start_migration"}
+        onOpenChange={(o) => !o && setSwitchTarget(null)}
+        onConfirmSwitchOnly={() => void handleConfirmSwitchOnly()}
+        onConfirmSwitchAndMigrate={() => void handleConfirmSwitchAndMigrate()}
+      />
+
+      {/* Persistent Migration Progress Dialog */}
+      <MigrationProgressDialog
+        open={migrationDialogOpen}
+        batch={currentBatch}
+        items={batchItems}
+        sourceLabel={
+          currentBatch
+            ? formatEndpointLabel(
+                currentBatch.sourceProvider,
+                currentBatch.sourceBucket,
+                currentBatch.sourceConnectionId
+                  ? connectionNameById.get(currentBatch.sourceConnectionId)
+                  : null,
+              )
+            : ""
+        }
+        destinationLabel={
+          currentBatch
+            ? formatEndpointLabel(
+                currentBatch.destinationProvider,
+                currentBatch.destinationBucket,
+                currentBatch.destinationConnectionId
+                  ? connectionNameById.get(currentBatch.destinationConnectionId)
+                  : null,
+              )
+            : ""
+        }
+        busy={storage.busy}
+        onOpenChange={setMigrationDialogOpen}
+        onPause={() => void handleMigrationControl("pause")}
+        onResume={() => void handleMigrationControl("resume")}
+        onRetryFailed={() => void handleMigrationControl("retry_failed")}
+        onStop={() => void handleMigrationControl("stop")}
+        onRollback={() => currentBatch && void handleRollback(currentBatch.id)}
+        onRefreshDetails={() => currentBatch && void openMigrationDetail(currentBatch)}
+      />
+
+      {/* Retained Source Cleanup Dry-Run Confirmation */}
       <Dialog
-        open={confirmProviderSwitch !== null}
-        onOpenChange={(o) => !o && setConfirmProviderSwitch(null)}
+        open={sourceCleanupPreview !== null}
+        onOpenChange={(o) => !o && setSourceCleanupPreview(null)}
       >
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Switch storage provider?</DialogTitle>
+            <DialogTitle>
+              {sourceCleanupPreview?.eligibleCount
+                ? "Clean up retained migration copies?"
+                : "No retained copies eligible"}
+            </DialogTitle>
             <DialogDescription>
-              Changing the storage provider only affects new uploads. Existing images will remain in their original storage.
+              Copies within the recovery period, linked to active campaigns, or serving published URLs remain protected.
             </DialogDescription>
           </DialogHeader>
+          {sourceCleanupPreview ? (
+            <dl className="grid grid-cols-3 gap-2 rounded-panel border border-border bg-muted/30 p-3 text-xs tabular-nums">
+              <div>
+                <dt className="text-[11px] text-muted-foreground">Eligible</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
+                  {sourceCleanupPreview.eligibleCount}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-muted-foreground">Reclaimable</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
+                  {formatBytes(sourceCleanupPreview.reclaimableBytes)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-muted-foreground">Protected</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
+                  {sourceCleanupPreview.protectedSkipped}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setConfirmProviderSwitch(null)}>
-              Cancel
+            <Button variant="outline" size="sm" onClick={() => setSourceCleanupPreview(null)}>
+              Close
             </Button>
-            <Button size="sm" onClick={() => void confirmSaveProvider()}>
-              Confirm Switch
-            </Button>
+            {sourceCleanupPreview && sourceCleanupPreview.eligibleCount > 0 ? (
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={Boolean(storage.busy)}
+                onClick={() => void handleConfirmRetainedCleanup()}
+              >
+                Delete {sourceCleanupPreview.eligibleCount} Retained Cop
+                {sourceCleanupPreview.eligibleCount === 1 ? "y" : "ies"}
+              </Button>
+            ) : null}
           </DialogFooter>
         </DialogContent>
       </Dialog>

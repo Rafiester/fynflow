@@ -73,4 +73,14 @@ Referensi resmi: https://docs.altare.gg/u3/sdks · https://docs.altare.gg/u3/loc
    - Provider: **Altare U3** · Location: sesuai bucket (`Asia` / `Europe` / `United States`)
    - Isi **Bucket Name**, optional **Object Prefix** (mis. `fynflow`), **Access Key ID**, dan **Secret Access Key**.
 4. Jalankan **Test Connection** (pastikan ke-6 stage: *Connection, Authentication, Bucket Access, Read, Write, Delete* lulus) lalu **Save Connection**.
-5. Jika ingin memakai Altare U3 untuk upload Webpushr baru: buka **`/integration#webpushr` → Image Storage → Storage Provider: Object Storage → pilih koneksi → Test Storage → Save Provider**.
+5. Jika ingin memakai Altare U3 untuk upload Webpushr baru: buka **`/integration#webpushr` → Image Storage → Storage Provider** → pilih kartu koneksi → **Test Storage** → **Switch Storage** (*Switch Only* atau *Switch & Migrate* dengan verifikasi SHA-256 & retensi recovery 7 hari; lihat migrasi pending `20261223000100_webpushr_storage_migrations.sql`).
+
+---
+
+## 6. Storage Provider Switching & Bidirectional Migration (Phase 9.3.5)
+
+- **UI Kartu Dinamis (`storage-provider-cards.tsx`):** Menampilkan **Supabase Storage**, seluruh koneksi Object Storage aktif secara dinamis (termasuk Altare U3, AWS S3, Cloudflare R2, MinIO, Custom S3), dan **Local Filesystem** (mode dev / jika masih menyimpan aset), lengkap dengan status, bucket, application quota (terpisah dari kapasitas fisik provider), usage terkelola, jumlah gambar, verifikasi terakhir, **Test Storage**, dan **Switch Storage**.
+- **Mode Switch:** `Switch Only` (default upload baru saja, aset lama tetap di provider asal), `Switch & Migrate` (preflight + konfirmasi eksplisit + migrasi resumable terverifikasi SHA-256 independen tanpa recompression & tanpa mengandalkan ETag saja), atau konfirmasi ringkas bila 0 aset.
+- **Integritas & URL Publik:** Migrasi mempertahankan `id`, `public_token`, `visibility`, `published_at`, kampanye, approval, dan retention anchor. URL publik `/api/webpushr/images/[publicToken]` tetap valid tanpa perubahan konten atau reapproval. Upload ambigu selalu direkonsiliasi (`exists` + SHA-256) sebelum retry; tabrakan key tak terkait ditolak.
+- **Recovery 7 Hari, Rollback & Anti-Orphan:** Salinan sumber asli dipertahankan default 7 hari (`retained_source_*`), mendukung rollback terverifikasi, melindungi aset migrasi dari retention cleanup, **memblokir migrasi berulang selama salinan recovery belum dibersihkan/di-rollback**, serta mencegah disconnect/delete koneksi yang masih dipakai aset aktif, migrasi, atau salinan recovery. Cleanup sumber membutuhkan dry-run preview & konfirmasi Admin, serta re-verifikasi destinasi sebelum menghapus sumber.
+- **Migrasi DB:** `supabase/migrations/20261223000100_webpushr_storage_migrations.sql` *(Applied di `FynFlow-Live` `kwrwfwuferdjcpjusasr` pada Phase 9.3.7; `39/39` aligned)*.

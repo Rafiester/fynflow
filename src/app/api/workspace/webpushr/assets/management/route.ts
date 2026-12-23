@@ -16,6 +16,14 @@ import {
   getStorageAdapter,
 } from "@/services/webpushr/assets/providers";
 import {
+  computeRetainedSourceSummary,
+  listStorageMigrations,
+} from "@/services/webpushr/assets/migration";
+import {
+  createLocalAssetMetadataStore,
+  listHostedActiveAssets,
+} from "@/services/webpushr/assets/metadata";
+import {
   checkStorageAndSchedulerHealth,
   listCleanupHistory,
   recordStorageHealthCheckResult,
@@ -117,7 +125,25 @@ export async function GET(request: NextRequest) {
     ]);
     const health = await checkStorageAndSchedulerHealth(settings, opts);
     const providers = getProviderAvailability(opts);
-    return jsonResponse({ overview, assets, settings, health, history, providers });
+    const [{ activeMigration, migrations }, rawAssets] = await Promise.all([
+      listStorageMigrations(opts).catch(() => ({ activeMigration: null, migrations: [] })),
+      (opts.isLocal
+        ? createLocalAssetMetadataStore().listActive()
+        : listHostedActiveAssets()
+      ).catch(() => []),
+    ]);
+    const retainedCopies = await computeRetainedSourceSummary(rawAssets, opts).catch(() => undefined);
+    return jsonResponse({
+      overview: { ...overview, ...(retainedCopies ? { retainedCopies } : {}) },
+      assets,
+      settings,
+      health,
+      history,
+      providers,
+      activeMigration,
+      migrations,
+      ...(retainedCopies ? { retainedCopies } : {}),
+    });
   } catch (error) {
     const safe = publicWebpushrAssetError(error);
     return jsonResponse({ error: safe.message, code: safe.code }, safe.status);

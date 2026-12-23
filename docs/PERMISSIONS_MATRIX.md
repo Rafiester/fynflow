@@ -82,6 +82,9 @@ FynFlow memiliki tiga peran otoritatif di `public.app_role` (`public.user_profil
 | **Image Storage Management, Retention, Cleanup & Check Storage (`GET/PUT/POST /api/workspace/webpushr/assets/management`, `DELETE .../assets/[assetId]`)** | UI | Allow | Deny (tab disembunyikan) | Deny (tab disembunyikan) | `canConfigureIntegrations()` di `webpushr-integration.tsx` |
 | | Server | Allow | Deny (`403`) | Deny (`403`) | `canConfigureIntegrations(role)` + Origin check + eligibility guard |
 | | DB | Server-only | Server-only | Server-only | `webpushr_asset_settings` & `webpushr_asset_cleanup_runs` (`service_role` only) |
+| **Storage Provider Switching, Asset Migration, Rollback & Retained Source Cleanup (`GET/POST /api/workspace/webpushr/assets/migrations`)** | UI | Allow | Deny (tab disembunyikan) | Deny (tab disembunyikan) | `storage-provider-cards.tsx`, `provider-switch-dialog.tsx`, `migration-progress-dialog.tsx` |
+| | Server | Allow | Deny (`403`) | Deny (`403`) | `canConfigureIntegrations(role)` + Origin check + CAS revision & SHA-256 verification |
+| | DB | Server-only | Server-only | Server-only | `webpushr_storage_migrations` & `webpushr_storage_migration_items` (`service_role` only) |
 | **Trigger Cron Cleanup Gambar Webpushr (`POST /api/cron/webpushr-asset-cleanup`)** | Server | Bearer `WEBPUSHR_CLEANUP_CRON_SECRET` (`timingSafeEqual`) | Deny | Deny | Tidak memakai sesi user; fail-closed bila secret kosong |
 | **Review Modified Approved Content & Confirm Image (`confirm_review`, `confirm_image` pada `POST /api/workspace/webpushr/campaigns`)** | UI | Allow (kecuali `pending`/`rejected`) | Allow (kecuali `pending`/`rejected`) | Deny | `canEditTimeline()`; tidak mengubah `source_approval_status` |
 | **Ubah `source_approval_status` Asli Melalui API Edit** | Server | Deny (semua role) | Deny (semua role) | Deny (semua role) | Immutable provenance; ditolak oleh Zod `.strict()` & diabaikan oleh patch DB |
