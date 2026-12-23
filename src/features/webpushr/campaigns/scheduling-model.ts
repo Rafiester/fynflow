@@ -46,8 +46,23 @@ export interface DuplicateCampaignWarning {
   plannedAt: string;
 }
 
+export interface DeliveryModeAvailability {
+  allowed: boolean;
+  /** User-facing, actionable reason when `allowed` is false. */
+  reason: string | null;
+}
+
+export interface DeliveryModeReadiness extends DeliveryModeAvailability {
+  ready: boolean;
+  issues: DeliveryValidationIssue[];
+}
+
 export interface SchedulingReadinessResponse {
   deliveryEnabled: boolean;
+  /** Persisted per-website delivery permission (independent of the global flag). */
+  connectionDeliveryEnabled?: boolean;
+  connectionId?: string | null;
+  environment?: "production" | "staging" | "development" | null;
   connected: boolean;
   websiteName: string | null;
   websiteUrl: string | null;
@@ -60,7 +75,54 @@ export interface SchedulingReadinessResponse {
   issues: DeliveryValidationIssue[];
   duplicateWarnings: DuplicateCampaignWarning[];
   attempts: ScheduleAttemptRecord[];
+  /** Per-mode availability (Phase 11.11). */
+  modes?: {
+    schedule: DeliveryModeReadiness;
+    now: DeliveryModeReadiness;
+    test: DeliveryModeReadiness;
+  };
 }
+
+/** Environments where Send Now and Send Test are permitted in this phase. */
+export const INSTANT_DELIVERY_ENVIRONMENTS = ["staging", "development"] as const;
+
+export function isInstantDeliveryEnvironment(env: string | null | undefined): boolean {
+  return env === "staging" || env === "development";
+}
+
+/**
+ * Webpushr Subscriber IDs are numeric. Kept as digits-only text to avoid precision loss;
+ * converted server-side to a safe integer before submission.
+ */
+export const subscriberIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[1-9]\d{0,14}$/, "Enter a valid numeric Webpushr Subscriber ID.");
+
+export function maskSubscriberId(sid: string): string {
+  const trimmed = sid.trim();
+  return trimmed.length <= 4 ? "••••" : `••••${trimmed.slice(-4)}`;
+}
+
+export const DELIVERY_FAILURE_MESSAGES: Record<string, string> = {
+  connection_delivery_disabled:
+    "Delivery is disabled for this website.",
+  connection_changed: "Website settings changed. Refresh and confirm the website again.",
+  connection_unavailable:
+    "This website connection is disabled or not connected. Re-test or re-enable it in Integration Center.",
+  connection_unverified:
+    "This website connection has not been verified. Run Test Connection in Integration Center first.",
+  connection_not_found: "The website connection for this campaign no longer exists.",
+  ownership_unassigned:
+    "This campaign is not assigned to a website. An administrator must assign it before delivery.",
+  connection_mismatch: "This campaign belongs to a different website than the one selected.",
+  approval_stale_after_credential_rotation:
+    "Website credentials changed after this campaign was reviewed. Review the draft again before sending.",
+  environment_not_permitted:
+    "Send Now and Send Test are available only for Staging and Development websites.",
+  global_delivery_disabled:
+    "Live delivery is currently turned off for this server. Ask an administrator to enable it before sending.",
+};
 
 export const scheduleRequestSchema = z.discriminatedUnion("action", [
   z
@@ -74,6 +136,38 @@ export const scheduleRequestSchema = z.discriminatedUnion("action", [
         }),
       }),
       connectionFingerprint: z.string().min(8).max(128).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("send_now"),
+      expectedRevision: z.string().uuid("Invalid campaign revision."),
+      connectionId: z.string().uuid(),
+      connectionFingerprint: z.string().min(8).max(128),
+      environment: z.enum(INSTANT_DELIVERY_ENVIRONMENTS),
+      audience: z.literal("all_subscribers"),
+      operationId: z.string().uuid("Invalid operation identifier."),
+      confirmed: z.literal(true, {
+        errorMap: () => ({
+          message: "Confirm that you want to send this notification now.",
+        }),
+      }),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("send_test"),
+      connectionId: z.string().uuid(),
+      connectionFingerprint: z.string().min(8).max(128),
+      environment: z.enum(INSTANT_DELIVERY_ENVIRONMENTS),
+      expectedRevision: z.string().uuid(),
+      operationId: z.string().uuid("Invalid operation identifier."),
+      subscriberId: subscriberIdSchema,
+      confirmed: z.literal(true, {
+        errorMap: () => ({
+          message: "Confirm that you want to send a test notification.",
+        }),
+      }),
     })
     .strict(),
   z
@@ -105,6 +199,8 @@ export interface DeliveryValidationContext {
   computedContentFingerprint?: string | null;
   requireFingerprintMatch?: boolean;
   hasBlockingAttempt?: boolean;
+  /** Instant delivery only: skip the future-delivery-time buffer rule. */
+  skipScheduleTimeCheck?: boolean;
 }
 
 /**
@@ -128,6 +224,7 @@ export function validateCampaignForScheduling(
     computedContentFingerprint: ctx.computedContentFingerprint,
     requireFingerprintMatch: ctx.requireFingerprintMatch ?? false,
     hasBlockingAttempt: ctx.hasBlockingAttempt,
+    skipScheduleTimeCheck: ctx.skipScheduleTimeCheck,
   });
 
   return {

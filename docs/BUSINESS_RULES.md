@@ -1,5 +1,9 @@
 # Business Rules — FynFlow
 
+## Phase 11.11 — Eligibility
+
+Schedule mempertahankan buffer 10 menit. Send Now melewati hanya buffer tersebut, dengan pemeriksaan fingerprint, persetujuan sumber, rotasi kredensial dan gambar. Send Test mengabaikan review internal dan gambar untuk pratinjau satu SID. Keduanya memerlukan draft milik situs yang dikonfirmasi. Status `scheduled` setelah penerimaan berarti menunggu bukti pengiriman. Jangan mengisi `delivered_at` atau `first_observed_sent_at` dari waktu klaim. Gambar tetap dilindungi saat hasil ambigu. [Alur editor](features/PUSH_NOTIFICATION_CAMPAIGNS.md).
+
 > Terakhir diverifikasi: **2026-12-20** · Branch `main` @ `f4605e5`
 
 Aturan bisnis dan invariant yang wajib dipertahankan pada setiap perubahan kode. Untuk rumus matematis lengkap beserta contoh perhitungan sintetis, lihat [reference/CALCULATION_REFERENCE.md](reference/CALCULATION_REFERENCE.md).

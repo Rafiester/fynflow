@@ -1,5 +1,13 @@
 # Changelog — FynFlow
 
+## 2026-12-23 — Phase 11.12
+
+[Migrasi #41 dan verifikasi pascamigrasi](WEBPUSHR_DEPLOYMENT_CHECKLIST.md) selesai. Hak bawaan berlebih pada tabel audit tes dicabut sebelum pemberian izin minimum. Aplikasi belum di-deploy.
+
+## 2026-12-23 — Phase 11.11
+
+[Pengiriman instan dan tes](features/PUSH_NOTIFICATION_CAMPAIGNS.md), perbaikan dialog Add Website dan Schedule, pemetaan `attempt_id` RPC ke `attemptId`, dan penanganan HTTP 202 agar hasil ambigu tidak ditampilkan sebagai sukses.
+
 Ringkasan perubahan berdasarkan riwayat Git (`main` hingga `f4605e5`, diverifikasi `2026-12-20`).
 
 ---

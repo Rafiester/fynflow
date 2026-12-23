@@ -1,5 +1,7 @@
 # Permissions Matrix — FynFlow
 
+**Phase 11.11** — Send Test dan Send Now hanya untuk Administrator / Project Manager aktif dalam mode hosted pada Staging atau Development. Viewer dan Production ditolak. Izin server dan situs wajib aktif. [Kontrol keamanan](SECURITY.md).
+
 > Terakhir diverifikasi: **2026-12-20** · Branch `main` @ `f4605e5`
 
 FynFlow memiliki tiga peran otoritatif di `public.app_role` (`public.user_profiles.role`). Kolom **UI**, **Server**, dan **Database (RLS/ACL)** dipisahkan untuk mempermudah audit *defense-in-depth*.

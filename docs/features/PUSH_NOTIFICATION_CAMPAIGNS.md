@@ -1,5 +1,15 @@
 # Feature: Push Notification Campaigns (Phase 2 Foundation)
 
+## Phase 11.11 — Pengiriman dari editor draft
+
+Simpan perubahan sebelum **Send Test** atau **Send Now**. Periksa nama, domain, environment, pratinjau, dan audiens di dialog terpisah. Verifikasi kredensial tidak membuktikan kepemilikan domain.
+
+- **Send Test** mengirim teks dan URL ke satu Subscriber ID positif (maksimal 15 digit). Gambar dilewati. Draft manual dapat diuji sebelum review, tanpa mengubah persetujuan. Impor Pending/Rejected tetap diblokir.
+- **Send Now** menargetkan **All Subscribers** pada situs terpilih. Gunakan **Review Draft** bila persetujuan belum berlaku. Waktu draft boleh sudah lewat.
+- **Schedule** tetap memakai jadwal draft. **Edit Schedule** membuka kembali kolom tanggal. Lihat [aturan pengiriman](../BUSINESS_RULES.md).
+
+Jika hasil tidak pasti, periksa Webpushr sebelum tindakan lanjutan. Jangan mengirim ulang untuk memeriksa status. [Kontrak API](../API_REFERENCE.md) dan [prasyarat staging](../WEBPUSHR_DEPLOYMENT_CHECKLIST.md).
+
 > Terakhir diperbarui: **2026-12-20** · Status: **Implemented — Targeted Validation Passed (Live Supabase & Webpushr Unverified)**
 > **Batas Implementasi Saat Ini (Phase 2–5.3):** Pengelolaan draft, Table/Calendar View, **impor spreadsheet `.xlsx`/TSV draft-only (maks 250 worksheet)** + **ZIP image import, WebP processing & deterministic asset matching** + **spreadsheet-style editable review grid** (lihat [PUSH_NOTIFICATION_IMPORT.md](PUSH_NOTIFICATION_IMPORT.md)), aksi **`Match Images`** dan **`Bulk Edit`** untuk draft existing, Campaign History (dengan filter status & `Scheduled By`), upload/konversi WebP 500 px ke multi-provider storage (`Supabase Storage` default hosted / `Local Filesystem` dev — ADR-014), preview gambar & notifikasi, serta **single campaign scheduling** (`POST /v1/notification/send/all`, atomic claim, rate limit terdistribusi, publikasi gambar HTTPS terkendali, konfirmasi wajib, recovery manual `schedule_unknown`) yang dilindungi flag **`WEBPUSHR_DELIVERY_ENABLED=false`**. **Belum tersedia:** Send Now/instant push, bulk scheduling / `Schedule All` (Phase 6), Google Drive auto-download, Cancel/Reschedule API, dan sync delivery status/performa otomatis.
 

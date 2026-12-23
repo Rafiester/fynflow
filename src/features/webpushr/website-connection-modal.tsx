@@ -230,32 +230,32 @@ export function WebsiteConnectionModal({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !isBusy && onOpenChange(o)}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col overflow-hidden">
+        <DialogHeader className="shrink-0 [overflow-wrap:anywhere]">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {mode === "create"
-              ? "Authenticate credentials first, then enter website identity manually."
+              ? "Connect a website to Webpushr."
               : connection
                 ? `${connection.websiteName} (${connection.websiteUrl})`
                 : ""}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5 text-xs">
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-col text-xs">
+          <div className="min-h-0 space-y-3.5 overflow-y-auto overscroll-contain px-1 py-1">
           {showCreds ? (
             <div className="space-y-3 rounded-panel border border-border bg-muted/20 p-3">
               <div className="flex items-start gap-2 text-[11px] text-muted-foreground">
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  Webpushr validates credentials but does <strong>not</strong> return website name,
-                  domain, or site ID. Enter website identity manually and verify ownership.
+                  Webpushr verifies credentials only. Confirm the website domain manually.
                 </span>
               </div>
 
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label htmlFor="wp-conn-api-key" className="block font-medium text-foreground">
-                  1. REST API Key
+                  REST API Key
                 </label>
                 <div className="relative">
                   <Input
@@ -269,6 +269,7 @@ export function WebsiteConnectionModal({
                     className="pr-9"
                     onChange={(e) => {
                       setError("");
+                      setAckIdentity(false);
                       setTestOkMsg("");
                       setApiKey(e.target.value);
                     }}
@@ -286,9 +287,9 @@ export function WebsiteConnectionModal({
                 </div>
               </div>
 
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label htmlFor="wp-conn-auth-token" className="block font-medium text-foreground">
-                  2. Authentication Token
+                  Authentication Token
                 </label>
                 <div className="relative">
                   <Input
@@ -302,6 +303,7 @@ export function WebsiteConnectionModal({
                     className="pr-9"
                     onChange={(e) => {
                       setError("");
+                      setAckIdentity(false);
                       setTestOkMsg("");
                       setAuthToken(e.target.value);
                     }}
@@ -333,13 +335,13 @@ export function WebsiteConnectionModal({
                       <span>Testing…</span>
                     </>
                   ) : (
-                    "3. Test Connection"
+                    "Test Connection"
                   )}
                 </Button>
                 {testOkMsg ? (
                   <span className="inline-flex items-center gap-1 text-[11px] text-status-success-foreground">
                     <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                    <span>Auth verified (domain manual)</span>
+                    <span>Credentials verified</span>
                   </span>
                 ) : null}
               </div>
@@ -348,9 +350,9 @@ export function WebsiteConnectionModal({
 
           {showIdentity ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label htmlFor="wp-conn-name" className="block font-medium text-foreground">
-                  {mode === "create" ? "4. Website Name" : "Website Name"}
+                  Website Name
                 </label>
                 <Input
                   id="wp-conn-name"
@@ -364,9 +366,9 @@ export function WebsiteConnectionModal({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1 sm:col-span-2 sm:row-start-2">
                 <label htmlFor="wp-conn-url" className="block font-medium text-foreground">
-                  {mode === "create" ? "5. Website URL (HTTPS)" : "Website URL (HTTPS)"}
+                  Website URL (HTTPS)
                 </label>
                 <Input
                   id="wp-conn-url"
@@ -376,16 +378,18 @@ export function WebsiteConnectionModal({
                   placeholder="https://example.com"
                   onChange={(e) => {
                     setError("");
+                    setAckIdentity(false);
                     setWebsiteUrl(e.target.value);
                   }}
                 />
               </div>
 
-              <div className="space-y-1 sm:col-span-2">
+              <div className="min-w-0 space-y-1">
                 <label htmlFor="wp-conn-env" className="block font-medium text-foreground">
-                  {mode === "create" ? "6. Environment" : "Environment"}
+                  Environment
                 </label>
                 <NativeSelect
+                  className="w-full min-w-0 truncate"
                   id="wp-conn-env"
                   value={environment}
                   disabled={isBusy}
@@ -401,11 +405,12 @@ export function WebsiteConnectionModal({
 
           {showPrefs ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label htmlFor="wp-conn-tz" className="block font-medium text-foreground">
                   Timezone
                 </label>
                 <NativeSelect
+                  className="w-full min-w-0 truncate"
                   id="wp-conn-tz"
                   value={timezone}
                   disabled={isBusy}
@@ -418,7 +423,7 @@ export function WebsiteConnectionModal({
                   ))}
                 </NativeSelect>
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label htmlFor="wp-conn-time" className="block font-medium text-foreground">
                   Default Delivery Time
                 </label>
@@ -469,18 +474,19 @@ export function WebsiteConnectionModal({
                   setError("");
                   setAckIdentity(e.target.checked);
                 }}
-                className="mt-0.5 size-3.5 accent-primary"
+                className="mt-0.5 size-3.5 shrink-0 accent-primary"
               />
               <span className="text-foreground">
                 I confirm that these API credentials belong to{" "}
-                <strong>{websiteUrl.trim() || connection?.websiteUrl || "this website"}</strong>.
+                <strong className="[overflow-wrap:anywhere]">{websiteUrl.trim() || connection?.websiteUrl || "this website"}</strong>.
               </span>
             </label>
           ) : null}
 
           {error ? <SectionMessage tone="danger">{error}</SectionMessage> : null}
 
-          <DialogFooter>
+          </div>
+          <DialogFooter className="mt-3 shrink-0">
             <Button
               type="button"
               variant="outline"

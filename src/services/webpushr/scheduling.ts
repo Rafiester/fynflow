@@ -1,6 +1,8 @@
 import type { PushCampaign } from "@/features/webpushr/campaigns/model";
 import { formatWebpushrSendAt } from "@/features/webpushr/campaigns/calendar-utils";
 import {
+  DELIVERY_FAILURE_MESSAGES as messages,
+  isInstantDeliveryEnvironment,
   findDuplicateCampaignWarnings,
   isWebpushrDeliveryEnabled,
   validateCampaignForScheduling,
@@ -23,6 +25,7 @@ import { readPublicAssetBaseUrl } from "./assets/validation";
 import { getHostedCampaign, listHostedCampaigns } from "./campaigns";
 import { WebpushrClient, type WebpushrScheduleOutcome, type WebpushrSendAllPayload } from "./client";
 import { computeCampaignContentFingerprint } from "./content-fingerprint";
+import { instantIssues } from "./instant";
 import { WebpushrError } from "./errors";
 import { localWebpushrCampaigns } from "./local-campaigns";
 import {
@@ -120,6 +123,8 @@ export async function readCampaignSchedulingReadiness(
     ? await localWebpushrCampaigns.list({ scope: "all", timeZone: campaign.timezone })
     : await listHostedCampaigns({ scope: "all", timeZone: campaign.timezone });
 
+  let environment: SchedulingReadinessResponse["environment"] = null;
+  let connectionDeliveryEnabled = false;
   let connected = false;
   let websiteName: string | null = null;
   let websiteUrl: string | null = null;
@@ -137,9 +142,9 @@ export async function readCampaignSchedulingReadiness(
     websiteName = status.websiteName;
     websiteUrl = status.websiteUrl;
   } else {
-    const conn = campaign.connectionId
-      ? await resolveOperationalWebpushrConnection(campaign.connectionId, { isLocal: false })
-      : { connected: false, connectionId: null, websiteName: null, websiteUrl: null, connectionFingerprint: null, credentials: null };
+    const conn = await resolveOperationalWebpushrConnection(campaign.connectionId);
+    environment = conn.environment ?? null;
+    connectionDeliveryEnabled = !!conn.deliveryEnabled;
     connected = conn.connected;
     websiteName = conn.websiteName;
     websiteUrl = conn.websiteUrl;
@@ -195,7 +200,26 @@ export async function readCampaignSchedulingReadiness(
     sendAtFormatted = "";
   }
 
+  const reason = !deliveryEnabled ? messages.global_delivery_disabled
+    : !connected ? messages.connection_unavailable
+    : campaign.connectionOwnershipStatus !== "assigned" ? messages.ownership_unassigned
+    : !connectionDeliveryEnabled ? messages.connection_delivery_disabled : null;
+  const instantReason = reason ?? (!isInstantDeliveryEnvironment(environment)
+    ? messages.environment_not_permitted : null);
+  const immediate = validateCampaignForScheduling(campaign, {
+    connected, websiteUrl, imageAvailable, publicBaseUrlConfigured, hasBlockingAttempt,
+    computedContentFingerprint, requireFingerprintMatch: true, skipScheduleTimeCheck: true,
+  });
+  const mode = (problems: typeof issues, blocked?: string | null) => ({
+    allowed: !blocked, reason: blocked ?? null, ready: !blocked && !problems.length, issues: problems,
+  });
   return {
+    modes: {
+      schedule: mode(issues, reason),
+      now: mode(immediate.issues, instantReason),
+      test: mode(instantIssues(campaign, immediate.issues, true), instantReason),
+    },
+    environment, connectionDeliveryEnabled, connectionId: campaign.connectionId,
     deliveryEnabled,
     connected,
     websiteName,
@@ -207,7 +231,7 @@ export async function readCampaignSchedulingReadiness(
     ready: issues.length === 0,
     eligibility: validation.eligibility,
     issues,
-    duplicateWarnings: findDuplicateCampaignWarnings(campaign, others),
+    duplicateWarnings: findDuplicateCampaignWarnings(campaign, others.filter((c) => c.connectionId === campaign.connectionId)),
     attempts,
   };
 }
@@ -431,7 +455,7 @@ export async function scheduleSingleCampaign(
   const deliveryEnabled = deps.deliveryEnabled ?? isWebpushrDeliveryEnabled();
   if (!deliveryEnabled) {
     throw new WebpushrError(
-      "Live campaign scheduling is currently disabled on this server (WEBPUSHR_DELIVERY_ENABLED=false).",
+      "Live campaign scheduling is currently disabled on this server.",
       403,
       "configuration_required",
     );
@@ -467,7 +491,7 @@ export async function scheduleSingleCampaign(
   }
 
   // Atomic campaign-level claim BEFORE publishing image or calling Webpushr API.
-  const claimFn =
+  const claimFn: NonNullable<SchedulingDependencies["claimSchedule"]> =
     deps.claimSchedule ??
     (async (args) => {
       const db = createSupabaseAdminClient();
@@ -498,7 +522,10 @@ export async function scheduleSingleCampaign(
           "storage_error",
         );
       }
-      return data as Awaited<ReturnType<NonNullable<SchedulingDependencies["claimSchedule"]>>>;
+      if (data.claimed === true && typeof data.attempt_id === "string") {
+        return { claimed: true, attemptId: data.attempt_id };
+      }
+      return { claimed: false, reason: String(data.reason ?? "invalid_claim") };
     });
 
   const claim = await claimFn({
@@ -554,7 +581,7 @@ export async function scheduleSingleCampaign(
       );
     }
     throw new WebpushrError(
-      "This campaign cannot be scheduled in its current state.",
+      messages[claim.reason] ?? "This campaign cannot be scheduled in its current state.",
       409,
       "validation_error",
     );

@@ -379,6 +379,9 @@ export async function resolveOperationalWebpushrConnection(
   explicitConnectionId?: string | null,
   opts: WebpushrConnectionsStoreOptions & { requireExplicit?: boolean } = { isLocal: false },
 ): Promise<{
+  environment?: "production" | "staging" | "development";
+  deliveryEnabled?: boolean;
+  updatedAt?: string;
   connected: boolean;
   connectionId: string | null;
   websiteName: string | null;
@@ -409,6 +412,9 @@ export async function resolveOperationalWebpushrConnection(
     const res = await requireWebsiteConnectionForOperation(parsedId, opts);
     return {
       connected: true,
+      environment: res.record.environment,
+      deliveryEnabled: res.record.deliveryEnabled,
+      updatedAt: res.record.updatedAt,
       connectionId: res.record.id,
       websiteName: res.record.websiteName,
       websiteUrl: res.record.websiteUrl,

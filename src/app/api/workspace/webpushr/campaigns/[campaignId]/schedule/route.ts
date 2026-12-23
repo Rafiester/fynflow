@@ -5,6 +5,7 @@ import { getAppOrigin } from "@/lib/auth/app-origin";
 import { canEditTimeline } from "@/lib/auth/permissions";
 import { requireActiveUser } from "@/lib/supabase/server";
 import { publicWebpushrError } from "@/services/webpushr/errors";
+import { deliverInstant } from "@/services/webpushr/instant";
 import { allowsLocalWebpushr } from "@/services/webpushr/local-access";
 import {
   readCampaignSchedulingReadiness,
@@ -118,7 +119,7 @@ export async function POST(
     return jsonResponse(
       {
         error:
-          "Live campaign scheduling is disabled in local development mode. Use hosted mode with WEBPUSHR_DELIVERY_ENABLED=true.",
+          "Live delivery is unavailable in local development.",
         code: "configuration_required",
       },
       403,
@@ -135,6 +136,14 @@ export async function POST(
         actorUserId: access.userId,
       });
       return jsonResponse(result);
+    }
+
+    if (parsed.data.action === "send_test" || parsed.data.action === "send_now") {
+      if (request.headers.get("origin") !== getAppOrigin(request)) {
+        return jsonResponse({ error: "Website origin could not be verified." }, 403);
+      }
+      const result = await deliverInstant(campaignId, access.userId, parsed.data);
+      return jsonResponse(result, result.outcome === "accepted" ? 200 : result.outcome === "unknown" ? 202 : 422);
     }
 
     const result = await scheduleSingleCampaign({

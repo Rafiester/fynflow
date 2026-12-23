@@ -1,6 +1,8 @@
 # Current State — FynFlow
 
-> Terakhir diverifikasi: **2026-12-20** · Branch: `main` · Commit: `f4605e5` · Working tree awal: bersih
+**23 Desember 2026 · Phase 11.12** — [Migrasi #41](DATABASE.md) terpasang di FynFlow-Live, paritas 41/41. [Send Test, Send Now dan Schedule](features/PUSH_NOTIFICATION_CAMPAIGNS.md) lulus verifikasi offline Phase 11.11 (254 tes terarah, TypeScript, ESLint terarah, build 48/48). Aplikasi baru belum di-deploy. Review visual dan uji pengiriman live ditunda.
+
+> Baseline audit awal: **2026-12-20** · Branch: `main` · Commit: `f4605e5` · Working tree awal: bersih
 
 Dokumen ini adalah ringkasan cepat kondisi repository saat ini. Bedakan antara **status implementasi di source code** dan **status deployment production live** (yang **tidak dapat diverifikasi** hanya dari repository lokal).
 
@@ -84,7 +86,7 @@ Dokumen ini adalah ringkasan cepat kondisi repository saat ini. Bedakan antara *
 | Targeted Vitest | **PASS** | **9/9 file, 49/49 test PASS** (3.65s). Full test suite tidak dijalankan. |
 | `npm run build` | **PASS** | Next.js 16.5.0 Turbopack — `30/30` halaman & seluruh API route terkompilasi (25s). |
 | `npm run lint` | Not Run | Tidak dijalankan pada checkpoint validation ini. |
-| Live Supabase / External API | **Unverified** | Migrasi `20261220000100`/`20261220000200` belum diterapkan dan API live Webpushr belum diuji. |
+| Live Supabase / External API | **Skema terverifikasi** | Lihat [verifikasi Phase 11.12](WEBPUSHR_DEPLOYMENT_CHECKLIST.md). Pengiriman langsung belum diuji live. |
 
 ---
 

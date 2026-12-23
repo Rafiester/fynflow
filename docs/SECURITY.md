@@ -1,5 +1,7 @@
 # Keamanan Sistem — FynFlow
 
+**Phase 11.11** — [Aksi instan](API_REFERENCE.md) memeriksa Origin, role, revision, fingerprint dan kepemilikan situs. RPC service role memeriksa ulang environment, versi koneksi dan izin saat klaim. SID lengkap hanya digunakan untuk permintaan tes, tanpa dicatat pada audit. [Skema](DATABASE.md).
+
 > Terakhir diverifikasi: **2026-12-20** · Branch `main` @ `f4605e5` · Audit defensif berbasis source code (bukan penetration testing terhadap produksi).
 
 ---

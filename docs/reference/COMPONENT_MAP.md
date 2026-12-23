@@ -1,5 +1,7 @@
 # Component Map — FynFlow
 
+**Webpushr** — [WebsiteConnectionModal](../../src/features/webpushr/website-connection-modal.tsx) mengatur identitas situs. [ScheduleConfirmationDialog](../../src/features/webpushr/campaigns/schedule-confirmation-dialog.tsx) digunakan [CampaignEditor](../../src/features/webpushr/campaigns/campaign-editor.tsx) dengan mode schedule, now, test dan konfirmasi baru per operasi.
+
 > Terakhir diverifikasi: **2026-12-20** · Branch `main` @ `f4605e5`
 
 Inventaris komponen reusable UI, layout, shared, dan domain beserta keterbatasannya.

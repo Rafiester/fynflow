@@ -1,5 +1,7 @@
 # Feature Inventory — FynFlow
 
+**Webpushr Phase 11.11** — [Send Test, Send Now, Schedule](features/PUSH_NOTIFICATION_CAMPAIGNS.md) tersedia di source. [Validasi staging](WEBPUSHR_DEPLOYMENT_CHECKLIST.md) masih tertunda.
+
 > Terakhir diverifikasi: **2026-12-20** · Branch `main` @ `f4605e5`
 
 Status implementasi dibedakan secara tegas dari status **automated tests** dan **verifikasi production live** (`Unverified` karena Audit Phase 0 tidak mengakses lingkungan produksi).

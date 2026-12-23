@@ -1,5 +1,9 @@
 # API Reference — FynFlow
 
+## Phase 11.11 — `/api/workspace/webpushr/campaigns/[campaignId]/schedule`
+
+GET menambah `connectionId`, `environment`, `connectionDeliveryEnabled` dan `modes.schedule/now/test` (izin, alasan, kesiapan, masalah). POST JSON `send_now` dan `send_test` memerlukan Origin yang sama, `confirmed: true`, `operationId`, `expectedRevision`, `connectionId`, `connectionFingerprint`, `environment`. Send Now wajib `audience: "all_subscribers"`. Send Test wajib `subscriberId` string digit. Tidak menerima waktu pengiriman. Respons privat tanpa cache, 200 accepted, 202 unknown, 422 rejected. Kontrak `schedule` dan `reconcile_unknown` dipertahankan. [Izin](PERMISSIONS_MATRIX.md).
+
 > Terakhir diverifikasi: **2026-12-21** · Total: **31 route handlers** (29 `/api/*` + 2 `/auth/*`)
 
 > **Penting:** `src/proxy.ts` **melewatkan seluruh `/api/*`**. Setiap route handler wajib memvalidasi autentikasi, status aktif, role, dan (untuk mutasi admin Klaarin) CSRF Origin secara mandiri. Seluruh payload contoh di dokumen ini adalah **data sintetis**.

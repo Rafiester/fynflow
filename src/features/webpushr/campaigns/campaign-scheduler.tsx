@@ -73,6 +73,7 @@ export function CampaignScheduler({
   defaultTimezone,
   defaultDeliveryTime,
   connectionId = null,
+  environment,
   websiteName,
   websiteDomain,
   canEdit,
@@ -84,6 +85,7 @@ export function CampaignScheduler({
   defaultTimezone: string;
   defaultDeliveryTime: string;
   connectionId?: string | null;
+  environment?: "production" | "staging" | "development";
   websiteName?: string | null;
   websiteDomain?: string | null;
   canEdit: boolean;
@@ -715,7 +717,11 @@ export function CampaignScheduler({
       </Card>
 
       <CampaignEditor
+        key={[editor?.mode, editor?.campaign?.id, editor?.campaign?.revision, editor?.reviewOnOpen].join("-")}
         state={editor}
+        environment={environment}
+        connectionId={connectionId}
+        onResumeDraft={(campaign, reviewOnOpen) => setEditor({ mode: "edit", campaign, reviewOnOpen })}
         defaultTimezone={defaultTimezone}
         defaultDeliveryTime={defaultDeliveryTime}
         websiteName={websiteName}

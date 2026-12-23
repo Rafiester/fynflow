@@ -153,12 +153,12 @@ export function WebsiteConnectionsManager({
           c.id === conn.id ? { ...c, verifiedAt: now, connectionStatus: "connected" } : c,
         ),
       );
-      notify("success", `[DEMO] ${conn.websiteName}: authentication verified (domain manual).`);
+      notify("success", `[DEMO] ${conn.websiteName}: Credentials verified. Confirm the domain manually.`);
       return;
     }
     const res = await hook.test(conn.id);
     if (!res.ok) notify("danger", res.error);
-    else notify("success", `${conn.websiteName}: authentication verified (domain not returned by API).`);
+    else notify("success", `${conn.websiteName}: Credentials verified. Confirm the domain manually.`);
   }
 
   async function handleToggleEnabled(conn: WebpushrWebsiteConnectionSummary) {
@@ -476,7 +476,7 @@ export function WebsiteConnectionsManager({
           onOpenChange={(o) => !o && setModal(null)}
           onTestDraft={async (creds) => {
             if (demoMode) {
-              return { ok: true, message: "[DEMO] Credentials authenticated (domain manual)." };
+              return { ok: true, message: "[DEMO] Credentials verified. Confirm the domain manually." };
             }
             const res = await hook.testDraft(creds);
             if (!res.ok) return { ok: false, message: res.error };

@@ -372,6 +372,7 @@ export function PushNotificationWorkspace({
             onSelectPeriod={selectPeriod}
             defaultTimezone={defaultTimezone}
             defaultDeliveryTime={defaultDeliveryTime}
+            environment={activeConnection?.environment}
             connectionId={activeConnection?.id ?? null}
             websiteName={activeConnection?.websiteName ?? null}
             websiteDomain={websiteDomain}

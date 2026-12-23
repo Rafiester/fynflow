@@ -1,3 +1,5 @@
+import { deliverInstant } from "./instant";
+import { scheduleRequestSchema } from "@/features/webpushr/campaigns/scheduling-model";
 import { describe, expect, it, vi } from "vitest";
 import { formatWebpushrSendAt } from "@/features/webpushr/campaigns/calendar-utils";
 import type { PushCampaign } from "@/features/webpushr/campaigns/model";
@@ -347,5 +349,128 @@ describe("scheduleSingleCampaign orchestration & safety", () => {
     expect(res2.outcome).toBe("unknown");
     expect(dbFailDeps.rollbackImage).not.toHaveBeenCalled();
     expect(dbFailDeps.markUnknown).toHaveBeenCalledOnce();
+  });
+});
+
+describe("instant delivery (isolated claims and mocked provider)", () => {
+  const connectionId = "44444444-4444-4444-8444-444444444444";
+  const operationId = "55555555-5555-4555-8555-555555555555";
+  function setup(overrides: Partial<PushCampaign> = {}) {
+    const campaign = makeDraft({
+      connectionId, connectionOwnershipStatus: "assigned", plannedAt: NOW_ISO, ...overrides,
+    });
+    const connection = {
+      connected: true, connectionId, environment: "staging" as const, deliveryEnabled: true,
+      updatedAt: NOW_ISO, websiteName: "Staging", websiteUrl: "https://example.org",
+      connectionFingerprint: TEST_CONN_FP, credentials: { apiKey: "mock", authToken: "mock" },
+    };
+    const common = { connectionId, operationId, expectedRevision: campaign.revision,
+      connectionFingerprint: TEST_CONN_FP, confirmed: true, environment: "staging" } as const;
+    const now = { ...common, action: "send_now", audience: "all_subscribers" } as const;
+    const test = { ...common, action: "send_test", subscriberId: "12345678" } as const;
+    let claimed = false;
+    const deps = {
+      enabled: true, load: async () => campaign, connection: async () => connection,
+      claim: vi.fn(async () => {
+        if (claimed) throw new Error("already claimed");
+        claimed = true;
+        return operationId;
+      }),
+      finish: vi.fn(async () => undefined),
+      transport: vi.fn<typeof fetch>(async () =>
+        Response.json({ status: "success", ID: 42 })),
+      imageReady: vi.fn(async () => true),
+      publish: vi.fn(async () => ({ publicUrl: "https://example.org/image.webp" })),
+      rollback: vi.fn(async () => true),
+    };
+    const send = (request: Parameters<typeof deliverInstant>[2], patch: Parameters<typeof deliverInstant>[3] = {}) =>
+      deliverInstant(campaign.id, "actor", request, { ...deps, ...patch });
+    return { send, deps, campaign, now, test, connection };
+  }
+
+  it("allows a due draft only for immediate submission, with image and provider ID", async () => {
+    const { send, deps, now, campaign } = setup({ imageAssetId: "image" });
+    expect(validateCampaignForScheduling(campaign, { nowMs: NOW_MS, connected: true, websiteUrl: "https://example.org" }).issues)
+      .toContainEqual(expect.objectContaining({ field: "plannedAt" }));
+    expect(await send(now)).toMatchObject({ outcome: "accepted", providerCampaignId: "42" });
+    const [url, init] = deps.transport.mock.calls[0]!;
+    expect(url).toBe("https://api.webpushr.com/v1/notification/send/all");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      name: campaign.campaignName, title: campaign.notificationTitle, message: campaign.notificationMessage,
+      target_url: campaign.targetUrl, image: "https://example.org/image.webp",
+    });
+    expect(deps.finish).toHaveBeenCalledWith(false, operationId,
+      { outcome: "accepted", providerCampaignId: "42" }, true);
+  });
+
+  it("targets only one SID, ignores the image, masks audit data and preserves an unreviewed draft", async () => {
+    const { campaign, send, test, deps } = setup({ imageAssetId: "image", sourceProvenance: "manual", reviewStatus: "needs_review" });
+    const original = structuredClone(campaign);
+    deps.transport.mockResolvedValueOnce(Response.json({ status: "success" }));
+    expect((await send(test)).outcome).toBe("accepted");
+    const [url, init] = deps.transport.mock.calls[0]!;
+    expect(url).toBe("https://api.webpushr.com/v1/notification/send/sid");
+    expect(JSON.parse(String(init?.body))).toEqual({ sid: 12345678, title: campaign.notificationTitle,
+      message: campaign.notificationMessage, target_url: campaign.targetUrl });
+    expect(deps.claim).toHaveBeenCalledWith(true, expect.objectContaining({ p_subscriber_mask: "••••5678", p_image_ignored: true }));
+    expect(deps.finish).toHaveBeenCalledWith(true, operationId, expect.anything(), false);
+    expect(deps.imageReady).not.toHaveBeenCalled();
+    expect(deps.publish).not.toHaveBeenCalled();
+    expect(campaign).toEqual(original);
+  });
+
+  it("blocks missing, zero or multi-target SID, unconfirmed audience and stale preview", async () => {
+    const { send, deps, test, now } = setup();
+    for (const subscriberId of ["", "0", "1,2", "-1", "1e8"]) {
+      await expect(send({ ...test, subscriberId })).rejects.toThrow();
+    }
+    expect(scheduleRequestSchema.safeParse({ ...now, audience: undefined }).success).toBe(false);
+    await expect(send({ ...now, expectedRevision: operationId })).rejects.toThrow();
+    await expect(send({ ...test, connectionFingerprint: "different" })).rejects.toThrow();
+    expect(deps.claim).not.toHaveBeenCalled();
+  });
+
+  it.each(["now", "test"] as const)("blocks production, foreign websites and disabled permissions for %s", async mode => {
+    const fixture = setup();
+    const { send, connection, deps } = fixture;
+    const input = fixture[mode];
+    await expect(send(input, { enabled: false })).rejects.toThrow(/turned off/);
+    await expect(send(input, { connection: async () => ({ ...connection, environment: "production" }) })).rejects.toThrow(/Staging/);
+    await expect(send(input, { connection: async () => ({ ...connection, deliveryEnabled: false }) })).rejects.toThrow("Delivery is disabled for this website.");
+    await expect(send({ ...input, connectionId: operationId })).rejects.toThrow(/different website/);
+    expect(deps.claim).not.toHaveBeenCalled();
+    expect(deps.transport).not.toHaveBeenCalled();
+  });
+
+  it.each([{ sourceApprovalStatus: "pending" }, { sourceApprovalStatus: "rejected" },
+    { sourceApprovedFingerprint: "tampered" }, { reviewStatus: "needs_review" }] as const)(
+    "requires current approval %j", async patch => {
+      const { send, now, deps } = setup(patch);
+      await expect(send(now)).rejects.toThrow();
+      expect(deps.claim).not.toHaveBeenCalled();
+    });
+
+  it("allows only one concurrent claim and blocks replay", async () => {
+    const { send, now, deps } = setup();
+    await Promise.allSettled([send(now), send({ ...now, operationId: connectionId })]);
+    await expect(send(now)).rejects.toThrow(/claimed/);
+    expect(deps.transport).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([Response.json({ status: "success" }), Response.json({ status: "success", ID: " " }),
+    new Response("bad"), new Response("", { status: 503 }), new Response("", { status: 408 })])(
+    "keeps images protected and never retries ambiguous responses", async response => {
+      const { send, now, deps } = setup({ imageAssetId: "image" });
+      deps.transport.mockResolvedValueOnce(response);
+      expect((await send(now)).outcome).toBe("unknown");
+      expect(deps.transport).toHaveBeenCalledTimes(1);
+      expect(deps.rollback).not.toHaveBeenCalled();
+      expect(deps.finish).toHaveBeenCalledWith(false, operationId, expect.objectContaining({ outcome: "unknown" }), true);
+    });
+  it("rolls back only on definite rejection", async () => {
+    const { send, now, deps } = setup({ imageAssetId: "image" });
+    deps.transport.mockResolvedValueOnce(Response.json({ status: "failure" }));
+    expect((await send(now)).outcome).toBe("rejected");
+    expect(deps.rollback).toHaveBeenCalledOnce();
   });
 });

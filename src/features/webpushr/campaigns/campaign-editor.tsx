@@ -77,6 +77,7 @@ export interface CampaignEditorState {
   mode: "create" | "edit" | "view";
   campaign?: PushCampaign;
   prefillDate?: string;
+  reviewOnOpen?: boolean;
 }
 
 export function CampaignEditor({
@@ -93,6 +94,9 @@ export function CampaignEditor({
   onDuplicate,
   onDelete,
   onScheduleCompleted,
+  connectionId,
+  environment,
+  onResumeDraft,
 }: {
   state: CampaignEditorState | null;
   defaultTimezone: string;
@@ -110,6 +114,9 @@ export function CampaignEditor({
   ) => Promise<PushCampaign | null>;
   onDuplicate: (campaign: PushCampaign) => Promise<void>;
   onDelete: (campaign: PushCampaign) => void;
+  connectionId?: string | null;
+  environment?: "production" | "staging" | "development";
+  onResumeDraft: (campaign: PushCampaign, review: boolean) => void;
   onScheduleCompleted?: () => void;
 }) {
   const open = state !== null;
@@ -117,26 +124,37 @@ export function CampaignEditor({
   const isDraft = !existing || existing.status === "draft";
   const isReadOnly = state?.mode === "view" || !canEdit || !isDraft;
 
-  const [campaignName, setCampaignName] = useState("");
-  const [nameManuallyEdited, setNameManuallyEdited] = useState(false);
-  const [notificationTitle, setNotificationTitle] = useState("");
-  const [notificationMessage, setNotificationMessage] = useState("");
-  const [targetUrl, setTargetUrl] = useState("");
-  const [plannedDate, setPlannedDate] = useState("");
-  const [plannedTime, setPlannedTime] = useState(defaultDeliveryTime);
-  const [timezone, setTimezone] = useState(defaultTimezone);
-  const [initialSnapshot, setInitialSnapshot] = useState("");
+  // CampaignScheduler keys each editing session by mode and saved revision.
+  const [initialTime] = useState(() => existing
+    ? utcIsoToLocalParts(existing.plannedAt, existing.timezone)
+    : {
+        date: state?.prefillDate ?? resolveDefaultPlannedDate({
+          viewedPeriod: "", defaultDeliveryTime, timeZone: defaultTimezone,
+        }),
+        time: defaultDeliveryTime,
+      });
+  const [campaignName, setCampaignName] = useState(existing?.campaignName ?? "");
+  const [nameManuallyEdited, setNameManuallyEdited] = useState(!!existing);
+  const [notificationTitle, setNotificationTitle] = useState(existing?.notificationTitle ?? "");
+  const [notificationMessage, setNotificationMessage] = useState(existing?.notificationMessage ?? "");
+  const [targetUrl, setTargetUrl] = useState(existing?.targetUrl ?? "");
+  const [plannedDate, setPlannedDate] = useState(initialTime.date);
+  const [plannedTime, setPlannedTime] = useState(initialTime.time);
+  const [timezone, setTimezone] = useState(existing?.timezone ?? defaultTimezone);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [campaignImage, setCampaignImage] = useState<ProcessedCampaignImage | null>(null);
-  const [savedAsset, setSavedAsset] = useState<CampaignImageAssetSummary | null>(null);
+  const savedAsset = existing?.imageAsset ?? null;
   const [removedSavedAsset, setRemovedSavedAsset] = useState(false);
   const [imageProcessing, setImageProcessing] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
   const [notificationPreviewOpen, setNotificationPreviewOpen] = useState(false);
+  const [deliveryMode, setDeliveryMode] = useState<"test" | "now" | "schedule">("schedule");
+  const [deliveryResult, setDeliveryResult] = useState<{ accepted: boolean; message: string } | null>(null);
+  const submittingRef = useRef(false);
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [schedulePreparing, setSchedulePreparing] = useState(false);
   const [scheduleSubmitting, setScheduleSubmitting] = useState(false);
@@ -147,7 +165,7 @@ export function CampaignEditor({
   const [reconcileProviderId, setReconcileProviderId] = useState("");
   const [reconcileBusy, setReconcileBusy] = useState(false);
   const [reconcileError, setReconcileError] = useState<string | null>(null);
-  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(!!state?.reviewOnOpen);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [imageConfirmBusy, setImageConfirmBusy] = useState(false);
@@ -189,99 +207,7 @@ export function CampaignEditor({
     ],
   );
 
-  useEffect(() => {
-    if (!state) {
-      disposeProcessedCampaignImage(campaignImageRef.current);
-      campaignImageRef.current = null;
-      uploadedAssetRef.current = null;
-      setCampaignImage(null);
-      setSavedAsset(null);
-      setRemovedSavedAsset(false);
-      setImageProcessing(false);
-      setUploadingImage(false);
-      setUploadError(null);
-      setImagePreviewOpen(false);
-      setNotificationPreviewOpen(false);
-      return;
-    }
-    disposeProcessedCampaignImage(campaignImageRef.current);
-    campaignImageRef.current = null;
-    uploadedAssetRef.current = null;
-    setCampaignImage(null);
-    setSavedAsset(state.campaign?.imageAsset ?? null);
-    setRemovedSavedAsset(false);
-    setImageProcessing(false);
-    setUploadingImage(false);
-    setUploadError(null);
-    setImagePreviewOpen(false);
-    setNotificationPreviewOpen(false);
-    setScheduleDialogOpen(false);
-    setSchedulePreparing(false);
-    setScheduleSubmitting(false);
-    setScheduleCampaign(null);
-    setScheduleReadiness(null);
-    setScheduleError(null);
-    setReconcileProviderId("");
-    setReconcileError(null);
-    setReviewDialogOpen(false);
-    setReviewBusy(false);
-    setReviewError(null);
-    setImageConfirmBusy(false);
-    setImageConfirmError(null);
-    setTouched({});
-    setSubmitted(false);
-    setConfirmDiscard(false);
-    if (state.campaign) {
-      const c = state.campaign;
-      const local = utcIsoToLocalParts(c.plannedAt, c.timezone);
-      setCampaignName(c.campaignName);
-      setNameManuallyEdited(true);
-      setNotificationTitle(c.notificationTitle ?? "");
-      setNotificationMessage(c.notificationMessage ?? "");
-      setTargetUrl(c.targetUrl ?? "");
-      setPlannedDate(local.date);
-      setPlannedTime(local.time);
-      setTimezone(c.timezone);
-      setInitialSnapshot(
-        JSON.stringify({
-          campaignName: c.campaignName,
-          notificationTitle: c.notificationTitle ?? "",
-          notificationMessage: c.notificationMessage ?? "",
-          targetUrl: c.targetUrl ?? "",
-          plannedDate: local.date,
-          plannedTime: local.time,
-          timezone: c.timezone,
-        }),
-      );
-    } else {
-      const initDate =
-        state.prefillDate ??
-        resolveDefaultPlannedDate({
-          viewedPeriod: "",
-          defaultDeliveryTime,
-          timeZone: defaultTimezone,
-        });
-      setCampaignName("");
-      setNameManuallyEdited(false);
-      setNotificationTitle("");
-      setNotificationMessage("");
-      setTargetUrl("");
-      setPlannedDate(initDate);
-      setPlannedTime(defaultDeliveryTime);
-      setTimezone(defaultTimezone);
-      setInitialSnapshot(
-        JSON.stringify({
-          campaignName: "",
-          notificationTitle: "",
-          notificationMessage: "",
-          targetUrl: "",
-          plannedDate: initDate,
-          plannedTime: defaultDeliveryTime,
-          timezone: defaultTimezone,
-        }),
-      );
-    }
-  }, [state, defaultTimezone, defaultDeliveryTime]);
+  const [initialSnapshot] = useState(snapshot);
 
   const dirty =
     !isReadOnly &&
@@ -473,7 +399,13 @@ export function CampaignEditor({
     }
   }
 
-  async function handleStartSchedule() {
+  async function handleStartSchedule(mode: typeof deliveryMode = "schedule") {
+    if (mode !== "schedule" && (!existing || dirty)) {
+      setScheduleError("Save your draft before sending a test or sending now.");
+      return;
+    }
+    setDeliveryMode(mode);
+    setDeliveryResult(null);
     if (isReadOnly || isSaving || imageProcessing) return;
     setScheduleError(null);
     setSchedulePreparing(true);
@@ -499,8 +431,16 @@ export function CampaignEditor({
         );
         return;
       }
+      if (mode !== "schedule" && body.connectionId &&
+          (body.connectionId !== target.connectionId || body.connectionId !== connectionId)) {
+        setScheduleError("Select the website that owns this draft before sending.");
+        return;
+      }
       setScheduleCampaign(target);
-      setScheduleReadiness(body);
+      setScheduleReadiness(body.connectionId || body.deliveryEnabled ? body : {
+        ...body, websiteName: websiteName ?? body.websiteName,
+        websiteDomain: websiteDomain ?? body.websiteDomain, environment: environment ?? null,
+      });
       setScheduleOpId(crypto.randomUUID());
       setScheduleDialogOpen(true);
     } catch {
@@ -510,8 +450,9 @@ export function CampaignEditor({
     }
   }
 
-  async function handleConfirmSchedule() {
-    if (!scheduleCampaign || !scheduleReadiness || scheduleSubmitting) return;
+  async function handleConfirmSchedule(sid: string) {
+    if (!scheduleCampaign || !scheduleReadiness || submittingRef.current || deliveryResult) return;
+    submittingRef.current = true;
     setScheduleSubmitting(true);
     setScheduleError(null);
     try {
@@ -521,7 +462,11 @@ export function CampaignEditor({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            action: "schedule",
+            action: deliveryMode === "schedule" ? "schedule" : deliveryMode === "now" ? "send_now" : "send_test",
+            ...(deliveryMode === "schedule" ? {} : {
+              connectionId, environment: scheduleReadiness.environment,
+              ...(deliveryMode === "test" ? { subscriberId: sid } : { audience: "all_subscribers" }),
+            }),
             expectedRevision: scheduleCampaign.revision,
             operationId: scheduleOpId,
             confirmed: true,
@@ -536,21 +481,22 @@ export function CampaignEditor({
         message?: string;
         error?: string;
       } | null;
-      if (!res.ok) {
-        setScheduleError(
-          body?.message ?? body?.error ?? "Could not schedule campaign.",
-        );
+      if (!res.ok && res.status < 500 && body) {
+        setScheduleError(body.message ?? body.error ?? "Check the draft before continuing.");
         return;
       }
-      setScheduleDialogOpen(false);
+      const accepted = res.ok && body?.outcome === "accepted";
+      setDeliveryResult({
+        accepted,
+        message: accepted ? body.message ?? "Webpushr accepted the request."
+          : "Delivery is uncertain or already submitted. Check Webpushr before sending again.",
+      });
       onScheduleCompleted?.();
-      onClose();
     } catch {
-      setScheduleError(
-        "Scheduling status is uncertain. Check Webpushr before submitting again.",
-      );
+      setDeliveryResult({ accepted: false, message: "Delivery is uncertain. Check Webpushr before sending again." });
       onScheduleCompleted?.();
     } finally {
+      submittingRef.current = false;
       setScheduleSubmitting(false);
     }
   }
@@ -1145,6 +1091,13 @@ export function CampaignEditor({
                             ? "Save Changes"
                             : "Save Draft"}
                   </Button>
+                  {(["test", "now"] as const).map((mode) => (
+                    <Button key={mode} type="button" size="sm" variant="outline"
+                      disabled={isSaving || imageProcessing}
+                      onClick={() => void handleStartSchedule(mode)}>
+                      {schedulePreparing && deliveryMode === mode ? "Checking…" : mode === "test" ? "Send Test" : "Send Now"}
+                    </Button>
+                  ))}
                   <Button
                     type="button"
                     size="sm"
@@ -1152,7 +1105,7 @@ export function CampaignEditor({
                     onClick={() => void handleStartSchedule()}
                   >
                     <Send className="size-3.5" aria-hidden="true" />
-                    <span>{schedulePreparing ? "Checking…" : "Schedule Campaign"}</span>
+                    <span>{schedulePreparing && deliveryMode === "schedule" ? "Checking…" : "Schedule"}</span>
                   </Button>
                 </>
               ) : null}
@@ -1163,7 +1116,24 @@ export function CampaignEditor({
 
       <ScheduleConfirmationDialog
         open={scheduleDialogOpen}
-        onOpenChange={setScheduleDialogOpen}
+        key={scheduleOpId}
+        mode={deliveryMode}
+        result={deliveryResult}
+        onOpenChange={(next) => {
+          setScheduleDialogOpen(next);
+          if (!next && deliveryResult) onClose();
+          else if (!next && scheduleCampaign && (dirty || !existing)) onResumeDraft(scheduleCampaign, false);
+        }}
+        onReview={() => {
+          setScheduleDialogOpen(false);
+          if (existing && !dirty) setReviewDialogOpen(true);
+          else if (scheduleCampaign) onResumeDraft(scheduleCampaign, true);
+        }}
+        onEditSchedule={() => {
+          setScheduleDialogOpen(false);
+          if (scheduleCampaign) onResumeDraft(scheduleCampaign, false);
+          requestAnimationFrame(() => document.getElementById("camp-date")?.focus());
+        }}
         campaign={scheduleCampaign}
         readiness={scheduleReadiness}
         submitting={scheduleSubmitting}

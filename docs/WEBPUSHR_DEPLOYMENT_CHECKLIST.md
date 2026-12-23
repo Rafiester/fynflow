@@ -1,5 +1,15 @@
 # Webpushr Deployment Checklist — Vercel + Supabase
 
+## Phase 11.12 — Verifikasi database 23 Desember 2026
+
+- Backup `20261223T075622Z` terverifikasi offline melalui SHA-256, manifest, daftar isi dan pembacaan penuh dengan PostgreSQL 17 `pg_restore`. Riwayat arsip cocok dengan 40 versi lokal pertama. Tidak dilakukan restore ke database.
+- Supabase CLI 3.8.0 menargetkan FynFlow-Live (`kwrwfwuferdjcpjusasr`) secara eksplisit dengan `--skip-vault`. Dry-run dan penerapan hanya mencakup [#41](DATABASE.md). Paritas versi 41/41.
+- Pemeriksaan read-only memastikan tiga RPC sesuai SQL lokal, RLS aktif, empat indeks valid, constraint tervalidasi, serta hak tabel tes terbatas pada SELECT, INSERT, UPDATE untuk service role di luar pemilik. RPC Schedule v2, tiga trigger isolasi dan indeks unik percobaan aktif tetap utuh.
+- Sebelum dan sesudah migrasi, Suzuki Staging merupakan satu-satunya situs dan izin pengirimannya aktif. Satu draft tetap utuh. Nol attempt, statistik, tes dan cron Webpushr aktif. Katalog 58 item, satu batch, konfigurasi Altare U3 dan metadata satu aset tidak berubah.
+- Konfigurasi Vercel tidak diakses. Baseline pemilik menyebut single delivery aktif, bulk dan kedua mode sync nonaktif. Belum ada deployment aplikasi atau pengujian provider. Setelah otorisasi terpisah, verifikasi domain staging secara manual dan dahulukan satu SID uji. Send Now menjangkau seluruh subscriber situs.
+
+## Checklist historis Phase 1–3.4
+
 > Terakhir diperbarui: **2026-12-20** · Target: **Vercel** + **Supabase Auth / PostgreSQL / Storage** (ADR-014) · Lokal: **Local Filesystem**
 
 Dokumen ini menjadi panduan checklist deployment produksi untuk FynFlow beserta seluruh fitur **Webpushr** (Phase 1–3.4). Jangan pernah mengisi dokumen atau repository dengan credential asli.

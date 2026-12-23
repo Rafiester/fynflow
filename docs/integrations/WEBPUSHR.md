@@ -1,5 +1,11 @@
 # Integrasi Webpushr (REST API v1 — Phase 1 Foundation) — FynFlow
 
+## Phase 11.11 — Kontrak pengiriman langsung
+
+[Send to All](https://www.webpushr.com/docs/send-push-to-all-subscribers) menggunakan POST `/v1/notification/send/all` dengan `name`, `title`, `message`, `target_url` dan opsional `image` HTTPS. Hanya Schedule menyertakan `send_at`. [Send to Subscriber ID](https://www.webpushr.com/docs/send-push-to-a-subscriber-id) menggunakan POST `/v1/notification/send/sid` dengan `sid` numerik, judul, pesan dan URL, tanpa gambar atau fallback.
+
+[Orkestrator](../../src/services/webpushr/instant.ts) memerlukan respons sukses dengan ID positif untuk Send Now. Respons sukses SID tidak wajib menyertakan ID. Timeout, respons ambigu atau kegagalan persistensi menghasilkan status tidak pasti tanpa retry pengiriman. Lihat [migrasi](../DATABASE.md).
+
 > Terakhir diperbarui: **2026-12-20** · Status: **Implementation Complete — Targeted Validation Passed (Live Supabase & Webpushr Unverified)**
 > **Batas Implementasi Saat Ini:** Phase 1 (koneksi & enkripsi), Phase 2 (draft campaign, Table/Calendar View, Campaign History), Phase 3.1 (WebP 500 px + preview Desktop/Mobile), Phase 3.2 (filesystem storage & metadata), Phase 3.3 (Image Storage tab, retensi, cleanup & reconciliation), Phase 3.4 (**ADR-014**: Supabase Storage privat `webpushr-campaign-images` + adapter multi-provider), dan **Phase 4 (single campaign scheduling API `POST /v1/notification/send/all`, atomic claim RPC, distributed rate limit 1 req/s, publikasi gambar HTTPS terkendali, konfirmasi eksplisit, `schedule_unknown` recovery, dilindungi feature flag `WEBPUSHR_DELIVERY_ENABLED=false`)** sudah diimplementasikan (lihat [../features/PUSH_NOTIFICATION_CAMPAIGNS.md](../features/PUSH_NOTIFICATION_CAMPAIGNS.md)). Live scheduling **belum diaktifkan** dan **belum diuji ke production**; Send Now, bulk scheduling, Excel/ZIP import, serta sync performa/delivery status otomatis (Phase 5+) **belum diimplementasikan**.
 

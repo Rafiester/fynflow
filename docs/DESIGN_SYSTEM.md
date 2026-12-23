@@ -1,5 +1,7 @@
 # Design System — FynFlow
 
+**Dialog Webpushr** — [Add Website dan konfirmasi pengiriman](reference/COMPONENT_MAP.md) memakai header/footer tetap, body bergulir mandiri, batas 90dvh dan grid responsif. Gunakan NativeSelect selebar kolom dengan min-width nol untuk label zona waktu panjang.
+
 > Terakhir diverifikasi: **2026-12-21** · Sumber kebenaran: `src/app/design-tokens.css`, `src/app/globals.css`, & `src/app/layout.tsx` · Showcase dev-only: `/design-system`
 
 ---

@@ -74,6 +74,11 @@ export interface EligibilityContext {
   /** Whether to strictly require server-side fingerprint match (default true on server). */
   requireFingerprintMatch?: boolean;
   hasBlockingAttempt?: boolean;
+  /**
+   * When true (instant delivery / Send Now), the future-delivery-time buffer rule is
+   * skipped. All content, approval, image, connection, and status rules still apply.
+   */
+  skipScheduleTimeCheck?: boolean;
 }
 
 export interface ChangedApprovedField {
@@ -334,7 +339,11 @@ export function evaluateCampaignEligibility(
     });
   }
 
-  if (Number.isFinite(plannedMs) && plannedMs < nowMs + bufferMinutes * 60 * 1000) {
+  if (
+    !ctx.skipScheduleTimeCheck &&
+    Number.isFinite(plannedMs) &&
+    plannedMs < nowMs + bufferMinutes * 60 * 1000
+  ) {
     deliveryValid = false;
     issues.push({
       code: "delivery_time_too_soon",
