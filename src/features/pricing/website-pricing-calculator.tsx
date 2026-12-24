@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -8,6 +9,7 @@ import {
   Calculator,
   CheckCircle2,
   FilePlus,
+  FileSpreadsheet,
   Layers,
   RefreshCw,
   SlidersHorizontal,
@@ -56,6 +58,10 @@ import { SavePackageDialog } from "./components/save-package-dialog";
 import { SelectedItemsTable } from "./components/selected-items-table";
 import { StartingScreen } from "./components/starting-screen";
 import { UsePackageDialog } from "./components/use-package-dialog";
+import {
+  buildQuotationFromCalculator,
+  QUOTATION_TRANSFER_STORAGE_KEY,
+} from "@/features/quotation/model";
 
 const BASE_PACKAGE_SECTION: PricingSection = "Website Development Package";
 const ADDON_SECTIONS = PRICING_SECTIONS.filter((s) => s !== BASE_PACKAGE_SECTION);
@@ -72,6 +78,7 @@ interface ToastNotice {
  * and a centered Add Items modal.
  */
 export function WebsitePricingCalculator() {
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   // Workspace mode: null shows the compact two-option starting screen (no Pricing Summary yet).
@@ -587,6 +594,30 @@ export function WebsitePricingCalculator() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={lines.length === 0}
+                onClick={() => {
+                  try {
+                    const draft = buildQuotationFromCalculator(
+                      lines,
+                      summary,
+                      estimateName,
+                    );
+                    window.sessionStorage.setItem(
+                      QUOTATION_TRANSFER_STORAGE_KEY,
+                      JSON.stringify(draft),
+                    );
+                    router.push("/tools/quotation?from=calculator");
+                  } catch {
+                    showToast("Could not transfer estimate to Quotation.");
+                  }
+                }}
+              >
+                <FileSpreadsheet className="size-3.5" aria-hidden="true" />
+                <span>Create Quotation</span>
+              </Button>
               <Button
                 variant="outline"
                 size="xs"

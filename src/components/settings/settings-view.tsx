@@ -75,6 +75,7 @@ import {
 } from "./settings-row";
 import { EditProjectDialog } from "./project-alias-editor";
 import { MasterPricingPanel } from "./master-pricing-panel";
+import { QuotationTemplatesPanel } from "@/features/quotation/components/quotation-templates-panel";
 
 type SettingsTab =
   | "general"
@@ -83,6 +84,7 @@ type SettingsTab =
   | "capacity"
   | "timeline"
   | "pricing"
+  | "quotation-templates"
   | "appearance"
   | "data";
 
@@ -93,6 +95,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: "capacity", label: "Capacity" },
   { id: "timeline", label: "Timeline" },
   { id: "pricing", label: "Master Pricing" },
+  { id: "quotation-templates", label: "Quotation Templates" },
   { id: "appearance", label: "Appearance" },
   { id: "data", label: "Data & Backup" },
 ];
@@ -1783,6 +1786,9 @@ export function SettingsView() {
             {readOnlyNotice}
             <MasterPricingPanel isAdmin={isAdmin} />
           </div>
+        ) : null}
+        {activeTab === "quotation-templates" ? (
+          <QuotationTemplatesPanel isAdmin={isAdmin} />
         ) : null}
 
       </TabsContent>

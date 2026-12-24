@@ -9,6 +9,7 @@ import {
   CalendarRange,
   ChevronDown,
   Database,
+  FileSpreadsheet,
   Info,
   KeyRound,
   LayoutDashboard,
@@ -79,6 +80,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/timeline", label: "Master Timeline", icon: CalendarRange, section: "REPORTING" },
   { href: "/workload", label: "Team Workload", icon: Users, section: "REPORTING" },
   { href: "/tools/website-pricing-calculator", label: "Price Calculator", icon: Calculator, section: "ADDITIONAL_TOOLS" },
+  { href: "/tools/quotation", label: "Quotation", icon: FileSpreadsheet, section: "ADDITIONAL_TOOLS" },
   { href: "/tools/push-notification", label: "Webpushr", icon: Bell, section: "ADDITIONAL_TOOLS" },
   { href: "/tools/email-marketing-report", label: "Mailjet", icon: Mail, section: "ADDITIONAL_TOOLS" },
   { href: "/integration", label: "Integration Center", icon: Plug, section: "SYSTEM" },
@@ -108,6 +110,10 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
   "/tools/website-pricing-calculator": {
     title: "Website Pricing Calculator",
     description: "Estimate website package pricing with add-ons, custom items, and markup.",
+  },
+  "/tools/quotation": {
+    title: "Quotation",
+    description: "Build client-ready quotations with grouped packages, ASF/VAT, and Excel export.",
   },
   "/tools/push-notification": {
     title: "Webpushr Push Notification",

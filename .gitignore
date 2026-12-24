@@ -65,3 +65,4 @@ private-data/
 FynFlow_Backup_*.json
 
 !.env.production.example
+!src/features/quotation/assets/quotation-template.xlsx

@@ -140,3 +140,20 @@ erDiagram
   - **Zero access:** 4 tabel Mailjet, 14 tabel Klaarin operasional, bucket `workspace-snapshots`.
 
 **Catatan Teknis:** Lihat `TD-13` (global `net._http_response` pada `read_klaarin_cron_status()`), `TD-22` (`save_workspace_edits()` hanya mengunci 6/10 tabel), dan `TD-23` (`set_updated_at`, `deleted_timeline_activities` tanpa RLS, missing trigger `team_members`, truncation guard `integer` di `projects.klaarin_project_id`, missing FKs) di [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md).
+
+---
+
+## 7. Quotation Management (Pending Migrations `20261225000100`, `20261225000200` & `20261225000300`)
+
+- **Tabel `public.quotations`:** Singleton workspace (`workspace_id = 'default'`), owner-scoped + admin read access via RLS (`quotations_owner_or_admin_select`), `status` (`draft`, `finalized`, `sent`, `approved`, `rejected`, `archived`), `previous_status` (restore akurat), `revision` (optimistic concurrency lock), `revision_number` (revisi bisnis `0 = Original, 1 = R1, 2 = R2`), `root_quotation_id`, `parent_quotation_id`, `base_quote_number`, `numbering_mode`, `project_code`, `revision_reason`, `sequence_year`, `sequence_number`, `template_version` (`floothink-v1`), `template_id` (FK nullable), `template_snapshot jsonb` (immutable snapshot), unique partial indexes untuk nomor resmi & nomor revisi keluarga, total finansial server-calculated, dan `snapshot jsonb` klien independen.
+- **Tabel `public.quotation_templates`:** Konfigurasi branding/logo/colors/headers/financial defaults/terms/signatories workspace-scoped, seed built-in Floothink (`00000000-0000-4000-8000-000000000001`), unique partial index 1 default aktif per workspace, RLS active select, mutasi khusus admin via server.
+- **Tabel `public.quotation_numbering_settings` & `public.quotation_number_sequences`:** Pengaturan prefix/mode/starting sequence/suffix revisi serta counter tahunan atomik server-only.
+- **RPC Atomik (`SECURITY DEFINER`, `SET search_path = ''`, execute hanya `service_role`):** `save_quotation(...)`, `finalize_quotation(...)`, dan `create_quotation_revision(...)` *(diperbarui Phase 12.5 untuk menyalin `template_id` dan `template_snapshot`)*.
+- **Applied di `FynFlow-Live` (`kwrwfwuferdjcpjusasr`) — Phase 12.6:**
+  - `20261224214952` — `quotations`
+  - `20261224215959` — `quotation_number_sequences_check`
+  - `20261224220007` — `quotation_numbering_and_revisions_core`
+  - `20261224220016` — `quotation_templates_schema`
+  - `20261224220030` — `quotation_rpcs_finalize_and_revision`
+  - Constraint `quotations_revision_number_check` diperlonggar ke `CHECK ((revision_number >= 0))`. *(Catatan: timestamp lokal `20261225000100` bertabrakan dengan migrasi remote `webpushr_instant_and_test_delivery`; tidak ada konflik nama objek).*
+  - *Terverifikasi live:* 4 tabel RLS aktif, 3 policy, 3 RPC `SECURITY DEFINER` (`search_path=""`, `service_role` only), built-in template `Floothink Default` terseed, baseline `pricing_catalog_items = 58` & `object_storage_connections = 1` utuh.

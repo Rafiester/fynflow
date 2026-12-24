@@ -53,6 +53,16 @@ GET menambah `connectionId`, `environment`, `connectionDeliveryEnabled` dan `mod
 | 35 | `/api/workspace/pricing/import` | `POST` | Local loopback / `administrator` only (+ Origin check; multipart `.xlsx` `<= 8 MiB`, `mode: preview\|commit`, atomic replace) | `nodejs` / `30s` |
 | 36 | `/api/workspace/pricing/packages` | `GET`, `POST` | Local loopback / Active user (owner-scoped; list & create reusable custom packages, `Cache-Control: private, no-store`, atomic RPC) | `nodejs` |
 | 37 | `/api/workspace/pricing/packages/[packageId]` | `GET`, `PATCH`, `DELETE` | Local loopback / Owner active user (`update`, `rename`, `duplicate`, `delete`; Origin check) | `nodejs` |
+| 38 | `/api/workspace/quotation/export` | `POST` | Local loopback / Active user (+ Origin check; Zod strip unknown fields, formula-injection sanitization, returns native single-sheet `.xlsx`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`) | `nodejs` |
+| 39 | `/api/workspace/quotation/export-pdf` | `POST` | Local loopback / Active user (+ Origin check; Zod strip unknown fields, zero-dep native selectable-text A4 PDF 1.4 with logo `/SMask` & deterministic pagination, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`) | `nodejs` |
+| 40 | `/api/workspace/quotations` | `GET`, `POST` | Local loopback / Active user (`GET`: owner or admin list w/ search/status/date/sort/pagination; `POST`: create Draft w/ server-recalculated snapshot, Origin check) | `nodejs` |
+| 41 | `/api/workspace/quotations/[quotationId]` | `GET`, `PATCH` | Local loopback / Owner or admin (`PATCH`: Draft-only w/ optimistic concurrency `expectedRevision` `409`, Origin check) | `nodejs` |
+| 42 | `/api/workspace/quotations/[quotationId]/status` | `POST` | Local loopback / Owner or admin (explicit lifecycle transitions; `finalize` atomically allocates official number when automatic & rejects duplicates `409 duplicate_quote_number`; `expectedRevision` `409`, Origin check) | `nodejs` |
+| 43 | `/api/workspace/quotations/settings` | `GET`, `PUT` | Local loopback / Active (`PUT`: admin in hosted mode; numbering config + next annual sequence suggestion, Origin check) | `nodejs` |
+| 44 | `/api/workspace/quotations/[quotationId]/duplicate` | `POST` | Local loopback / Owner or admin (creates independent draft copy, `keepClientInfo`, resets number/status/revisions/approvals/date) | `nodejs` |
+| 45 | `/api/workspace/quotations/[quotationId]/revisions` | `GET`, `POST` | Local loopback / Owner or admin (`GET`: immutable family timeline; `POST`: creates linked `R1`/`R2` revision draft from eligible finalized/sent/approved/rejected doc) | `nodejs` |
+| 46 | `/api/workspace/quotations/templates` | `GET`, `POST` | Local loopback / Active (`GET`: active/all templates; `POST`: admin-only create in hosted mode, Origin check) | `nodejs` |
+| 47 | `/api/workspace/quotations/templates/[templateId]` | `GET`, `PATCH` | Local loopback / Active (`PATCH`: admin-only actions `update`/`duplicate`/`set_default`/`archive`/`restore`/`reset_default`, Origin check) | `nodejs` |
 
 ---
 

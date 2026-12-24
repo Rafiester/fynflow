@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   devIndicators: false,
+  outputFileTracingIncludes: {
+    "/api/workspace/quotation/export": ["./src/features/quotation/assets/**/*"],
+    "/api/workspace/quotation/export-pdf": ["./src/features/quotation/assets/**/*"],
+  },
   experimental: {
     optimizePackageImports: [
       "lucide-react",
