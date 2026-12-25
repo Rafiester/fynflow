@@ -413,7 +413,7 @@ export function ManagementOverviewDashboard({
   return (
     <div className="space-y-4">
       {/* 1. Compact Dashboard Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-2.5 text-xs">
+      <div className="ff-toolbar text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
@@ -761,35 +761,32 @@ export function ManagementOverviewDashboard({
       </div>
 
       {/* 3. Four Primary Management KPIs */}
-      <section aria-label="Primary management KPIs" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Primary management KPIs" className="ff-kpis grid grid-cols-1 gap-px overflow-hidden rounded-panel border border-border bg-border shadow-panel sm:grid-cols-2 xl:grid-cols-4">
         <div
-          className={cn(
-            "rounded-lg border p-4 transition-colors",
-            kpis ? "border-status-info-border bg-status-info-surface/40" : "border-border bg-surface",
-          )}
+          className="bg-card p-4"
         >
-          <div className="text-[12px] font-medium text-status-info-foreground">Active Projects</div>
-          <div className="mt-1.5 text-[28px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
+          <div className="text-support font-medium text-text-secondary">Active Projects</div>
+          <div className="mt-1.5 text-kpi font-semibold leading-tight tracking-tight tabular-nums text-foreground">
             {kpis ? kpis.activeProjectsCount : "—"}
           </div>
-          <div className="mt-1 text-[12px] text-muted-foreground tabular-nums">
+          <div className="mt-1 text-support text-muted-foreground tabular-nums">
             {kpis ? `${kpis.onTrackProjectsCount} on track · ${mappedProjectsTotal} mapped` : "Loading workspace…"}
           </div>
         </div>
 
         <div
           className={cn(
-            "rounded-lg border p-4 transition-colors",
+            "p-4 transition-colors",
             kpis && tasksSynced && kpis.atRiskProjectsCount > 0
-              ? "border-status-danger-border bg-status-danger-surface/40"
+              ? "bg-status-danger-surface"
               : kpis && tasksSynced && kpis.attentionProjectsCount > 0
-                ? "border-status-warning-border bg-status-warning-surface/40"
-                : "border-border bg-surface",
+                ? "bg-status-warning-surface"
+                : "bg-card",
           )}
         >
           <div
             className={cn(
-              "text-[12px] font-medium",
+              "text-support font-medium",
               kpis && tasksSynced && kpis.atRiskProjectsCount > 0
                 ? "text-status-danger-foreground"
                 : kpis && tasksSynced && kpis.attentionProjectsCount > 0
@@ -801,7 +798,7 @@ export function ManagementOverviewDashboard({
           </div>
           <div
             className={cn(
-              "mt-1.5 text-[28px] font-semibold leading-tight tracking-tight tabular-nums",
+              "mt-1.5 text-kpi font-semibold leading-tight tracking-tight tabular-nums",
               kpis && tasksSynced && kpis.atRiskProjectsCount > 0
                 ? "text-status-danger-foreground"
                 : kpis && tasksSynced && kpis.attentionProjectsCount > 0
@@ -811,7 +808,7 @@ export function ManagementOverviewDashboard({
           >
             {kpis && tasksSynced ? kpis.atRiskProjectsCount + kpis.attentionProjectsCount : "—"}
           </div>
-          <div className="mt-1 text-[12px] text-muted-foreground tabular-nums">
+          <div className="mt-1 text-support text-muted-foreground tabular-nums">
             {!kpis
               ? "Loading…"
               : !tasksSynced
@@ -823,19 +820,11 @@ export function ManagementOverviewDashboard({
         </div>
 
         <div
-          className={cn(
-            "rounded-lg border p-4 transition-colors",
-            kpis &&
-              timeSynced &&
-              kpis.teamActualUtilizationPct !== null &&
-              kpis.teamActualUtilizationPct >= kpis.monthlyTargetPct
-              ? "border-status-success-border bg-status-success-surface/40"
-              : "border-border bg-surface",
-          )}
+          className="bg-card p-4"
         >
           <div
             className={cn(
-              "text-[12px] font-medium",
+              "text-support font-medium",
               kpis &&
                 timeSynced &&
                 kpis.teamActualUtilizationPct !== null &&
@@ -846,14 +835,14 @@ export function ManagementOverviewDashboard({
           >
             Team Utilization
           </div>
-          <div className="mt-1.5 text-[28px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
+          <div className="mt-1.5 text-kpi font-semibold leading-tight tracking-tight tabular-nums text-foreground">
             {kpis?.teamEffectiveCapacityHours === 0
               ? "N/A"
               : kpis?.teamActualUtilizationPct !== null && kpis?.teamActualUtilizationPct !== undefined
                 ? `${kpis.teamActualUtilizationPct.toFixed(1)}%`
                 : "—"}
           </div>
-          <div className="mt-1 text-[12px] text-muted-foreground tabular-nums">
+          <div className="mt-1 text-support text-muted-foreground tabular-nums">
             {kpis
               ? timeSynced
                 ? `Target ${kpis.monthlyTargetPct}% · ${kpis.membersTargetAchievedCount + kpis.membersOnTrackCount} on pace`
@@ -863,16 +852,11 @@ export function ManagementOverviewDashboard({
         </div>
 
         <div
-          className={cn(
-            "rounded-lg border p-4 transition-colors",
-            kpis && timeSynced && kpis.actualLoggedHours !== null
-              ? "border-status-teal-border bg-status-teal-surface/40"
-              : "border-border bg-surface",
-          )}
+          className="bg-card p-4"
         >
           <div
             className={cn(
-              "text-[12px] font-medium",
+              "text-support font-medium",
               kpis && timeSynced && kpis.actualLoggedHours !== null
                 ? "text-status-teal-foreground"
                 : "text-muted-foreground",
@@ -880,12 +864,12 @@ export function ManagementOverviewDashboard({
           >
             Actual Logged Hours
           </div>
-          <div className="mt-1.5 text-[28px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
+          <div className="mt-1.5 text-kpi font-semibold leading-tight tracking-tight tabular-nums text-foreground">
             {kpis?.actualLoggedHours !== null && kpis?.actualLoggedHours !== undefined
               ? `${kpis.actualLoggedHours.toFixed(1)}h`
               : "—"}
           </div>
-          <div className="mt-1 text-[12px] text-muted-foreground tabular-nums">
+          <div className="mt-1 text-support text-muted-foreground tabular-nums">
             {kpis?.teamEffectiveCapacityHours !== null && kpis?.teamEffectiveCapacityHours !== undefined && timeSynced
               ? `of ${kpis.teamEffectiveCapacityHours.toFixed(0)}h effective capacity`
               : "Time logs not synced"}

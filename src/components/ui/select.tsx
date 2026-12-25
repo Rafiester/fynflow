@@ -17,7 +17,7 @@ export const SelectLabel = ({
 }: React.ComponentPropsWithoutRef<typeof RadixSelect.Label>) => (
   <RadixSelect.Label
     className={cn(
-      "px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-helper-text",
+      "px-2.5 py-1.5 text-support font-medium text-helper-text",
       className,
     )}
     {...props}
@@ -108,7 +108,7 @@ export function SelectItem({
   return (
     <RadixSelect.Item
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-control py-1.5 pl-2.5 pr-8 text-table text-foreground outline-none transition-colors duration-(--motion-control) min-h-[34px] data-[highlighted]:bg-dropdown-hover data-[state=checked]:bg-dropdown-selected data-[state=checked]:font-medium data-[state=checked]:text-dropdown-selected-text data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "relative flex w-full cursor-pointer select-none items-center gap-2 min-h-control-compact rounded-compact py-1.5 pl-2.5 pr-8 text-table text-foreground outline-none transition-colors duration-(--motion-control) min-h-[34px] data-[highlighted]:bg-dropdown-hover data-[state=checked]:bg-dropdown-selected data-[state=checked]:font-medium data-[state=checked]:text-dropdown-selected-text data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
       {...props}
@@ -247,7 +247,7 @@ export function Combobox({
         align="start"
         sideOffset={5}
         className={cn(
-          "w-[var(--radix-popover-trigger-width)] min-w-[220px] rounded-dropdown border-dropdown-border bg-dropdown-bg p-0 shadow-dropdown",
+          "w-[var(--radix-popover-trigger-width)] min-w-[min(220px,calc(100vw-2rem))] rounded-dropdown border-dropdown-border bg-dropdown-bg p-0 shadow-dropdown",
           contentClassName,
         )}
       >
@@ -297,7 +297,7 @@ export function Combobox({
         <div
           id={listboxId}
           role="listbox"
-          className="max-h-64 overflow-y-auto p-1"
+          className="max-h-64 overflow-y-auto overscroll-contain p-1"
           data-lenis-prevent
         >
           {filtered.length === 0 ? (
@@ -314,7 +314,7 @@ export function Combobox({
               return (
                 <React.Fragment key={opt.value}>
                   {showGroup ? (
-                    <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-helper-text">
+                    <div className="px-2.5 pb-1 pt-2 text-support font-medium text-helper-text">
                       {opt.group}
                     </div>
                   ) : null}

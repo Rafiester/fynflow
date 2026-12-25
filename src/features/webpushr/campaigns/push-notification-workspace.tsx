@@ -214,7 +214,7 @@ export function PushNotificationWorkspace({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-0">
           <TabsList
             aria-label="Push Notification sections"
-            className="gap-1 border-b-0"
+            className="max-w-full gap-1 border-b-0"
           >
             <TabsTrigger value="scheduler" className="min-h-9 px-3 text-table">
               Campaign Scheduler
@@ -273,7 +273,7 @@ export function PushNotificationWorkspace({
         {switchBlockedNotice ? (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-panel border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+            className="flex items-center gap-2 rounded-control border border-status-warning-border bg-status-warning-surface px-3 py-2 text-table text-status-warning-foreground"
           >
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{switchBlockedNotice}</span>
@@ -328,7 +328,7 @@ export function PushNotificationWorkspace({
         {activeConnection?.environment === "staging" ? (
           <div
             role="status"
-            className="flex items-center gap-2 rounded-panel border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+            className="flex items-center gap-2 rounded-control border border-status-warning-border bg-status-warning-surface px-3 py-2 text-table text-status-warning-foreground"
           >
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
             <span>

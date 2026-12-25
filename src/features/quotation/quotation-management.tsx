@@ -399,7 +399,7 @@ export function QuotationManagement() {
             <DropdownMenu.Content
               align="end"
               sideOffset={4}
-              className="z-50 min-w-[186px] rounded-panel border border-border bg-popover p-1 shadow-overlay"
+              className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain min-w-[186px] rounded-dropdown border border-border bg-popover p-1 shadow-overlay"
             >
               <DropdownMenu.Item
                 className={menuItemCls}
@@ -501,8 +501,8 @@ export function QuotationManagement() {
       ) : null}
 
       {/* Compact Management Toolbar */}
-      <div className="flex flex-col gap-3 rounded-panel border border-border bg-surface/60 p-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
+      <div className="ff-toolbar">
+        <div className="flex flex-[1_1_36rem] flex-wrap items-center gap-2">
           <SearchInput
             wrapperClassName="w-full sm:w-64"
             fieldSize="compact"
@@ -554,7 +554,7 @@ export function QuotationManagement() {
                 setPage(1);
               }}
               aria-label="Date from"
-              className="w-[144px] [color-scheme:light] dark:[color-scheme:dark]"
+              className="w-[min(144px,38vw)] [color-scheme:light] dark:[color-scheme:dark]"
             />
             <span className="text-[12px] text-helper-text">–</span>
             <Input
@@ -566,7 +566,7 @@ export function QuotationManagement() {
                 setPage(1);
               }}
               aria-label="Date to"
-              className="w-[144px] [color-scheme:light] dark:[color-scheme:dark]"
+              className="w-[min(144px,38vw)] [color-scheme:light] dark:[color-scheme:dark]"
             />
           </div>
           {(searchInput || dateFrom || dateTo || statusFilter !== "active") ? (
@@ -607,7 +607,7 @@ export function QuotationManagement() {
       </div>
 
       {/* Table Container */}
-      <div className="overflow-hidden rounded-panel border border-border bg-card">
+      <div className="overflow-hidden rounded-panel border border-border bg-card shadow-panel">
         {error ? (
           <div className="flex flex-wrap items-center justify-between gap-3 p-6 text-table text-status-danger-foreground">
             <span>{error}</span>
@@ -649,18 +649,18 @@ export function QuotationManagement() {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left text-[12px]">
+          <div role="region" aria-label="Quotation list" tabIndex={0} className="overflow-x-auto focus-visible:outline-offset-[-2px]">
+            <table aria-label="Quotations" className="ff-table w-full min-w-[880px] border-collapse text-left text-table tabular-nums">
               <thead>
-                <tr className="border-b border-border bg-surface text-[11.5px] font-medium text-text-secondary">
-                  <th className="px-2.5 py-2.5">Quote #</th>
-                  <th className="px-2 py-2.5">Client</th>
-                  <th className="px-2 py-2.5">Project</th>
-                  <th className="px-2 py-2.5">Date</th>
-                  <th className="px-2 py-2.5 text-right">Grand Total</th>
-                  <th className="px-2 py-2.5">Status</th>
-                  <th className="px-2 py-2.5">Updated</th>
-                  <th className="px-2.5 py-2.5 text-right">Actions</th>
+                <tr className="border-b border-border bg-table-heading text-support font-medium text-text-secondary">
+                  <th scope="col" className="px-2.5 py-2.5">Quote #</th>
+                  <th scope="col" className="px-2 py-2.5">Client</th>
+                  <th scope="col" className="px-2 py-2.5">Project</th>
+                  <th scope="col" className="px-2 py-2.5">Date</th>
+                  <th scope="col" className="px-2 py-2.5 text-right">Grand Total</th>
+                  <th scope="col" className="px-2 py-2.5">Status</th>
+                  <th scope="col" className="px-2 py-2.5">Updated</th>
+                  <th scope="col" className="px-2.5 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">

@@ -72,7 +72,7 @@ export function ScheduleConfirmationDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="flex max-h-[90dvh] max-w-lg flex-col overflow-hidden">
+      <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] max-w-xl flex-col overflow-hidden">
         <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2 text-subsection font-semibold">
             <Send className="size-4 text-primary" aria-hidden="true" />
@@ -84,16 +84,16 @@ export function ScheduleConfirmationDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-1 text-xs [overflow-wrap:anywhere]">
+        <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-1 text-table tabular-nums [overflow-wrap:anywhere]">
           {/* Prominent Target Website */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-border bg-muted/35 px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border-s-[3px] border-status-info-border bg-status-info-surface px-3 py-2">
             <div className="flex min-w-0 items-center gap-2">
               <Globe className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="break-words font-semibold text-foreground">
                   {readiness.websiteName ?? "Website not configured"}
                 </p>
-                <p className="break-all font-mono text-[11px] text-foreground">
+                <p className="break-all font-mono text-support text-foreground">
                   {readiness.websiteDomain ?? "—"}
                 </p>
               </div>
@@ -132,7 +132,7 @@ export function ScheduleConfirmationDialog({
           ) : null}
 
           {!test && readiness.duplicateWarnings.length > 0 ? (
-            <div className="flex items-start gap-2 rounded-panel border border-status-warning-border bg-status-warning-surface px-3 py-2 text-[11px] text-status-warning-foreground">
+            <div className="flex items-start gap-2 rounded-panel border border-status-warning-border bg-status-warning-surface px-3 py-2 text-support text-status-warning-foreground">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <div>
                 <p className="font-medium">
@@ -147,23 +147,23 @@ export function ScheduleConfirmationDialog({
 
           <dl className="grid grid-cols-1 gap-2 rounded-panel border border-border bg-card p-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <dt className="text-[11px] text-muted-foreground">Campaign Name</dt>
+              <dt className="text-support text-muted-foreground">Campaign Name</dt>
               <dd className="mt-0.5 font-medium text-foreground">{campaign.campaignName}</dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-[11px] text-muted-foreground">Notification Title</dt>
+              <dt className="text-support text-muted-foreground">Notification Title</dt>
               <dd className="mt-0.5 font-medium text-foreground">
                 {campaign.notificationTitle ?? "—"}
               </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-[11px] text-muted-foreground">Notification Message</dt>
+              <dt className="text-support text-muted-foreground">Notification Message</dt>
               <dd className="mt-0.5 whitespace-pre-wrap text-foreground">
                 {campaign.notificationMessage ?? "—"}
               </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-[11px] text-muted-foreground">Destination URL</dt>
+              <dt className="text-support text-muted-foreground">Destination URL</dt>
               <dd className="mt-0.5 truncate">
                 {campaign.targetUrl ? (
                   <a
@@ -182,14 +182,14 @@ export function ScheduleConfirmationDialog({
             </div>
             {schedule && <>
             <div>
-              <dt className="text-[11px] text-muted-foreground">Delivery Schedule</dt>
+              <dt className="text-support text-muted-foreground">Delivery Schedule</dt>
               <dd className="mt-0.5 font-medium text-foreground tabular-nums">
                 {formatPlannedDateLabel(local.date)}, {local.time}{" "}
                 {timezoneShortLabel(campaign.timezone)}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-muted-foreground">Timezone / Audience</dt>
+              <dt className="text-support text-muted-foreground">Timezone / Audience</dt>
               <dd className="mt-0.5 font-medium text-foreground">
                 {campaign.timezone} · All Subscribers
               </dd>
@@ -205,14 +205,14 @@ export function ScheduleConfirmationDialog({
                     className="size-full object-cover"
                   />
                 </div>
-                <span className="truncate text-[11px] text-muted-foreground">
+                <span className="truncate text-support text-muted-foreground">
                   {campaign.imageAsset.fileName} ({campaign.imageAsset.width}×{campaign.imageAsset.height})
                 </span>
               </div>
             ) : null}
           </dl>
 
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-support text-muted-foreground">
             Note: Webpushr does not automatically verify that API credentials match this website domain.
           </p>
 

@@ -18,7 +18,7 @@ export const fieldSizeClasses: Record<FieldSize, string> = {
  * Distinct read-only vs disabled appearance. Fully themed for Light & Dark.
  */
 export const fieldClassName =
-  "rounded-control border border-input-border bg-input-bg text-body text-foreground transition-[border-color,box-shadow,background-color] duration-(--motion-control) placeholder:text-input-placeholder hover:not-disabled:not-read-only:border-input-border-hover focus-visible:outline-none focus-visible:border-input-border-focus focus-visible:ring-[3px] focus-visible:ring-input-focus-ring aria-invalid:border-input-error-border aria-invalid:bg-input-error-bg/40 aria-invalid:focus-visible:border-input-error-border aria-invalid:focus-visible:ring-input-error-ring read-only:cursor-default read-only:border-input-readonly-border read-only:bg-input-readonly-bg disabled:cursor-not-allowed disabled:border-input-disabled-border disabled:bg-input-disabled-bg disabled:text-input-disabled-text";
+  "min-w-0 rounded-control border border-input-border bg-input-bg text-body text-foreground transition-[border-color,box-shadow,background-color] duration-(--motion-control) placeholder:text-input-placeholder hover:not-disabled:not-read-only:border-input-border-hover focus-visible:outline-none focus-visible:border-input-border-focus focus-visible:ring-[3px] focus-visible:ring-input-focus-ring aria-invalid:border-input-error-border aria-invalid:bg-input-error-bg/40 aria-invalid:focus-visible:border-input-error-border aria-invalid:focus-visible:ring-input-error-ring read-only:cursor-default read-only:border-input-readonly-border read-only:bg-input-readonly-bg disabled:cursor-not-allowed disabled:border-input-disabled-border disabled:bg-input-disabled-bg disabled:text-input-disabled-text file:me-3 file:cursor-pointer file:font-medium file:text-link";
 
 export interface InputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "prefix"> {
@@ -73,7 +73,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <div
         className={cn(
-          "flex w-full min-w-0 items-center rounded-control border border-input-border bg-input-bg text-foreground transition-[border-color,box-shadow,background-color] duration-(--motion-control)",
+          "flex w-full min-w-0 items-center min-w-0 rounded-control border border-input-border bg-input-bg text-foreground transition-[border-color,box-shadow,background-color] duration-(--motion-control)",
           fieldSize === "compact"
             ? "h-control-compact text-table"
             : fieldSize === "large"
@@ -106,7 +106,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           disabled={disabled}
           readOnly={readOnly}
           className={cn(
-            "h-full w-full min-w-0 flex-1 bg-transparent text-inherit placeholder:text-input-placeholder focus:outline-none focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:text-input-disabled-text",
+            "h-full w-full min-w-0 flex-1 bg-transparent text-inherit placeholder:text-input-placeholder focus:outline-none focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:text-input-disabled-text file:me-3 file:cursor-pointer file:font-medium file:text-link",
             leadingIcon ? "pl-2" : prefix ? "pl-0" : "pl-3",
             trailingIcon ? "pr-2" : suffix ? "pr-1.5" : "pr-3",
             className,

@@ -488,7 +488,7 @@ export function CampaignTable({
       ) : null}
 
       <TableViewport label="Push notification campaigns">
-        <table className="w-full min-w-[820px] border-collapse text-left">
+        <table className="ff-table w-full min-w-[900px] border-collapse text-left text-table">
           <caption className="sr-only">Push notification campaigns</caption>
           <thead className="sticky top-0 z-10 border-b border-border bg-surface">
             {table.getHeaderGroups().map((headerGroup) => (

@@ -505,15 +505,15 @@ export function CampaignScheduler({
       {/* Compact Summary Strip */}
       <dl
         aria-label="Campaign summary for selected period"
-        className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-border bg-border sm:grid-cols-5"
       >
         {summaryItems.map((item) => (
           <div
             key={item.label}
-            className="flex items-baseline justify-between gap-2 rounded-panel border border-border bg-card px-3 py-2"
+            className="flex min-w-0 flex-wrap items-baseline justify-between gap-1 bg-card px-3 py-3 last:col-span-2 sm:last:col-span-1"
           >
-            <dt className="truncate text-xs text-muted-foreground">{item.label}</dt>
-            <dd className="text-sm font-semibold text-foreground tabular-nums">
+            <dt className="text-support text-muted-foreground">{item.label}</dt>
+            <dd className="text-subsection font-semibold text-foreground tabular-nums">
               {item.value}
             </dd>
           </div>
@@ -533,7 +533,7 @@ export function CampaignScheduler({
 
       <Card className="w-full min-w-0 overflow-hidden">
         {/* Compact Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <IconButton
               label="Previous month"

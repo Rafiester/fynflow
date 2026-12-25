@@ -582,12 +582,12 @@ export function CampaignEditor({
             id="webpushr-campaign-editor-form"
             onSubmit={handleSubmit}
             noValidate
-            className="flex-1 space-y-5 overflow-y-auto px-4 py-4"
+            className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4"
             data-lenis-prevent="true"
           >
             {/* Section 1: Campaign Details */}
             <div className="space-y-3.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h3 className="text-subsection font-semibold text-foreground">
                 Campaign Details
               </h3>
 
@@ -622,7 +622,7 @@ export function CampaignEditor({
                   </label>
                   <span
                     className={cn(
-                      "text-[11px] tabular-nums",
+                      "text-support tabular-nums",
                       notificationTitle.length >= CAMPAIGN_TITLE_MAX
                         ? "text-status-warning-foreground"
                         : "text-muted-foreground",
@@ -661,7 +661,7 @@ export function CampaignEditor({
                   </label>
                   <span
                     className={cn(
-                      "text-[11px] tabular-nums",
+                      "text-support tabular-nums",
                       notificationMessage.length >= CAMPAIGN_MESSAGE_MAX
                         ? "text-status-warning-foreground"
                         : "text-muted-foreground",
@@ -693,7 +693,7 @@ export function CampaignEditor({
                   <label htmlFor="camp-url" className="text-xs font-medium text-foreground">
                     Destination URL
                   </label>
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                  <span className="text-support text-muted-foreground tabular-nums">
                     {targetUrl.length}/{CAMPAIGN_URL_MAX}
                   </span>
                 </div>
@@ -748,7 +748,7 @@ export function CampaignEditor({
 
             {/* Section 3: Delivery Settings */}
             <div className="space-y-3.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h3 className="text-subsection font-semibold text-foreground">
                 Delivery Settings
               </h3>
 
@@ -847,20 +847,20 @@ export function CampaignEditor({
                 <div className="border-t border-border" />
                 <dl className="grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    <dt className="text-[11px] text-muted-foreground">Created By</dt>
+                    <dt className="text-support text-muted-foreground">Created By</dt>
                     <dd className="mt-0.5 truncate font-medium text-foreground">
                       {existing.createdByName ?? "—"}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] text-muted-foreground">Updated By</dt>
+                    <dt className="text-support text-muted-foreground">Updated By</dt>
                     <dd className="mt-0.5 truncate font-medium text-foreground">
                       {existing.updatedByName ?? "—"}
                     </dd>
                   </div>
                   {existing.providerCampaignId ? (
                     <div className="col-span-2">
-                      <dt className="text-[11px] text-muted-foreground">Webpushr Campaign ID</dt>
+                      <dt className="text-support text-muted-foreground">Webpushr Campaign ID</dt>
                       <dd className="mt-0.5 font-mono text-xs text-foreground">
                         {existing.providerCampaignId}
                       </dd>
@@ -868,7 +868,7 @@ export function CampaignEditor({
                   ) : null}
                   {existing.scheduledAt ? (
                     <div>
-                      <dt className="text-[11px] text-muted-foreground">Scheduled At</dt>
+                      <dt className="text-support text-muted-foreground">Scheduled At</dt>
                       <dd className="mt-0.5 font-medium text-foreground tabular-nums" suppressHydrationWarning>
                         {formatTimestampJakarta(existing.scheduledAt)}
                       </dd>
@@ -876,7 +876,7 @@ export function CampaignEditor({
                   ) : null}
                   {existing.scheduledByName ? (
                     <div>
-                      <dt className="text-[11px] text-muted-foreground">Scheduled By</dt>
+                      <dt className="text-support text-muted-foreground">Scheduled By</dt>
                       <dd className="mt-0.5 truncate font-medium text-foreground">
                         {existing.scheduledByName}
                       </dd>
@@ -910,11 +910,11 @@ export function CampaignEditor({
                     </div>
                     {existing.sourceApprovalStatus === "pending" ||
                     existing.sourceApprovalStatus === "rejected" ? (
-                      <p className="text-[11px] text-status-danger-foreground">
+                      <p className="text-support text-status-danger-foreground">
                         Source approval is {existing.sourceApprovalStatus}. Scheduling is blocked and cannot be bypassed via generic review.
                       </p>
                     ) : !existingEligibility.contentApproved ? (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-support text-muted-foreground">
                         {dirty
                           ? "Save draft changes before reviewing content for scheduling."
                           : existingEligibility.modifiedAfterApproval
@@ -922,14 +922,14 @@ export function CampaignEditor({
                             : "Review and confirm content before scheduling."}
                       </p>
                     ) : (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-support text-muted-foreground">
                         Content approved{existing.reviewedByName ? ` · reviewed by ${existing.reviewedByName}` : ""}.
                       </p>
                     )}
 
                     {canEdit && !existingEligibility.imageConfirmed ? (
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2">
-                        <span className="text-[11px] text-status-warning-foreground">
+                        <span className="text-support text-status-warning-foreground">
                           {existing.imageReviewStatus === "unmatched"
                             ? "Expected image is unmatched."
                             : existing.imageReviewStatus === "ambiguous"
@@ -1024,7 +1024,7 @@ export function CampaignEditor({
           </form>
 
           {/* Sticky Footer */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
+          <div className="flex max-h-[35dvh] shrink-0 flex-wrap items-center justify-between gap-2 overflow-y-auto border-t border-border bg-surface px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 type="button"

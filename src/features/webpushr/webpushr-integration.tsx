@@ -477,7 +477,7 @@ export function WebpushrWorkspace({
             onDemoModeChange={onDemoModeChange}
           />
           {status?.websiteName || status?.credentialsConfigured ? (
-          <details className="rounded-panel border border-border bg-muted/15 px-3 py-2 text-xs">
+          <details className="rounded-control border-s-2 border-border-strong bg-muted/50 px-3 py-2 text-table">
             <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
               Legacy Single-Website Connection (Read-only Compatibility &amp; Recovery)
             </summary>

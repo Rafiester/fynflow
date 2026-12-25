@@ -105,7 +105,7 @@ export function KlaarinScheduledSyncCard({
   }
 
   return (
-    <section aria-labelledby="klaarin-automation-heading" className="min-w-0 space-y-4 rounded-panel border border-border bg-card p-4">
+    <section aria-labelledby="klaarin-automation-heading" className="min-w-0 space-y-4 rounded-panel border border-border bg-card p-4 shadow-panel sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="klaarin-automation-heading" className="text-subsection font-semibold">

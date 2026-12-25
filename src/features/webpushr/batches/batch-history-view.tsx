@@ -108,7 +108,7 @@ export function BatchHistoryView({
         ) : (
           <>
             <TableViewport label="Scheduling batch history">
-              <table className="w-full min-w-[780px] border-collapse text-left">
+              <table className="ff-table w-full min-w-[820px] border-collapse text-left text-table">
                 <caption className="sr-only">Scheduling batch history</caption>
                 <thead className="sticky top-0 z-10 border-b border-border bg-surface">
                   <tr>

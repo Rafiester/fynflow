@@ -145,7 +145,7 @@ export function MarkupPopoverEditor({
         <div className="space-y-1.5">
           <label
             htmlFor="item-markup-input"
-            className="block text-[12px] font-semibold text-foreground"
+            className="block text-support font-semibold text-foreground"
           >
             Item Markup
           </label>
@@ -168,7 +168,7 @@ export function MarkupPopoverEditor({
               onKeyDown={handleKeyDown}
               className="h-full w-full min-w-0 bg-transparent pl-2.5 pr-1 text-right text-[13px] font-semibold text-foreground tabular-nums focus:outline-none"
             />
-            <span className="select-none pr-2.5 text-[12px] font-medium text-text-secondary">
+            <span className="select-none pr-2.5 text-support font-medium text-text-secondary">
               %
             </span>
           </div>
@@ -207,7 +207,7 @@ export function MarkupPopoverEditor({
         </div>
 
         {/* Live Item Preview */}
-        <dl className="space-y-1.5 rounded-panel border border-border bg-surface/80 p-2.5 text-[12px] tabular-nums">
+        <dl className="space-y-1.5 rounded-panel border border-border bg-surface/80 p-2.5 text-support tabular-nums">
           <div className="flex items-center justify-between text-text-secondary">
             <dt>Base Cost</dt>
             <dd className="font-medium text-foreground">

@@ -369,17 +369,14 @@ export function UserManagementView() {
   return (
     <div className="w-full min-w-0 space-y-5">
       {!supabaseConfigured ? (
-        <SectionMessage tone="warning">
-          Supabase credentials are not configured in this environment. User
-          invitations, role assignments, and password resets require{" "}
-          <span className="font-medium">NEXT_PUBLIC_SUPABASE_URL</span>,{" "}
-          <span className="font-medium">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</span>
-          , and <span className="font-medium">SUPABASE_SECRET_KEY</span>.
+        <SectionMessage tone="info" role="status">
+          User management is unavailable in local mode. Connect Supabase to
+          invite users, assign roles, and reset passwords.
         </SectionMessage>
       ) : null}
 
       {/* Compact Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-panel border border-border bg-surface p-3">
+      <div className="ff-toolbar">
         <SearchInput
           aria-label="Search users"
           placeholder="Search users…"
@@ -418,9 +415,9 @@ export function UserManagementView() {
       <Card>
         <CardContent className="p-0">
           <TableViewport label="User management table">
-            <DataTable caption="Workspace users" className="min-w-[44rem]">
+            <DataTable caption="Workspace users" className={supabaseConfigured ? "min-w-[48rem]" : "max-sm:hidden"}>
               <thead>
-                <tr className="h-row border-b border-border bg-table-header text-table font-medium text-text-secondary">
+                <tr className="h-row border-b border-border bg-table-heading text-support font-medium text-text-secondary">
                   {users.length > 0 ? (
                     <SortableTableHeader
                       className="w-[26%] pl-2"
@@ -586,6 +583,9 @@ export function UserManagementView() {
               </tbody>
             </DataTable>
           </TableViewport>
+          {!supabaseConfigured && (
+            <p className="p-4 text-table text-muted-foreground sm:hidden">No local user directory.</p>
+          )}
         </CardContent>
       </Card>
 
@@ -629,7 +629,7 @@ export function UserManagementView() {
 
       {/* Add User Dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="max-w-sm rounded-[10px]">
+        <DialogContent className="max-w-md rounded-dialog">
           <DialogHeader>
             <DialogTitle>Add User</DialogTitle>
           </DialogHeader>
@@ -700,7 +700,7 @@ export function UserManagementView() {
         open={editTarget !== null}
         onOpenChange={(open) => !open && setEditTarget(null)}
       >
-        <DialogContent className="max-w-sm rounded-[10px]">
+        <DialogContent className="max-w-md rounded-dialog">
           <DialogHeader>
             <DialogTitle>Edit User</DialogTitle>
           </DialogHeader>

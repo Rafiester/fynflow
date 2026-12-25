@@ -20,7 +20,7 @@ export function Checkbox({
   return (
     <RadixCheckbox.Root
       className={cn(
-        "peer inline-flex size-[17px] shrink-0 cursor-pointer items-center justify-center rounded-compact border border-checkbox-border bg-input-bg text-primary-foreground transition-[background-color,border-color,box-shadow] duration-(--motion-control) hover:not-disabled:border-checkbox-hover-border focus-visible:outline-none focus-visible:border-input-border-focus focus-visible:ring-[3px] focus-visible:ring-input-focus-ring data-[state=checked]:border-checkbox-accent data-[state=checked]:bg-checkbox-accent data-[state=indeterminate]:border-checkbox-accent data-[state=indeterminate]:bg-checkbox-accent disabled:cursor-not-allowed disabled:border-input-disabled-border disabled:bg-input-disabled-bg disabled:opacity-60",
+        "peer inline-flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-compact border border-checkbox-border bg-input-bg text-primary-foreground transition-[background-color,border-color,box-shadow] duration-(--motion-control) hover:not-disabled:border-checkbox-hover-border focus-visible:outline-none focus-visible:border-input-border-focus focus-visible:ring-[3px] focus-visible:ring-input-focus-ring data-[state=checked]:border-checkbox-accent data-[state=checked]:bg-checkbox-accent data-[state=indeterminate]:border-checkbox-accent data-[state=indeterminate]:bg-checkbox-accent disabled:cursor-not-allowed disabled:border-input-disabled-border disabled:bg-input-disabled-bg disabled:opacity-60",
         className,
       )}
       {...props}
@@ -45,7 +45,7 @@ export function RadioGroupItem({
   return (
     <RadixRadioGroup.Item
       className={cn(
-        "peer inline-flex size-[17px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-checkbox-border bg-input-bg transition-[border-color,box-shadow] duration-(--motion-control) hover:not-disabled:border-checkbox-hover-border focus-visible:outline-none focus-visible:border-input-border-focus focus-visible:ring-[3px] focus-visible:ring-input-focus-ring data-[state=checked]:border-checkbox-accent disabled:cursor-not-allowed disabled:border-input-disabled-border disabled:bg-input-disabled-bg disabled:opacity-60",
+        "peer inline-flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-checkbox-border bg-input-bg transition-[border-color,box-shadow] duration-(--motion-control) hover:not-disabled:border-checkbox-hover-border focus-visible:outline-none focus-visible:border-input-border-focus focus-visible:ring-[3px] focus-visible:ring-input-focus-ring data-[state=checked]:border-checkbox-accent disabled:cursor-not-allowed disabled:border-input-disabled-border disabled:bg-input-disabled-bg disabled:opacity-60",
         className,
       )}
       {...props}
@@ -88,8 +88,9 @@ export function TooltipContent({
       <RadixTooltip.Content
         data-lenis-prevent
         sideOffset={sideOffset}
+        collisionPadding={12}
         className={cn(
-          "pointer-events-none z-50 max-w-xs rounded-compact bg-tooltip-surface px-2.5 py-1.5 text-support text-tooltip-text shadow-overlay",
+          "pointer-events-none z-50 max-w-[min(20rem,calc(100vw-2rem))] wrap-anywhere rounded-control bg-tooltip-surface px-2.5 py-1.5 text-support text-tooltip-text shadow-overlay",
           className,
         )}
         {...props}
@@ -120,8 +121,9 @@ export function DropdownMenuContent({
       <RadixDropdown.Content
         data-lenis-prevent
         sideOffset={sideOffset}
+        collisionPadding={12}
         className={cn(
-          "pm-dropdown-content z-50 min-w-[192px] rounded-dropdown border border-dropdown-border bg-dropdown-bg p-1 text-popover-foreground shadow-dropdown",
+          "pm-dropdown-content z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain min-w-[192px] rounded-dropdown border border-dropdown-border bg-dropdown-bg p-1 text-popover-foreground shadow-dropdown",
           className,
         )}
         {...props}
@@ -137,7 +139,7 @@ export function DropdownMenuItem({
   return (
     <RadixDropdown.Item
       className={cn(
-        "relative flex cursor-pointer select-none items-center min-h-[34px] gap-2 rounded-control px-2.5 py-1.5 text-table text-foreground outline-none transition-colors duration-(--motion-control) data-[highlighted]:bg-dropdown-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "relative flex cursor-pointer select-none items-center min-h-control-compact gap-2 rounded-control px-2.5 py-1.5 text-table text-foreground outline-none transition-colors duration-(--motion-control) data-[highlighted]:bg-dropdown-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
       {...props}
@@ -173,8 +175,9 @@ export function PopoverContent({
       <RadixPopover.Content
         data-lenis-prevent
         sideOffset={sideOffset}
+        collisionPadding={12}
         className={cn(
-          "pm-dropdown-content z-50 max-w-[calc(100vw-2rem)] rounded-dropdown border border-dropdown-border bg-dropdown-bg p-3 text-popover-foreground shadow-dropdown",
+          "pm-dropdown-content z-50 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain max-w-[calc(100vw-2rem)] rounded-dropdown border border-dropdown-border bg-dropdown-bg p-3 text-popover-foreground shadow-dropdown",
           className,
         )}
         {...props}

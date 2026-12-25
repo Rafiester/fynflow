@@ -147,7 +147,7 @@ export function MailjetWorkspace({
           disabled={locked}
           value={apiKey}
           placeholder="Enter Mailjet API key"
-          className="h-[34px] rounded-[7px] text-[13px]"
+          className="h-control rounded-control text-table"
           onChange={(event) => updateApiKey(event.target.value)}
         />
       </label>
@@ -161,7 +161,7 @@ export function MailjetWorkspace({
         <div className="relative">
           <Input
             id={`${idPrefix}-secret`}
-            className="h-[34px] rounded-[7px] pr-9 text-[13px]"
+            className="h-control rounded-control pr-9 text-table"
             type={visible ? "text" : "password"}
             autoComplete="new-password"
             disabled={locked}
@@ -175,7 +175,7 @@ export function MailjetWorkspace({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="absolute right-1 top-1 h-6 w-6"
+            className="absolute right-1 top-1 size-[30px]"
             aria-label={visible ? "Hide Secret Key" : "Show Secret Key"}
             onClick={() => setVisible(!visible)}
           >
@@ -252,13 +252,13 @@ export function MailjetWorkspace({
           </CardHeader>
           <CardContent className="space-y-4 p-4">
             {!available ? (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-table text-muted-foreground">
                 Sign in with an active workspace account to configure Mailjet credentials.
               </p>
             ) : null}
 
             {available && canConfigure && status && !status.encryptionReady ? (
-              <p className="rounded-[7px] border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <p className="rounded-control border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                 Set the server encryption key before saving or using stored Mailjet credentials.
               </p>
             ) : null}
@@ -284,7 +284,7 @@ export function MailjetWorkspace({
                         </dt>
                         <dd
                           aria-label="Masked API Key"
-                          className="mt-1 font-mono text-[13px] text-foreground"
+                          className="mt-1 font-mono text-table text-foreground"
                         >
                           {MASK}
                         </dd>
@@ -295,7 +295,7 @@ export function MailjetWorkspace({
                         </dt>
                         <dd
                           aria-label="Masked Secret Key"
-                          className="mt-1 font-mono text-[13px] text-foreground"
+                          className="mt-1 font-mono text-table text-foreground"
                         >
                           {MASK}
                         </dd>
@@ -306,7 +306,7 @@ export function MailjetWorkspace({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[13px] font-medium"
+                        className="h-control gap-1.5 rounded-control px-3 text-table font-medium"
                         disabled={locked}
                         onClick={() => {
                           clearKeys();
@@ -320,7 +320,7 @@ export function MailjetWorkspace({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-[34px] rounded-[7px] px-3 text-[13px] font-medium text-error hover:bg-error/10 hover:text-error"
+                        className="h-control rounded-control px-3 text-table font-medium text-error hover:bg-error/10 hover:text-error"
                         disabled={locked}
                         onClick={() => setConfirmDisconnect(true)}
                       >
@@ -341,7 +341,7 @@ export function MailjetWorkspace({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-[34px] rounded-[7px] px-3 text-[13px] font-medium"
+                    className="h-control rounded-control px-3 text-table font-medium"
                     disabled={locked}
                     onClick={() => void verify("test")}
                   >
@@ -350,7 +350,7 @@ export function MailjetWorkspace({
                   <Button
                     type="submit"
                     size="sm"
-                    className="h-[34px] rounded-[7px] px-3 text-[13px] font-medium"
+                    className="h-control rounded-control px-3 text-table font-medium"
                     disabled={locked || !status?.encryptionReady}
                   >
                     {busy === "save" ? "Saving…" : "Save Integration"}
@@ -388,7 +388,7 @@ export function MailjetWorkspace({
                 <dt className="text-[11px] font-medium text-muted-foreground">
                   Last Successful Sync
                 </dt>
-                <dd className="mt-1 text-[13px] font-medium text-foreground tabular-nums">
+                <dd className="mt-1 text-table font-medium text-foreground tabular-nums">
                   {status?.lastSyncAt
                     ? formatStatsRetrievedAt(status.lastSyncAt)
                     : "Never"}
@@ -398,7 +398,7 @@ export function MailjetWorkspace({
                 <dt className="text-[11px] font-medium text-muted-foreground">
                   Retrieved Campaigns
                 </dt>
-                <dd className="mt-1 text-[13px] font-medium text-foreground tabular-nums">
+                <dd className="mt-1 text-table font-medium text-foreground tabular-nums">
                   {number.format(status?.campaignCount ?? 0)}
                 </dd>
               </div>
@@ -444,7 +444,7 @@ export function MailjetWorkspace({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-[34px] rounded-[7px] px-3 text-[13px]"
+                className="h-control rounded-control px-3 text-table"
                 disabled={locked}
                 onClick={() => void verify("test")}
               >
@@ -454,7 +454,7 @@ export function MailjetWorkspace({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-[34px] rounded-[7px] px-3 text-[13px]"
+                  className="h-control rounded-control px-3 text-table"
                   disabled={locked}
                   onClick={() => {
                     clearKeys();
@@ -467,7 +467,7 @@ export function MailjetWorkspace({
                 <Button
                   type="submit"
                   size="sm"
-                  className="h-[34px] rounded-[7px] px-3 text-[13px]"
+                  className="h-control rounded-control px-3 text-table"
                   disabled={locked || !status?.encryptionReady}
                 >
                   {busy === "save" ? "Saving…" : "Save Credentials"}
@@ -491,7 +491,7 @@ export function MailjetWorkspace({
             <Button
               variant="outline"
               size="sm"
-              className="h-[34px] rounded-[7px] px-3 text-[13px]"
+              className="h-control rounded-control px-3 text-table"
               onClick={() => setConfirmDisconnect(false)}
             >
               Cancel
@@ -499,7 +499,7 @@ export function MailjetWorkspace({
             <Button
               variant="destructive"
               size="sm"
-              className="h-[34px] rounded-[7px] px-3 text-[13px]"
+              className="h-control rounded-control px-3 text-table"
               onClick={() => {
                 setConfirmDisconnect(false);
                 setInputError("");

@@ -202,7 +202,7 @@ function SavePackageForm({
         </FormField>
 
         {/* Summary Snapshot */}
-        <dl className="grid grid-cols-2 gap-2 rounded-panel border border-border bg-surface/80 p-3 text-[12px] tabular-nums sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-2 rounded-panel border border-border bg-surface/80 p-3 text-support tabular-nums sm:grid-cols-4">
           <div>
             <dt className="text-[11px] text-text-secondary">Included Items</dt>
             <dd className="mt-0.5 font-semibold text-foreground">{lines.length}</dd>
@@ -231,7 +231,7 @@ function SavePackageForm({
 
         {/* Short Preview of Included Items */}
         <div className="max-h-36 overflow-y-auto rounded-panel border border-border bg-card">
-          <ul className="divide-y divide-border/60 text-[12px]">
+          <ul className="divide-y divide-border/60 text-support">
             {lines.map((line) => {
               const res = summary.lineResults[line.id];
               const { title } = getLineDisplayText(line);

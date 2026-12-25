@@ -132,7 +132,7 @@ export function FrequencySelector({
               "inline-flex cursor-pointer items-center justify-between gap-1 whitespace-nowrap rounded-control border transition-colors duration-(--motion-control) focus-visible:outline-none focus-visible:border-input-border-focus focus-visible:ring-[3px] focus-visible:ring-input-focus-ring",
               variant === "field"
                 ? "h-control w-full border-input-border bg-input-bg px-3 text-[13px] font-medium text-foreground hover:border-input-border-hover"
-                : "h-7 border-transparent px-1.5 text-[12.5px] font-medium text-foreground hover:border-border-strong hover:bg-hover-surface",
+                : "h-8 border-transparent px-1 text-support font-medium text-foreground hover:border-border-strong hover:bg-hover-surface",
             )}
           >
             <span
@@ -166,7 +166,7 @@ export function FrequencySelector({
                   aria-selected={selected}
                   onClick={() => selectOption(opt.frequency)}
                   className={cn(
-                    "flex w-full cursor-pointer items-center justify-between rounded-control px-2.5 py-1.5 text-left text-[12.5px] outline-none transition-colors focus-visible:outline-none focus-visible:ring-0",
+                    "flex w-full cursor-pointer items-center justify-between rounded-control px-2.5 py-1.5 text-left text-[12.5px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                     selected
                       ? "bg-dropdown-selected font-semibold text-dropdown-selected-text focus-visible:bg-dropdown-selected"
                       : "text-foreground hover:bg-dropdown-hover focus-visible:bg-dropdown-hover",

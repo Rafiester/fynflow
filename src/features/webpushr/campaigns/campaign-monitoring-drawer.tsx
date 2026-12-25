@@ -200,7 +200,7 @@ export function CampaignMonitoringDrawer({
       >
         <SheetContent className="flex w-full max-w-xl flex-col gap-0 overflow-hidden p-0">
           {/* Sticky Header */}
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-3.5">
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-surface px-4 py-3.5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <DialogTitle className="truncate text-subsection font-semibold text-foreground">

@@ -373,7 +373,7 @@ const TimelineCellButton = React.memo(function TimelineCellButton({
       aria-expanded={isSelected}
       className={cn(
         "relative flex w-full select-none items-center justify-center text-xs",
-        "focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-dashed focus-visible:outline-current",
+        "focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-solid focus-visible:outline-ring",
         disabled ? "cursor-default" : "cursor-pointer",
         !disabled &&
           !isSelected &&
@@ -1333,7 +1333,7 @@ export function MasterTimelineView() {
   return (
     <div className="space-y-3 min-w-0">
       {/* Compact Unified Single-Row Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-surface px-3 py-2">
+      <div className="ff-toolbar">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="relative">
             <Search
@@ -1448,7 +1448,7 @@ export function MasterTimelineView() {
           </Popover>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div
             role="group"
             aria-label="Timeline display mode"
@@ -1565,7 +1565,7 @@ export function MasterTimelineView() {
           role="region"
           aria-label="Timeline table scroll area"
           tabIndex={0}
-          className="timeline-scrollport max-h-[calc(100dvh-175px)] min-h-[min(420px,60dvh)] overflow-auto focus-visible:outline-offset-[-2px]"
+          className="timeline-scrollport scroll-pt-16 overscroll-x-contain max-h-[calc(100dvh-175px)] min-h-[min(420px,60dvh)] overflow-auto focus-visible:outline-offset-[-2px]"
         >
           <table
             className="table-fixed border-separate border-spacing-0 text-xs max-sm:[&_td]:left-auto! max-sm:[&_th]:left-auto!"
@@ -1585,7 +1585,7 @@ export function MasterTimelineView() {
                   scope="col"
                   rowSpan={viewMode === "weekly" ? 2 : 1}
                   className={cn(
-                    "sticky left-0 top-0 z-30 w-[280px] min-w-[280px] max-w-[280px] border-b border-r border-b-border-strong border-r-border bg-table-header py-1.5 text-left text-support font-semibold text-foreground",
+                    "sticky md:left-0 top-0 z-30 w-[280px] min-w-[280px] max-w-[280px] border-b border-r border-b-border-strong border-r-border bg-table-header py-1.5 text-left text-support font-semibold text-foreground",
                     isDeletingActivities ? "px-2.5 tracking-[0.02em]" : "px-3 tracking-wider",
                   )}
                 >
@@ -1673,7 +1673,7 @@ export function MasterTimelineView() {
                     minWidth: STATUS_COL_WIDTH,
                     maxWidth: STATUS_COL_WIDTH,
                   }}
-                  className="sticky left-[280px] top-0 z-30 border-b border-r border-b-border-strong border-r-border bg-table-header px-2.5 py-2 text-left text-support font-semibold text-foreground"
+                  className="sticky md:left-[280px] top-0 z-30 border-b border-r border-b-border-strong border-r-border bg-table-header px-2.5 py-2 text-left text-support font-semibold text-foreground"
                 >
                   Status
                 </th>
@@ -1686,7 +1686,7 @@ export function MasterTimelineView() {
                     minWidth: NOTES_COL_WIDTH,
                     maxWidth: NOTES_COL_WIDTH,
                   }}
-                  className="sticky left-[416px] top-0 z-30 border-b border-r border-b-border-strong border-r-border bg-table-header px-1.5 py-2 text-center text-support font-semibold text-foreground"
+                  className="sticky md:left-[416px] md:shadow-[2px_0_var(--border-strong)] top-0 z-30 border-b border-r border-b-border-strong border-r-border bg-table-header px-1.5 py-2 text-center text-support font-semibold text-foreground"
                 >
                   Notes
                 </th>
@@ -1697,7 +1697,7 @@ export function MasterTimelineView() {
                         key={m.key}
                         scope="colgroup"
                         colSpan={4}
-                        className="sticky top-0 z-20 h-[30px] whitespace-nowrap border-b border-r border-border bg-muted px-2 py-0 text-center text-[11px] font-semibold text-foreground last:border-r-0"
+                        className="sticky top-0 z-20 h-[30px] whitespace-nowrap border-b border-r border-border bg-muted px-2 py-0 text-center text-support font-semibold tabular-nums text-foreground last:border-r-0"
                       >
                         {m.label}
                       </th>
@@ -1705,7 +1705,7 @@ export function MasterTimelineView() {
                   : months.map((m) => (
                       <th
                         key={m.key}
-                        className="sticky top-0 z-20 min-w-[96px] whitespace-nowrap border-b border-r border-b-border-strong border-r-border bg-muted px-2 py-2 text-center text-[11px] font-semibold text-foreground last:border-r-0"
+                        className="sticky top-0 z-20 min-w-[96px] whitespace-nowrap border-b border-r border-b-border-strong border-r-border bg-muted px-2 py-2 text-center text-support font-semibold tabular-nums text-foreground last:border-r-0"
                       >
                         {m.shortLabel}
                       </th>
@@ -1760,7 +1760,7 @@ export function MasterTimelineView() {
                   >
                     <td
                       className={cn(
-                        "sticky left-0 z-10 h-[40px] border-b border-r border-primary-soft/80 bg-primary-subtle px-2.5 py-2 text-foreground",
+                        "sticky md:left-0 z-10 h-[40px] border-b border-r border-border-strong bg-muted px-2.5 py-2 text-foreground",
                         projectCb.indeterminate
                           ? "shadow-[inset_3px_0_0_var(--primary),inset_0_-2px_0_var(--primary)]"
                           : "shadow-[inset_3px_0_0_var(--primary)]"
@@ -1831,7 +1831,7 @@ export function MasterTimelineView() {
                         minWidth: STATUS_COL_WIDTH,
                         maxWidth: STATUS_COL_WIDTH,
                       }}
-                      className="sticky left-[280px] z-10 h-[40px] border-b border-r border-primary-soft/80 bg-primary-subtle px-2 py-2"
+                      className="sticky md:left-[280px] z-10 h-[40px] border-b border-r border-border-strong bg-muted px-2 py-2"
                     />
 
                     <td
@@ -1840,7 +1840,7 @@ export function MasterTimelineView() {
                         minWidth: NOTES_COL_WIDTH,
                         maxWidth: NOTES_COL_WIDTH,
                       }}
-                      className="sticky left-[416px] z-10 h-[40px] border-b border-r border-primary-soft/80 bg-primary-subtle px-1.5 py-2"
+                      className="sticky md:left-[416px] md:shadow-[2px_0_var(--border-strong)] z-10 h-[40px] border-b border-r border-border-strong bg-muted px-1.5 py-2"
                     />
 
                     {/* Collapsed summary values OR full-width pastel project bar */}
@@ -1854,7 +1854,7 @@ export function MasterTimelineView() {
                             return (
                               <td
                                 key={`${project.id}-hdr-${m.key}-W${w}`}
-                                className="h-[40px] border-b border-r border-primary-soft/65 bg-primary-subtle px-1 py-2 text-center tabular-nums-mono text-[11px] font-medium text-text-secondary last:border-r-0"
+                                className="h-[40px] border-b border-r border-border-strong bg-muted px-1 py-2 text-center tabular-nums-mono text-[11px] font-medium text-text-secondary last:border-r-0"
                               >
                                 {isCollapsed ? (
                                   <span className="pm-timeline-summary-enter inline-block">
@@ -1875,7 +1875,7 @@ export function MasterTimelineView() {
                           return (
                             <td
                               key={`${project.id}-hdr-${m.key}`}
-                              className="h-[40px] border-b border-r border-primary-soft/65 bg-primary-subtle px-2 py-2 text-center tabular-nums-mono text-[11px] font-medium text-text-secondary last:border-r-0"
+                              className="h-[40px] border-b border-r border-border-strong bg-muted px-2 py-2 text-center tabular-nums-mono text-[11px] font-medium text-text-secondary last:border-r-0"
                             >
                               {isCollapsed ? (
                                 <span className="pm-timeline-summary-enter inline-block">
@@ -1912,7 +1912,7 @@ export function MasterTimelineView() {
                                   "[&>td]:bg-error/12 dark:[&>td]:bg-error/15"
                               )}
                             >
-                              <td className="sticky left-0 z-10 h-[30px] border-b border-r border-border bg-muted pl-5 pr-2 py-1">
+                              <td className="sticky md:left-0 z-10 h-[30px] border-b border-r border-border bg-muted pl-5 pr-2 py-1">
                                 <div className="pm-timeline-row-content flex items-center gap-1.5 min-w-0">
                                   {isDeletingActivities ? (
                                     <TriStateCheckbox
@@ -1955,7 +1955,7 @@ export function MasterTimelineView() {
                                   minWidth: STATUS_COL_WIDTH,
                                   maxWidth: STATUS_COL_WIDTH,
                                 }}
-                                className="sticky left-[280px] z-10 h-[30px] border-b border-r border-border bg-muted px-2 py-1"
+                                className="sticky md:left-[280px] z-10 h-[30px] border-b border-r border-border bg-muted px-2 py-1"
                               />
                               <td
                                 style={{
@@ -1963,7 +1963,7 @@ export function MasterTimelineView() {
                                   minWidth: NOTES_COL_WIDTH,
                                   maxWidth: NOTES_COL_WIDTH,
                                 }}
-                                className="sticky left-[416px] z-10 h-[30px] border-b border-r border-border bg-muted px-1.5 py-1"
+                                className="sticky md:left-[416px] md:shadow-[2px_0_var(--border-strong)] z-10 h-[30px] border-b border-r border-border bg-muted px-1.5 py-1"
                               />
                               <td
                                 colSpan={months.length * (viewMode === "weekly" ? 4 : 1)}
@@ -2076,7 +2076,7 @@ export function MasterTimelineView() {
                           >
                             <td
                               className={cn(
-                                "sticky left-0 z-10 border-b border-r border-border bg-surface group-hover:bg-table-row-hover pr-3 py-1",
+                                "sticky md:left-0 z-10 border-b border-r border-border bg-surface group-hover:bg-table-row-hover pr-3 py-1",
                                 isReorderMode || isDeletingActivities
                                   ? row.groupId
                                     ? "pl-6"
@@ -2141,7 +2141,7 @@ export function MasterTimelineView() {
                                 minWidth: STATUS_COL_WIDTH,
                                 maxWidth: STATUS_COL_WIDTH,
                               }}
-                              className="sticky left-[280px] z-10 border-b border-r border-border bg-surface group-hover:bg-table-row-hover px-1.5 py-0.5"
+                              className="sticky md:left-[280px] z-10 border-b border-r border-border bg-surface group-hover:bg-table-row-hover px-1.5 py-0.5"
                             >
                               {(() => {
                                 return (
@@ -2204,7 +2204,7 @@ export function MasterTimelineView() {
                                 minWidth: NOTES_COL_WIDTH,
                                 maxWidth: NOTES_COL_WIDTH,
                               }}
-                              className="sticky left-[416px] z-10 border-b border-r border-border bg-surface group-hover:bg-table-row-hover px-1.5 py-0.5 text-center"
+                              className="sticky md:left-[416px] md:shadow-[2px_0_var(--border-strong)] z-10 border-b border-r border-border bg-surface group-hover:bg-table-row-hover px-1.5 py-0.5 text-center"
                             >
                               {(() => {
                                 const plainNotes = plainNotesByRowId.get(row.id) ?? "";
@@ -2419,7 +2419,7 @@ export function MasterTimelineView() {
                   {/* Empty State for Projects Without Activity Rows */}
                   {!isCollapsed && blocks.length === 0 ? (
                     <tr className={cn(animateProjectExpand && "pm-timeline-row-enter")}>
-                      <td className="sticky left-0 z-10 border-b border-r border-border bg-surface pl-7 pr-3 py-2">
+                      <td className="sticky md:left-0 z-10 border-b border-r border-border bg-surface pl-7 pr-3 py-2">
                         <div className="pm-timeline-row-content flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                           <span>No activities yet</span>
                           <Button
@@ -2438,7 +2438,7 @@ export function MasterTimelineView() {
                           minWidth: STATUS_COL_WIDTH,
                           maxWidth: STATUS_COL_WIDTH,
                         }}
-                        className="sticky left-[280px] z-10 border-b border-r border-border bg-surface px-2 py-2"
+                        className="sticky md:left-[280px] z-10 border-b border-r border-border bg-surface px-2 py-2"
                       />
                       <td
                         style={{
@@ -2446,7 +2446,7 @@ export function MasterTimelineView() {
                           minWidth: NOTES_COL_WIDTH,
                           maxWidth: NOTES_COL_WIDTH,
                         }}
-                        className="sticky left-[416px] z-10 border-b border-r border-border bg-surface px-1.5 py-2"
+                        className="sticky md:left-[416px] md:shadow-[2px_0_var(--border-strong)] z-10 border-b border-r border-border bg-surface px-1.5 py-2"
                       />
                       <td
                         colSpan={

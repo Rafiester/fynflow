@@ -52,7 +52,7 @@ export function MailjetSyncProgressView({
           : "";
   return (
     <div
-      className="space-y-1.5 rounded-panel border border-border bg-card px-3 py-2 text-table transition-opacity duration-(--motion-control) motion-reduce:transition-none"
+      className="space-y-2 rounded-control border-s-[3px] border-status-info-border bg-status-info-surface px-3 py-3 text-table transition-opacity duration-(--motion-control) motion-reduce:transition-none"
       aria-label="Mailjet synchronization"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

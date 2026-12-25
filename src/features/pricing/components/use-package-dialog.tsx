@@ -243,7 +243,7 @@ export function UsePackageDialog({
                             ) : null}
                           </div>
                           {pkg.description ? (
-                            <p className="mt-0.5 line-clamp-1 text-[12px] text-text-secondary">
+                            <p className="mt-0.5 line-clamp-1 text-support text-text-secondary">
                               {pkg.description}
                             </p>
                           ) : null}

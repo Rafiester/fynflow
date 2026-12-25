@@ -451,7 +451,7 @@ export function RevisionHistoryDialog({
             {error}
           </div>
         ) : (
-          <div className="max-h-[60vh] space-y-2.5 overflow-y-auto pr-1">
+          <div className="max-h-[56dvh] space-y-2.5 overflow-y-auto pr-1">
             {[...revisions].reverse().map((rev) => {
               const idxAsc = revisions.findIndex((r) => r.id === rev.id);
               const prevRev = idxAsc > 0 ? revisions[idxAsc - 1] : undefined;
@@ -477,7 +477,7 @@ export function RevisionHistoryDialog({
                     </span>
                   </div>
 
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px] text-helper-text">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-support text-helper-text">
                     <span>{rev.revisionNumber === 0 ? "Original" : `Rev ${rev.revisionNumber}`}</span>
                     <span>·</span>
                     <span>{formatTs(rev.updatedAt)}</span>
@@ -572,24 +572,24 @@ export function RevisionComparisonDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-[68vh] space-y-4 overflow-y-auto pr-1">
+        <div className="max-h-[62dvh] space-y-4 overflow-y-auto overscroll-contain tabular-nums pr-1">
           {/* Financial Summary Delta */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <div className="rounded-panel border border-border bg-surface p-3">
-              <div className="text-[11.5px] text-helper-text">Previous Grand Total</div>
-              <div className="mt-0.5 text-[15px] font-medium tabular-nums text-foreground">
+              <div className="text-support text-helper-text">Previous Grand Total</div>
+              <div className="mt-0.5 text-subsection font-semibold wrap-anywhere tabular-nums text-foreground">
                 {formatQuotationIdr(diff.financial.previousGrandTotal, true)}
               </div>
             </div>
             <div className="rounded-panel border border-border bg-surface p-3">
-              <div className="text-[11.5px] text-helper-text">Current Grand Total</div>
-              <div className="mt-0.5 text-[15px] font-medium tabular-nums text-foreground">
+              <div className="text-support text-helper-text">Current Grand Total</div>
+              <div className="mt-0.5 text-subsection font-semibold wrap-anywhere tabular-nums text-foreground">
                 {formatQuotationIdr(diff.financial.currentGrandTotal, true)}
               </div>
             </div>
             <div className="rounded-panel border border-border bg-surface p-3">
-              <div className="text-[11.5px] text-helper-text">Difference</div>
-              <div className={`mt-0.5 text-[15px] font-medium tabular-nums ${deltaClass}`}>
+              <div className="text-support text-helper-text">Difference</div>
+              <div className={`mt-0.5 text-subsection font-semibold wrap-anywhere tabular-nums ${deltaClass}`}>
                 {deltaSign}
                 {formatQuotationIdr(diff.financial.grandTotalDelta, true)}
                 {diff.financial.grandTotalDeltaPct !== null ? (

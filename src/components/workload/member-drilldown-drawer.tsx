@@ -49,10 +49,10 @@ export function MemberDrilldownDrawer({
   return (
     <Dialog open={isOpen} onOpenChange={(next) => !next && onClose()}>
       <SheetContent aria-describedby={undefined}>
-        <div className="flex items-start justify-between gap-2 border-b border-border px-5 py-3.5">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-surface px-4 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle className="text-base font-semibold">
+              <DialogTitle className="text-section font-semibold wrap-anywhere">
                 {member ? member.displayName : loading ? "Loading member workload…" : "Member Workload"}
               </DialogTitle>
               {member ? (
@@ -81,7 +81,7 @@ export function MemberDrilldownDrawer({
           </Button>
         </div>
 
-        <div data-lenis-prevent className="flex-1 space-y-5 overflow-y-auto px-5 py-4 overscroll-contain">
+        <div data-lenis-prevent className="flex-1 space-y-5 overflow-y-auto px-4 py-4 overscroll-contain">
           {loading ? (
             <div className="space-y-3 text-xs text-muted-foreground">
               <p>Loading synchronized member hours, project allocation, and task breakdown…</p>
@@ -100,7 +100,7 @@ export function MemberDrilldownDrawer({
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div className="rounded-md border border-border bg-muted/30 p-2.5">
                   <div className="text-[10px] uppercase text-muted-foreground">Period Actual</div>
-                  <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  <div className="mt-0.5 text-section font-semibold wrap-anywhere tabular-nums">
                     {formatHours(member.actualPeriodHours)}
                   </div>
                   <div className="text-[10px] text-muted-foreground tabular-nums">
@@ -110,7 +110,7 @@ export function MemberDrilldownDrawer({
                 </div>
                 <div className="rounded-md border border-border bg-muted/30 p-2.5">
                   <div className="text-[10px] uppercase text-muted-foreground">Estimated Effort</div>
-                  <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  <div className="mt-0.5 text-section font-semibold wrap-anywhere tabular-nums">
                     {member.estimatedAssignedHours !== null ? `${member.estimatedAssignedHours.toFixed(1)}h` : "Unestimated"}
                   </div>
                   <div className="text-[10px] text-muted-foreground tabular-nums">
@@ -119,7 +119,7 @@ export function MemberDrilldownDrawer({
                 </div>
                 <div className="rounded-md border border-border bg-muted/30 p-2.5">
                   <div className="text-[10px] uppercase text-muted-foreground">Period Capacity</div>
-                  <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  <div className="mt-0.5 text-section font-semibold wrap-anywhere tabular-nums">
                     {member.effectivePeriodCapacityHours !== null
                       ? `${member.effectivePeriodCapacityHours.toFixed(1)}h`
                       : "Unavailable"}
@@ -130,7 +130,7 @@ export function MemberDrilldownDrawer({
                 </div>
                 <div className="rounded-md border border-border bg-muted/30 p-2.5">
                   <div className="text-[10px] uppercase text-muted-foreground">Monthly Target ({monthlyTargetPct}%)</div>
-                  <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  <div className="mt-0.5 text-section font-semibold wrap-anywhere tabular-nums">
                     {formatHours(member.fullMonthTargetHours)}
                   </div>
                   <div className="text-[10px] text-muted-foreground tabular-nums">

@@ -53,7 +53,7 @@ export function SettingsRow({
       </div>
       <div
         className={cn(
-          "flex shrink-0 items-center sm:justify-end",
+          "flex min-w-0 max-w-full items-center sm:justify-end",
           controlClassName,
         )}
       >
@@ -75,7 +75,7 @@ export function SettingsSectionHeader({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0">
-        <h2 className="text-subsection font-semibold text-foreground">
+        <h2 className="text-subsection font-semibold tracking-tight text-foreground">
           {title}
         </h2>
         {description ? (
@@ -135,8 +135,8 @@ export function ThemePreviewSelector({
               onChange={() => onChange(option.id)}
               className="peer sr-only"
             />
-            <span className="flex h-full flex-col rounded-panel border border-border bg-card p-2.5 transition-colors duration-(--motion-control) hover:bg-muted peer-checked:border-link peer-checked:bg-status-info-surface peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
-              <span aria-hidden="true" className="block h-20 w-full">
+            <span className="flex h-full flex-col rounded-panel border border-border bg-card p-2.5 transition-colors duration-(--motion-control) hover:bg-muted peer-checked:border-primary peer-checked:ring-1 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
+              <span aria-hidden="true" className="block h-16 w-full">
                 {option.id === "system" ? (
                   <span className="grid size-full grid-cols-2 gap-px">
                     <ThemePreviewSurface theme="light" />

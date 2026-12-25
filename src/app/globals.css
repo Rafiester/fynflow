@@ -191,6 +191,9 @@
   --radius-panel: var(--corner-panel);
   --radius-dropdown: var(--corner-dropdown);
   --radius-dialog: var(--corner-dialog);
+  --shadow-panel: var(--panel-shadow);
+  --color-workspace: var(--workspace-canvas);
+  --color-table-heading: var(--table-heading);
   --shadow-overlay: var(--overlay-shadow);
   --shadow-dropdown: var(--dropdown-shadow);
   --spacing-gutter: var(--page-gutter);
@@ -204,6 +207,8 @@
   --spacing-sidebar: var(--sidebar-width);
   --spacing-sidebar-collapsed: var(--sidebar-collapsed);
   --ease-interface: var(--ease-standard);
+  --text-kpi: 1.625rem;
+  --text-kpi--line-height: 2rem;
   --text-title-large: 1.625rem;
   --text-title-large--line-height: 2.25rem;
   --text-title: 1.375rem;
@@ -621,4 +626,61 @@
 @keyframes workspace-loader-progress {
   from { transform: translateX(0); }
   to { transform: translateX(200%); }
+}
+
+@layer components {
+  .ff-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--corner-panel);
+  }
+
+  .ff-toolbar > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .ff-table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ff-table > tbody > tr:focus-within {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .ff-table > thead {
+    background: var(--table-heading);
+    color: var(--text-secondary);
+  }
+
+  .ff-table > thead > tr > th {
+    font-weight: var(--weight-medium);
+    vertical-align: middle;
+  }
+
+  .ff-table > tbody > tr:where(:hover, :focus-within) {
+    background-color: var(--hover-surface);
+  }
+
+  .ff-table > tbody > tr[aria-selected="true"] {
+    background-color: var(--selected-surface);
+  }
+
+  .ff-table > thead > tr > th:is([aria-sort="ascending"], [aria-sort="descending"]) {
+    background: var(--selected-surface);
+    color: var(--foreground);
+  }
+
+  .ff-kpis > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
 }

@@ -233,13 +233,13 @@ export function CompactCellPopover({
       aria-label="Edit timeline cell"
       style={positionStyle}
       data-lenis-prevent
-      className="fixed z-50 rounded-[10px] border border-border bg-popover p-3 text-xs text-popover-foreground shadow-overlay"
+      className="fixed z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-dropdown border border-border bg-popover p-3 text-xs text-popover-foreground shadow-overlay"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2 border-b border-border pb-2">
         <div className="min-w-0">
           <div className="truncate font-semibold text-foreground">{rowName}</div>
-          <div className="truncate text-[11px] text-muted-foreground tabular-nums-mono">
+          <div className="truncate text-support text-muted-foreground tabular-nums-mono">
             {projectName} · {isMulti ? `${cells.length} consecutive weeks` : primary.dateRangeLabel}
           </div>
         </div>

@@ -19,6 +19,17 @@ const loginSchema = z.object({
 
 const REMEMBER_EMAIL_KEY = "pm-cortex-remember-email";
 
+// Take the saved preference after hydration, then keep edits local to this form.
+const subscribeToInitialEmail = () => () => {};
+
+function readSavedEmail() {
+  try {
+    return window.localStorage.getItem(REMEMBER_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -26,15 +37,12 @@ function LoginForm() {
   const errorParam = searchParams.get("error");
   const boundary = getSupabaseBoundaryStatus();
 
-  const [email, setEmail] = useState(() => {
-    if (typeof window === "undefined") return "";
-    return window.localStorage.getItem(REMEMBER_EMAIL_KEY) ?? "";
-  });
+  const savedEmail = React.useSyncExternalStore(subscribeToInitialEmail, readSavedEmail, () => "");
+  const [editedEmail, setEmail] = useState<string>();
+  const email = editedEmail ?? savedEmail;
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return Boolean(window.localStorage.getItem(REMEMBER_EMAIL_KEY));
-  });
+  const [rememberChoice, setRememberMe] = useState<boolean>();
+  const rememberMe = rememberChoice ?? Boolean(savedEmail);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [invalidField, setInvalidField] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(() => {
@@ -125,7 +133,7 @@ function LoginForm() {
         </SectionMessage>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-5 [&_input]:min-h-control-large" noValidate>
         <FormField label="Email address" htmlFor="login-email">
           <Input
             id="login-email"

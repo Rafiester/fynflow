@@ -126,8 +126,8 @@
   --space-80: 5rem;
 
   --corner-compact: 0.25rem;
-  --corner-control: 0.4375rem;
-  --corner-panel: 0.5rem;
+  --corner-control: 0.5rem;
+  --corner-panel: 0.75rem;
   --corner-dropdown: 0.5rem;
   --corner-dialog: 0.75rem;
   --control-compact: 2.125rem;
@@ -136,7 +136,7 @@
   --control-px: 0.75rem;
   --target-min: 1.5rem;
   --row-standard: 2.5rem;
-  --shell-header: 3.5rem;
+  --shell-header: 4rem;
   --sidebar-width: 15.5rem;
   --sidebar-collapsed: 3.75rem;
   --page-gutter: var(--space-16);
@@ -381,10 +381,13 @@
   --card-foreground: var(--foreground);
   --popover: var(--surface-overlay);
   --popover-foreground: var(--foreground);
-  --sidebar: var(--surface);
+  --workspace-canvas: color-mix(in srgb, var(--background) 60%, var(--muted));
+  --panel-shadow: 0 1px 2px rgb(9 9 11 / 5%);
+  --table-heading: color-mix(in srgb, var(--muted) 72%, var(--card));
+  --sidebar: var(--surface-raised);
   --sidebar-foreground: var(--foreground);
   --sidebar-accent: var(--selected-surface);
-  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-accent-foreground: var(--primary-deep);
   --secondary-foreground: var(--foreground);
   --brand: var(--palette-red-500);
   --brand-ink: var(--palette-n-900);

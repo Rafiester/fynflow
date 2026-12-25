@@ -328,10 +328,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </DialogContent>
               </Dialog>
               <div className="min-w-0">
-                <h1 className="text-body font-medium text-foreground sm:text-subsection">
+                <h1 className="text-subsection font-semibold leading-tight tracking-tight text-foreground wrap-anywhere sm:text-section xl:text-title">
                   {currentRouteMeta.title}
                 </h1>
-                <p className="hidden truncate text-support font-light text-muted-foreground xl:block">
+                <p className="hidden truncate text-support font-normal text-muted-foreground xl:block">
                   {currentRouteMeta.description}
                 </p>
               </div>
@@ -340,7 +340,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex shrink-0 items-center gap-2">
             {!hideGlobalSync ? (
               <div className="flex shrink-0 items-center gap-2">
-                <div className="hidden lg:flex items-center gap-1.5 text-xs text-muted-foreground">
+                <div className="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Database className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                   <span>Last Sync:</span>
                   <span
@@ -475,7 +475,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden"
           >
             <SmoothScrollProvider
-              className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-gutter py-4 sm:py-6 [&>*]:min-w-0"
+              className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden bg-workspace px-gutter py-4 sm:py-6 [&>*]:min-w-0"
             >
               {children}
             </SmoothScrollProvider>
@@ -578,13 +578,13 @@ function SidebarNavigation({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="Primary navigation" data-lenis-prevent className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 py-3">
+    <nav aria-label="Primary navigation" data-lenis-prevent className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-3 py-4">
       {navigationGroups.map((group) => (
         <div key={group.id} role="group" aria-label={group.label} className="space-y-1">
           {collapsed ? (
             <div aria-hidden="true" className="mx-auto mb-2 h-px w-6 bg-border" />
           ) : (
-            <div aria-hidden="true" className="px-2 pb-1 text-support font-medium text-muted-foreground">
+            <div aria-hidden="true" className="px-2.5 pb-1 text-support font-medium uppercase tracking-wide text-muted-foreground">
               {group.label}
             </div>
           )}
@@ -600,10 +600,10 @@ function SidebarNavigation({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex items-center rounded-control font-normal transition-colors duration-(--motion-control) focus-visible:outline-offset-[-2px]",
-                  collapsed ? "mx-auto size-control-large justify-center" : "gap-2 px-2.5 py-1.5",
+                  collapsed ? "mx-auto size-control-large justify-center" : "gap-3 px-3 py-1.5",
                   !collapsed && (compact ? "min-h-control-compact text-table" : "min-h-control text-body"),
                   active
-                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground before:absolute before:start-0 before:inset-y-2 before:w-0.5 before:rounded-full before:bg-navigation-indicator"
+                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground before:absolute before:start-0 before:inset-y-2 before:w-[3px] before:rounded-full before:bg-navigation-indicator"
                     : "text-text-secondary hover:bg-muted hover:text-foreground active:bg-hover-surface",
                 )}
               >

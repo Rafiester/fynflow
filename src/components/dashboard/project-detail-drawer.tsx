@@ -36,10 +36,10 @@ export function ProjectDetailDrawer({
   return (
     <Dialog open={isOpen} onOpenChange={(next) => !next && onClose()}>
       <SheetContent aria-describedby={undefined}>
-        <div className="flex items-start justify-between gap-2 border-b border-border px-5 py-3.5">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-surface px-4 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle className="text-base font-semibold">
+              <DialogTitle className="text-section font-semibold wrap-anywhere">
                 {project ? project.projectName : loading ? "Loading project details…" : "Project Details"}
               </DialogTitle>
               {project ? (
@@ -74,7 +74,7 @@ export function ProjectDetailDrawer({
           </div>
         </div>
 
-        <div data-lenis-prevent className="flex-1 space-y-5 overflow-y-auto px-5 py-4 overscroll-contain">
+        <div data-lenis-prevent className="flex-1 space-y-5 overflow-y-auto px-4 py-4 overscroll-contain">
           {loading ? (
             <p className="text-xs text-muted-foreground">Loading synchronized project health, deadlines, and working hours…</p>
           ) : error ? (
@@ -113,7 +113,7 @@ export function ProjectDetailDrawer({
               <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                 <div className="rounded-md border border-border p-2.5">
                   <div className="text-[10px] uppercase text-muted-foreground">Task Completion</div>
-                  <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  <div className="mt-0.5 text-section font-semibold wrap-anywhere tabular-nums">
                     {project.taskCompletionPct !== null ? `${project.taskCompletionPct.toFixed(1)}%` : "Not Available"}
                   </div>
                   <div className="text-[10px] text-muted-foreground tabular-nums">
@@ -122,7 +122,7 @@ export function ProjectDetailDrawer({
                 </div>
                 <div className="rounded-md border border-border p-2.5">
                   <div className="text-[10px] uppercase text-muted-foreground">Overdue / Upcoming</div>
-                  <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  <div className="mt-0.5 text-section font-semibold wrap-anywhere tabular-nums">
                     {project.overdueTasks} / {project.upcomingDeadlines}
                   </div>
                   <div className="text-[10px] text-muted-foreground tabular-nums">
@@ -131,14 +131,14 @@ export function ProjectDetailDrawer({
                 </div>
                 <div className="rounded-md border border-border p-2.5">
                   <div className="text-[10px] uppercase text-muted-foreground">Actual Hours</div>
-                  <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  <div className="mt-0.5 text-section font-semibold wrap-anywhere tabular-nums">
                     {project.actualHours !== null ? `${project.actualHours.toFixed(1)}h` : "Unavailable"}
                   </div>
                   <div className="text-[10px] text-muted-foreground">Period logged time</div>
                 </div>
                 <div className="rounded-md border border-border p-2.5">
                   <div className="text-[10px] uppercase text-muted-foreground">Estimated Effort</div>
-                  <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  <div className="mt-0.5 text-section font-semibold wrap-anywhere tabular-nums">
                     {project.estimatedHours !== null ? `${project.estimatedHours.toFixed(1)}h` : "Unestimated"}
                   </div>
                   <div className="text-[10px] text-muted-foreground">Separate from actuals</div>

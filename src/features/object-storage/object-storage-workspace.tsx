@@ -183,7 +183,7 @@ function VerificationPanel({
   }
 
   return (
-    <div className="space-y-2.5 rounded-panel border border-border bg-surface/60 p-3">
+    <div className="space-y-3 rounded-control bg-muted/60 p-4">
       {result ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-start gap-2">

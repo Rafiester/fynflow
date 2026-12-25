@@ -161,7 +161,7 @@ export function KlaarinTaskCard({ accountId, connection, onOpenProjects }: {
   const lastPage = Math.max(1, Math.min(10_000, Math.ceil((data?.count ?? 0) / taskPageSize)));
 
   return (
-    <section aria-labelledby="klaarin-tasks-heading" className="min-w-0 space-y-4 rounded-panel border border-border bg-card p-4">
+    <section aria-labelledby="klaarin-tasks-heading" className="min-w-0 space-y-4 rounded-panel border border-border bg-card p-4 shadow-panel sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="klaarin-tasks-heading" className="text-subsection font-semibold">Tasks</h2>
         <Badge variant={connected ? "success" : "neutral"}>{connected ? "Task access verified" : "Task access required"}</Badge>

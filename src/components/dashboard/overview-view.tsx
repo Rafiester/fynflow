@@ -58,9 +58,9 @@ export function OverviewView() {
               aria-selected={sourceMode === "management"}
               onClick={() => setSourceMode("management")}
               className={cn(
-                "relative cursor-pointer px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "relative cursor-pointer px-3 py-2.5 text-table font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 sourceMode === "management"
-                  ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary"
+                  ? "text-primary-deep after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -73,9 +73,9 @@ export function OverviewView() {
             aria-selected={sourceMode === "baseline"}
             onClick={() => setSourceMode("baseline")}
             className={cn(
-              "relative cursor-pointer px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "relative cursor-pointer px-3 py-2.5 text-table font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               sourceMode === "baseline"
-                ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary"
+                ? "text-primary-deep after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >

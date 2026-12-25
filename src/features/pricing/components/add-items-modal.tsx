@@ -140,11 +140,11 @@ export function AddItemsModal({
           e.preventDefault();
           searchRef.current?.focus();
         }}
-        className="flex max-h-[82vh] w-[min(820px,calc(100vw-1.5rem))] max-w-[820px] flex-col gap-0 overflow-hidden p-0 sm:max-h-[80vh]"
+        className="flex max-h-[calc(100dvh-1.5rem)] w-[min(820px,calc(100vw-1.5rem))] max-w-[820px] flex-col gap-0 overflow-hidden p-0 sm:max-h-[88dvh] sm:p-0"
       >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-          <DialogTitle className="text-[16px] font-semibold text-foreground">
+          <DialogTitle className="text-section font-semibold text-foreground">
             Add Items
           </DialogTitle>
           <IconButton
@@ -169,8 +169,8 @@ export function AddItemsModal({
               searchRef.current?.focus();
             }}
             fieldSize="compact"
-            wrapperClassName="flex-1"
-            className="text-[13px]"
+            wrapperClassName="w-full sm:flex-1"
+            className="text-table"
           />
 
           <div className="flex items-center gap-2">
@@ -178,7 +178,7 @@ export function AddItemsModal({
               <SelectTrigger
                 aria-label="Filter by category"
                 fieldSize="compact"
-                className="w-full text-[13px] sm:w-52"
+                className="w-full text-table sm:w-52"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -201,13 +201,13 @@ export function AddItemsModal({
         </div>
 
         {/* Compact Selectable Item List */}
-        <div className="min-h-0 flex-1 overflow-y-auto" data-lenis-prevent>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-lenis-prevent>
           {filteredItems.length === 0 ? (
             <div className="flex min-h-[220px] flex-col items-center justify-center px-6 py-10 text-center">
               <p className="text-[13.5px] font-semibold text-foreground">
                 No matching items found
               </p>
-              <p className="mt-1 text-[12px] text-muted-foreground">
+              <p className="mt-1 text-support text-muted-foreground">
                 Try a different keyword or select All Items.
               </p>
               <Button
@@ -274,13 +274,13 @@ export function AddItemsModal({
                             </Badge>
                           ) : null}
                         </div>
-                        <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-text-secondary">
+                        <p className="mt-0.5 line-clamp-2 text-support leading-snug text-text-secondary">
                           {item.scope}
                         </p>
                       </div>
 
                       <div className="shrink-0 pl-2 text-right tabular-nums">
-                        <span className="text-[13px] font-semibold text-foreground">
+                        <span className="text-table font-semibold text-foreground">
                           {formatCompactIdr(item.modalPrice)}
                         </span>
                       </div>
@@ -302,7 +302,7 @@ export function AddItemsModal({
                           <PopoverContent align="end" className="w-72 text-[12.5px] leading-relaxed">
                             <p className="font-semibold text-foreground">{item.category}</p>
                             <p className="mt-1 text-text-secondary">{item.scope}</p>
-                            <p className="mt-2 border-t border-border pt-1.5 text-[11.5px] text-text-secondary">
+                            <p className="mt-2 border-t border-border pt-1.5 text-support text-text-secondary">
                               {formatShortSectionLabel(item.section)} · {item.billingModel}
                             </p>
                           </PopoverContent>
@@ -333,7 +333,7 @@ export function AddItemsModal({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:[&>button]:px-2 max-sm:[&>button]:text-support">
             {preview.count > 0 ? (
               <Button
                 type="button"
@@ -341,7 +341,7 @@ export function AddItemsModal({
                 size="sm"
                 onClick={() => setSelectedMap(new Map())}
               >
-                Clear Selection
+                Clear<span className="sr-only sm:not-sr-only"> Selection</span>
               </Button>
             ) : null}
             <Button

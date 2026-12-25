@@ -70,7 +70,7 @@ function Counts({ values }: { values: Record<string, number> }) {
       {Object.entries(values).map(([k, v]) => (
         <div
           key={k}
-          className="flex items-center justify-between gap-2 rounded-[7px] border border-border bg-muted/30 px-2.5 py-1.5 text-xs"
+          className="flex items-center justify-between gap-2 rounded-control border border-border bg-muted/30 px-2.5 py-1.5 text-xs"
         >
           <dt className="truncate text-muted-foreground">{label(k)}</dt>
           <dd className="font-semibold text-foreground tabular-nums">{v}</dd>
@@ -376,7 +376,7 @@ export default function ExcelImportDialog({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8 rounded-[7px] px-3 text-xs font-medium"
+                  className="h-8 rounded-control px-3 text-xs font-medium"
                   disabled={Boolean(busy)}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -879,7 +879,7 @@ export default function ExcelImportDialog({
             {book.warnings.map((w) => (
               <p
                 key={w}
-                className="flex items-start gap-1.5 rounded-[7px] border border-warning/30 bg-warning/5 px-3 py-2 text-warning"
+                className="flex items-start gap-1.5 rounded-control border border-warning/30 bg-warning/5 px-3 py-2 text-warning"
               >
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>Warning · {w}</span>
@@ -889,7 +889,7 @@ export default function ExcelImportDialog({
             {plan.issues.map((s, i) => (
               <p
                 key={i}
-                className="flex items-start gap-1.5 rounded-[7px] border border-error/30 bg-error/5 px-3 py-2 text-error"
+                className="flex items-start gap-1.5 rounded-control border border-error/30 bg-error/5 px-3 py-2 text-error"
               >
                 <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
                 <span>Blocking · {s}</span>
@@ -982,7 +982,7 @@ export default function ExcelImportDialog({
             <Button
               variant="outline"
               size="sm"
-              className="h-[34px] rounded-[7px] px-3 text-[13px] font-medium"
+              className="h-[34px] rounded-control px-3 text-[13px] font-medium"
               disabled={Boolean(busy)}
               onClick={onClose}
             >
@@ -992,7 +992,7 @@ export default function ExcelImportDialog({
           {step === "upload" && (
             <Button
               size="sm"
-              className="h-[34px] rounded-[7px] px-3.5 text-[13px] font-medium"
+              className="h-[34px] rounded-control px-3.5 text-[13px] font-medium"
               disabled={!file || Boolean(busy)}
               onClick={() => {
                 if (file) void read(file);
@@ -1006,7 +1006,7 @@ export default function ExcelImportDialog({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-[34px] rounded-[7px] px-3 text-[13px] font-medium"
+                className="h-[34px] rounded-control px-3 text-[13px] font-medium"
                 disabled={Boolean(busy)}
                 onClick={() => {
                   setStep("upload");
@@ -1017,7 +1017,7 @@ export default function ExcelImportDialog({
               </Button>
               <Button
                 size="sm"
-                className="h-[34px] rounded-[7px] px-3.5 text-[13px] font-medium"
+                className="h-[34px] rounded-control px-3.5 text-[13px] font-medium"
                 disabled={Boolean(plan?.issues.length) || Boolean(busy)}
                 onClick={async () => {
                   if (running.current || !file || !book) return;
@@ -1057,7 +1057,7 @@ export default function ExcelImportDialog({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-[34px] rounded-[7px] px-3 text-[13px] font-medium"
+                className="h-[34px] rounded-control px-3 text-[13px] font-medium"
                 disabled={Boolean(busy)}
                 onClick={() => setStep("review")}
               >
@@ -1066,7 +1066,7 @@ export default function ExcelImportDialog({
               <Button
                 size="sm"
                 variant={plan?.replacesSavedData ? "destructive" : "default"}
-                className="h-[34px] rounded-[7px] px-3.5 text-[13px] font-medium"
+                className="h-[34px] rounded-control px-3.5 text-[13px] font-medium"
                 disabled={
                   Boolean(busy) || (plan?.replacesSavedData && !confirmReplacement)
                 }
@@ -1080,7 +1080,7 @@ export default function ExcelImportDialog({
             <Button
               variant="outline"
               size="sm"
-              className="h-[34px] rounded-[7px] px-3 text-[13px] font-medium"
+              className="h-[34px] rounded-control px-3 text-[13px] font-medium"
               onClick={() => void read(file)}
             >
               Reload review
@@ -1096,7 +1096,7 @@ export default function ExcelImportDialog({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-[34px] rounded-[7px] px-3 text-[13px] font-medium"
+                className="h-[34px] rounded-control px-3 text-[13px] font-medium"
                 disabled={Boolean(busy)}
                 onClick={async () => {
                   if (!confirmUndo) {
@@ -1136,7 +1136,7 @@ export default function ExcelImportDialog({
           {step === "done" && result && (
             <Button
               size="sm"
-              className="h-[34px] rounded-[7px] px-3.5 text-[13px] font-medium"
+              className="h-[34px] rounded-control px-3.5 text-[13px] font-medium"
               disabled={Boolean(busy)}
               onClick={async () => {
                 try {

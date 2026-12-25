@@ -1204,7 +1204,7 @@ function PeriodReport({
         <div
           role="group"
           aria-label="Report data source"
-          className="inline-flex items-center rounded-panel border border-border bg-muted/40 p-0.5"
+          className="inline-flex max-w-full flex-wrap items-center rounded-control border border-border bg-muted/40 p-0.5"
         >
           {REPORT_SOURCES.map((src) => {
             const active = reportSource === src;
@@ -1427,7 +1427,7 @@ function PeriodReport({
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium"
+                      className="h-control-compact gap-1.5 rounded-control px-3 text-table font-medium"
                     >
                       <Columns3
                         className="size-3.5 text-muted-foreground"
@@ -1489,7 +1489,7 @@ function PeriodReport({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium"
+                    className="h-control-compact gap-1.5 rounded-control px-3 text-table font-medium"
                     disabled={demoMode || autoQuery.isFetching}
                     onClick={() => void refreshAutomaticData()}
                   >
@@ -1508,7 +1508,7 @@ function PeriodReport({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium"
+                    className="h-control-compact gap-1.5 rounded-control px-3 text-table font-medium"
                     onClick={() => {
                       setReconcileError(null);
                       setReconcileOpen(true);
@@ -1526,7 +1526,7 @@ function PeriodReport({
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium"
+                          className="h-control-compact gap-1.5 rounded-control px-3 text-table font-medium"
                           disabled
                         >
                           <ClipboardCopy className="size-3.5" aria-hidden="true" />
@@ -1547,7 +1547,7 @@ function PeriodReport({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium"
+                        className="h-control-compact gap-1.5 rounded-control px-3 text-table font-medium"
                       >
                         <ClipboardCopy className="size-3.5" aria-hidden="true" />
                         <span>Copy Summary</span>
@@ -1579,7 +1579,7 @@ function PeriodReport({
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium"
+                      className="h-control-compact gap-1.5 rounded-control px-3 text-table font-medium"
                       disabled={!edit}
                       onClick={addRow}
                     >
@@ -1588,7 +1588,7 @@ function PeriodReport({
                     </Button>
                     <Button
                       size="sm"
-                      className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium"
+                      className="h-control-compact gap-1.5 rounded-control px-3 text-table font-medium"
                       disabled={!edit}
                       onClick={openPasteDialog}
                     >

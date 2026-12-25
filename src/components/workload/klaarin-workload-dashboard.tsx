@@ -63,7 +63,7 @@ function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct === null ? 0 : Math.round(pct)}
-      className="relative h-2 w-full overflow-hidden rounded-full bg-muted"
+      className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted"
     >
       <div className={cn("h-full rounded-full transition-[width] duration-200", fillClass)} style={{ width: `${width}%` }} />
       <span
@@ -286,7 +286,7 @@ export function KlaarinWorkloadDashboard() {
   return (
     <div className="space-y-4">
       {/* Freshness & Prerequisite Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-border bg-surface px-3.5 py-2.5 text-xs">
+      <div className="ff-toolbar text-table">
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant={data?.freshness.klaarinConnected ? "success" : "warning"}>
             {data?.freshness.klaarinConnected ? "Klaarin Connected" : "Connection Check Required"}
@@ -352,7 +352,7 @@ export function KlaarinWorkloadDashboard() {
               ) : null}
             </div>
             {((data?.freshness.staleReason ? 1 : 0) + (data?.freshness.coverageNotice ? 1 : 0) + (data?.period.weekBoundaryNote ? 1 : 0)) > 1 ? (
-              <details className="text-[11px] text-muted-foreground">
+              <details className="text-support text-muted-foreground">
                 <summary className="cursor-pointer font-medium text-foreground">
                   Coverage &amp; week boundary notes ({(data?.freshness.staleReason ? 1 : 0) + (data?.freshness.coverageNotice ? 1 : 0) + (data?.period.weekBoundaryNote ? 1 : 0) - 1})
                 </summary>
@@ -367,7 +367,7 @@ export function KlaarinWorkloadDashboard() {
       ) : null}
 
       {/* Period & Filter Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-border bg-surface p-3 text-xs">
+      <div className="ff-toolbar text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <div role="group" aria-label="Reporting period granularity" className="inline-flex rounded-control border border-border bg-muted/40 p-0.5">
             {(["daily", "weekly", "monthly", "custom"] as const).map((item) => (
@@ -477,7 +477,7 @@ export function KlaarinWorkloadDashboard() {
       {/* Summary KPI Cards */}
       <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-lg border border-status-info-border bg-status-info-surface/35 p-3">
-          <div className="text-[11px] font-medium text-status-info-foreground">Team Members</div>
+          <div className="text-support font-medium text-status-info-foreground">Team Members</div>
           <div className="mt-1 text-lg font-semibold tabular-nums">{data?.summary.totalMembers ?? "—"}</div>
           <div className="text-[10px] text-muted-foreground tabular-nums">
             {data?.targetConfig.workingHoursPerDay ? `${data.targetConfig.workingHoursPerDay}h/day Klaarin cal.` : "Calendar pending"}
@@ -492,7 +492,7 @@ export function KlaarinWorkloadDashboard() {
           )}
           title="Actual hours = finalized non-running Klaarin time entries in Asia/Jakarta"
         >
-          <div className="flex items-center gap-1 text-[11px] font-medium text-status-teal-foreground">
+          <div className="flex items-center gap-1 text-support font-medium text-status-teal-foreground">
             Actual Logged Hours <Info className="h-3 w-3" aria-hidden="true" />
           </div>
           <div className="mt-1 text-lg font-semibold tabular-nums">
@@ -515,7 +515,7 @@ export function KlaarinWorkloadDashboard() {
           )}
           title="Total eligible logged hours / total eligible effective capacity × 100"
         >
-          <div className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+          <div className="flex items-center gap-1 text-support font-medium text-muted-foreground">
             {data?.filters.isProjectFiltered ? "Project Contribution" : "Team Utilization"}
             <Info className="h-3 w-3" aria-hidden="true" />
           </div>
@@ -533,7 +533,7 @@ export function KlaarinWorkloadDashboard() {
           </div>
         </div>
         <div className="rounded-lg border border-status-discovery-border bg-status-discovery-surface/30 p-3" title="Estimated effort on overlapping synchronized tasks (never summed into actual hours)">
-          <div className="text-[11px] font-medium text-status-discovery-foreground">Estimated Allocated</div>
+          <div className="text-support font-medium text-status-discovery-foreground">Estimated Allocated</div>
           <div className="mt-1 text-lg font-semibold tabular-nums">
             {data?.summary.totalEstimatedAssignedHours !== null && data?.summary.totalEstimatedAssignedHours !== undefined
               ? `${data.summary.totalEstimatedAssignedHours.toFixed(1)}h`
@@ -544,7 +544,7 @@ export function KlaarinWorkloadDashboard() {
           </div>
         </div>
         <div className="rounded-lg border border-status-success-border bg-status-success-surface/35 p-3">
-          <div className="text-[11px] font-medium text-status-success-foreground">Achieved / On Track</div>
+          <div className="text-support font-medium text-status-success-foreground">Achieved / On Track</div>
           <div className="mt-1 text-lg font-semibold tabular-nums text-status-success-foreground">
             {data ? `${data.summary.targetAchievedCount} / ${data.summary.onTrackCount}` : "—"}
           </div>
@@ -560,7 +560,7 @@ export function KlaarinWorkloadDashboard() {
         >
           <div
             className={cn(
-              "text-[11px] font-medium",
+              "text-support font-medium",
               data && data.summary.behindTargetCount > 0
                 ? "text-status-warning-foreground"
                 : "text-muted-foreground",
@@ -639,7 +639,7 @@ export function KlaarinWorkloadDashboard() {
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">
                     <div className="truncate max-w-44">{row.teamNames.join(", ") || "—"}</div>
-                    <div className="text-[11px]">{row.workspaceRole ?? "member"}</div>
+                    <div className="text-support">{row.workspaceRole ?? "member"}</div>
                   </td>
                   <td className="px-3 py-2 text-right">
                     <div>{row.assignedTaskCount}</div>

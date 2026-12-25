@@ -1,5 +1,9 @@
 # Changelog — FynFlow
 
+## 2026-12-25 — Phase 13.2
+
+[Redesign workspace](UI_REVIEW_PHASE_13_2.md) menyelaraskan tema, navigasi, kontrol, tabel dan dialog. Perbaikan mencakup toolbar Timeline, footer pemilihan harga, pasangan label editor quotation, scroll tabel Settings dan hidrasi preferensi login.
+
 ## 2026-12-23 — Phase 11.12
 
 [Migrasi #41 dan verifikasi pascamigrasi](WEBPUSHR_DEPLOYMENT_CHECKLIST.md) selesai. Hak bawaan berlebih pada tabel audit tes dicabut sebelum pemberian izin minimum. Aplikasi belum di-deploy.

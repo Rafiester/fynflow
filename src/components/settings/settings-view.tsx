@@ -1,6 +1,6 @@
 "use client";
 
-import { DataTable } from "@/components/ui/table";
+import { DataTable, TableViewport } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SectionMessage, Toast } from "@/components/ui/feedback";
@@ -601,8 +601,8 @@ export function SettingsView() {
       ) : null}
 
       {/* Workspace Heading */}
-      <header className="space-y-1.5">
-        <h2 className="text-section font-semibold text-foreground">
+      <header className="space-y-2">
+        <h2 className="text-subsection font-semibold text-foreground">
           Workspace settings
         </h2>
         <div className="flex flex-wrap items-center gap-2 text-body text-muted-foreground">
@@ -647,7 +647,7 @@ export function SettingsView() {
                   <Input
                     id="set-app-name"
                     disabled={!isAdmin}
-                    className="h-[34px] w-full rounded-[7px] text-[13px]"
+                    className="h-control-compact w-full rounded-control text-table"
                     value={settings.general.appName}
                     onChange={(e) =>
                       updateSettings((prev) => ({
@@ -681,7 +681,7 @@ export function SettingsView() {
                       showToast("success", "Updated reporting timezone.");
                     }}
                   >
-                    <SelectTrigger id="set-tz" fieldSize="compact" className="w-full text-[13px]">
+                    <SelectTrigger id="set-tz" fieldSize="compact" className="w-full text-table">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -713,7 +713,7 @@ export function SettingsView() {
                       showToast("success", "Updated date format.");
                     }}
                   >
-                    <SelectTrigger id="set-date-fmt" fieldSize="compact" className="w-full text-[13px]">
+                    <SelectTrigger id="set-date-fmt" fieldSize="compact" className="w-full text-table">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -745,7 +745,7 @@ export function SettingsView() {
                       showToast("success", "Updated default timeline view.");
                     }}
                   >
-                    <SelectTrigger id="set-default-view" fieldSize="compact" className="w-full text-[13px]">
+                    <SelectTrigger id="set-default-view" fieldSize="compact" className="w-full text-table">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -820,7 +820,7 @@ export function SettingsView() {
                 </span>
               </div>
 
-              <div data-lenis-prevent-horizontal className="overflow-x-auto">
+              <TableViewport label="Workspace projects and Klaarin mappings">
                 <DataTable caption="Workspace projects and Klaarin mappings" className="w-full min-w-[52rem] border-collapse text-[13.5px]">
                   <thead>
                     <tr className="h-[38px] border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
@@ -897,7 +897,7 @@ export function SettingsView() {
                             </td>
                             <td className="px-4 py-2.5">
                               {archived ? (
-                                <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                                <span className="inline-flex items-center gap-1.5 text-table text-muted-foreground">
                                   <Archive
                                     className="size-3.5"
                                     aria-hidden="true"
@@ -905,7 +905,7 @@ export function SettingsView() {
                                   <span>Archived</span>
                                 </span>
                               ) : inTimeline ? (
-                                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                                <span className="inline-flex items-center gap-1.5 text-table font-medium text-foreground">
                                   <Eye
                                     className="size-4 text-success"
                                     aria-hidden="true"
@@ -913,7 +913,7 @@ export function SettingsView() {
                                   <span>Visible</span>
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                                <span className="inline-flex items-center gap-1.5 text-table text-muted-foreground">
                                   <EyeOff
                                     className="size-4"
                                     aria-hidden="true"
@@ -1050,7 +1050,7 @@ export function SettingsView() {
                       <tr>
                         <td
                           colSpan={5}
-                          className="px-5 py-8 text-center text-[13px] text-muted-foreground"
+                          className="px-5 py-8 text-center text-table text-muted-foreground"
                         >
                           No projects match the current filter.
                         </td>
@@ -1058,7 +1058,7 @@ export function SettingsView() {
                     )}
                   </tbody>
                 </DataTable>
-              </div>
+              </TableViewport>
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-5 py-2.5 text-xs text-muted-foreground tabular-nums">
                 <span>
@@ -1085,7 +1085,7 @@ export function SettingsView() {
             <Card className="min-w-0 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
                 <div>
-                  <span className="text-[13px] font-medium text-foreground">
+                  <span className="text-table font-medium text-foreground">
                     Activity Statuses
                   </span>
                   <span className="ml-2 text-xs text-muted-foreground tabular-nums">
@@ -1095,7 +1095,7 @@ export function SettingsView() {
                 {isAdmin ? (
                   <Button
                     size="sm"
-                    className="h-[32px] gap-1.5 rounded-[7px] px-3 text-[13px] font-medium"
+                    className="h-[32px] gap-1.5 rounded-control px-3 text-table font-medium"
                     onClick={openAddStatusDialog}
                   >
                     <Plus className="size-3.5" aria-hidden="true" />
@@ -1104,10 +1104,10 @@ export function SettingsView() {
                 ) : null}
               </div>
 
-              <div data-lenis-prevent-horizontal className="overflow-x-auto">
-                <DataTable caption="Activity statuses" className="w-full min-w-[34rem] border-collapse text-[13px]">
+              <TableViewport label="Activity statuses">
+                <DataTable caption="Activity statuses" className="w-full min-w-[34rem] border-collapse text-table">
                   <thead>
-                    <tr className="h-[34px] border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
+                    <tr className="h-control-compact border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
                       <th
                         className="w-10 px-3 text-center"
                         aria-label="Reorder"
@@ -1267,7 +1267,7 @@ export function SettingsView() {
                     })}
                   </tbody>
                 </DataTable>
-              </div>
+              </TableViewport>
             </Card>
           </div>
         ) : null}
@@ -1299,7 +1299,7 @@ export function SettingsView() {
                         max={16}
                         step={0.5}
                         disabled={!isAdmin}
-                        className="h-[34px] w-24 rounded-[7px] text-right text-[13px] tabular-nums"
+                        className="h-control-compact w-24 rounded-control text-right text-table tabular-nums"
                         value={settings.workingCapacity.hoursPerDay}
                         onChange={(e) => {
                           const val = Number(e.target.value);
@@ -1327,7 +1327,7 @@ export function SettingsView() {
                     <div
                       role="group"
                       aria-label="Working days of the week"
-                      className="inline-flex flex-wrap rounded-[7px] border border-border bg-muted/40 p-0.5"
+                      className="inline-flex flex-wrap rounded-control border border-border bg-muted/40 p-0.5"
                     >
                       {WEEKDAYS.map((wd) => {
                         const active =
@@ -1367,7 +1367,7 @@ export function SettingsView() {
                         max={100}
                         step={5}
                         disabled={!isAdmin}
-                        className="h-[34px] w-24 rounded-[7px] text-right text-[13px] tabular-nums"
+                        className="h-control-compact w-24 rounded-control text-right text-table tabular-nums"
                         value={settings.workingCapacity.monthlyTargetPct ?? 70}
                         onChange={(e) => {
                           const val = Number(e.target.value);
@@ -1398,7 +1398,7 @@ export function SettingsView() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-[32px] gap-1.5 rounded-[7px] px-3 text-[13px] font-medium"
+                      className="h-[32px] gap-1.5 rounded-control px-3 text-table font-medium"
                       onClick={() => {
                         setNewHolidayDate("");
                         setNewHolidayName("");
@@ -1414,10 +1414,10 @@ export function SettingsView() {
               />
 
               <Card className="min-w-0 overflow-hidden">
-                <div data-lenis-prevent-horizontal className="overflow-x-auto">
-                  <DataTable caption="Working holidays" className="w-full min-w-[28rem] border-collapse text-[13px]">
+                <TableViewport label="Working holidays">
+                  <DataTable caption="Working holidays" className="w-full min-w-[28rem] border-collapse text-table">
                     <thead>
-                      <tr className="h-[34px] border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
+                      <tr className="h-control-compact border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
                         <th className="w-36 px-4 text-left font-medium">
                           Date
                         </th>
@@ -1472,7 +1472,7 @@ export function SettingsView() {
                       )}
                     </tbody>
                   </DataTable>
-                </div>
+                </TableViewport>
               </Card>
             </div>
           </div>
@@ -1578,7 +1578,7 @@ export function SettingsView() {
                       showToast("success", "Updated cell contrast.");
                     }}
                   >
-                    <SelectTrigger id="set-color-scheme" fieldSize="compact" className="w-full text-[13px]">
+                    <SelectTrigger id="set-color-scheme" fieldSize="compact" className="w-full text-table">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1641,7 +1641,7 @@ export function SettingsView() {
                         showToast("success", "Updated sidebar density.");
                       }}
                     >
-                      <SelectTrigger id="set-sidebar-density" fieldSize="compact" className="w-full text-[13px]">
+                      <SelectTrigger id="set-sidebar-density" fieldSize="compact" className="w-full text-table">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1670,7 +1670,7 @@ export function SettingsView() {
                         showToast("success", "Updated table density.");
                       }}
                     >
-                      <SelectTrigger id="set-table-density" fieldSize="compact" className="w-full text-[13px]">
+                      <SelectTrigger id="set-table-density" fieldSize="compact" className="w-full text-table">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1743,7 +1743,7 @@ export function SettingsView() {
                       variant="outline"
                       size="sm"
                       disabled={!isAdmin}
-                      className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[13px] font-medium"
+                      className="h-control-compact gap-1.5 rounded-control px-3 text-table font-medium"
                       onClick={handleExportJsonBackup}
                     >
                       <Download className="size-3.5" aria-hidden="true" />
@@ -1765,7 +1765,7 @@ export function SettingsView() {
                       variant="outline"
                       size="sm"
                       disabled={!isAdmin || !supabaseStatus.configured || migrating}
-                      className="h-[34px] gap-1.5 rounded-[7px] px-3 text-[13px] font-medium"
+                      className="h-control-compact gap-1.5 rounded-control px-3 text-table font-medium"
                       onClick={() => migrationInput.current?.click()}
                     >
                       <Upload className="size-3.5" aria-hidden="true" />
@@ -1803,7 +1803,7 @@ export function SettingsView() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateProject} className="space-y-3">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="settings-new-project-name"
                 className="block text-xs font-medium text-foreground"
@@ -1880,7 +1880,7 @@ export function SettingsView() {
           </DialogHeader>
 
           {deleteProjectSafeguard?.hasDependencies ? (
-            <div className="rounded-[8px] border border-border bg-muted/40 p-3 text-xs text-foreground space-y-1.5">
+            <div className="rounded-[8px] border border-border bg-muted/40 p-3 text-xs text-foreground space-y-2">
               <div className="font-medium text-foreground">
                 Protected dependencies found:
               </div>
@@ -1983,7 +1983,7 @@ export function SettingsView() {
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveStatus} className="space-y-3">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="settings-status-name"
                 className="block text-xs font-medium text-foreground"
@@ -2001,7 +2001,7 @@ export function SettingsView() {
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="text-xs font-medium text-foreground">Color</div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {PRESET_STATUS_COLORS.map((preset) => {
@@ -2041,7 +2041,7 @@ export function SettingsView() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="text-xs font-medium text-foreground">
                 Live Preview
               </div>
@@ -2100,7 +2100,7 @@ export function SettingsView() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAddHoliday} className="space-y-3">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="holiday-date-input"
                 className="block text-xs font-medium text-foreground"
@@ -2110,7 +2110,7 @@ export function SettingsView() {
               <Input
                 id="holiday-date-input"
                 type="date"
-                className="h-[34px] rounded-[7px] dark:scheme-dark"
+                className="h-control-compact rounded-control dark:scheme-dark"
                 value={newHolidayDate}
                 onChange={(e) => {
                   setNewHolidayDate(e.target.value);
@@ -2118,7 +2118,7 @@ export function SettingsView() {
                 }}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="holiday-name-input"
                 className="block text-xs font-medium text-foreground"

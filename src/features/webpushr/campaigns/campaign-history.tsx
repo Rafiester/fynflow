@@ -940,27 +940,27 @@ export function CampaignHistory({
           {/* Compact Monitoring Summary Metrics */}
           <dl
             aria-label="Campaign monitoring summary for selected period and filters"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+            className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-border bg-border sm:grid-cols-3 xl:grid-cols-6"
           >
-            <div className="flex flex-col rounded-panel border border-border bg-card px-3 py-2">
+            <div className="flex min-w-0 flex-col gap-1 bg-card p-3 tabular-nums">
               <dt className="text-[11px] text-muted-foreground">Total Campaigns</dt>
               <dd className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                 {formatMetricCount(summary.totalCampaigns)}
               </dd>
             </div>
-            <div className="flex flex-col rounded-panel border border-border bg-card px-3 py-2">
+            <div className="flex min-w-0 flex-col gap-1 bg-card p-3 tabular-nums">
               <dt className="text-[11px] text-muted-foreground">Scheduled</dt>
               <dd className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                 {formatMetricCount(summary.scheduledCount)}
               </dd>
             </div>
-            <div className="flex flex-col rounded-panel border border-border bg-card px-3 py-2">
+            <div className="flex min-w-0 flex-col gap-1 bg-card p-3 tabular-nums">
               <dt className="text-[11px] text-muted-foreground">Sent</dt>
               <dd className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                 {formatMetricCount(summary.sentCount)}
               </dd>
             </div>
-            <div className="flex flex-col rounded-panel border border-border bg-card px-3 py-2">
+            <div className="flex min-w-0 flex-col gap-1 bg-card p-3 tabular-nums">
               <dt className="text-[11px] text-muted-foreground">Total Delivered</dt>
               <dd className="mt-0.5 flex items-baseline gap-1.5 text-sm font-semibold text-foreground tabular-nums">
                 <span>{formatMetricCount(summary.totalDelivered)}</span>
@@ -978,7 +978,7 @@ export function CampaignHistory({
                 ) : null}
               </dd>
             </div>
-            <div className="flex flex-col rounded-panel border border-border bg-card px-3 py-2">
+            <div className="flex min-w-0 flex-col gap-1 bg-card p-3 tabular-nums">
               <dt className="text-[11px] text-muted-foreground">Total Clicked</dt>
               <dd className="mt-0.5 flex items-baseline gap-1.5 text-sm font-semibold text-foreground tabular-nums">
                 <span>{formatMetricCount(summary.totalClicked)}</span>
@@ -996,7 +996,7 @@ export function CampaignHistory({
                 ) : null}
               </dd>
             </div>
-            <div className="flex flex-col rounded-panel border border-border bg-card px-3 py-2">
+            <div className="flex min-w-0 flex-col gap-1 bg-card p-3 tabular-nums">
               <dt className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <span>Delivery CTR</span>
                 <Tooltip>
@@ -1267,7 +1267,7 @@ export function CampaignHistory({
               />
             ) : (
               <TableViewport label="Campaign delivery monitoring table">
-                <table className="w-full min-w-[880px] border-collapse text-left">
+                <table className="ff-table w-full min-w-[880px] border-collapse text-left text-table">
                   <caption className="sr-only">Campaign delivery monitoring</caption>
                   <thead className="sticky top-0 z-10 border-b border-border bg-surface">
                     {table.getHeaderGroups().map((hg) => (

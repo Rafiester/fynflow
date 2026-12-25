@@ -38,7 +38,7 @@ export function AutomaticReportTable({
         caption="Webpushr and combined notification reporting data"
         className="w-full min-w-[880px] table-fixed border-separate border-spacing-0"
       >
-        <thead className="sticky top-0 z-10 bg-table-header text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+        <thead className="sticky top-0 z-10 bg-table-heading text-support font-medium text-text-secondary">
           <tr className="h-row">
             <th scope="col" className="w-10 border-b border-border px-2 text-center">
               No

@@ -95,7 +95,7 @@ export function KlaarinOverviewTab({
       {canConfigure ? (
         <section
           aria-labelledby="klaarin-overview-summary-heading"
-          className="space-y-3 rounded-panel border border-border bg-card p-4"
+          className="space-y-3 rounded-panel border border-border bg-card p-4 shadow-panel sm:p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>

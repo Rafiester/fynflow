@@ -146,7 +146,7 @@ function IntegrationProviderCard({
   const badge = (
     <Badge
       variant={statusVariant}
-      className="max-w-full font-normal"
+      className="max-w-full whitespace-normal wrap-anywhere font-normal"
     >
       {shortLabel}
     </Badge>
@@ -156,11 +156,11 @@ function IntegrationProviderCard({
     <TabsTrigger
       value={value}
       className={cn(
-        "group flex min-h-[118px] min-w-0 flex-col items-start justify-between gap-3 rounded-panel border border-border bg-card p-4 text-left transition-[background-color,border-color] duration-(--motion-control) hover:border-input-border-hover hover:bg-surface focus-visible:outline-offset-[-2px]",
-        "data-[state=active]:border-primary data-[state=active]:bg-primary-subtle/40 data-[state=active]:hover:bg-primary-subtle/50",
+        "group flex min-h-14 min-w-0 flex-wrap items-center justify-between gap-2 rounded-panel border border-border bg-card px-3 py-2 sm:min-h-24 sm:flex-col sm:items-start sm:p-4 text-left transition-[background-color,border-color] duration-(--motion-control) hover:border-input-border-hover hover:bg-surface focus-visible:outline-offset-[-2px]",
+        "data-[state=active]:border-primary data-[state=active]:ring-1 data-[state=active]:ring-primary data-[state=active]:bg-card data-[state=active]:hover:bg-primary-subtle/50",
       )}
     >
-      <div className="w-full min-w-0 space-y-2">
+      <div className="min-w-0 space-y-2 sm:w-full">
         <div className="flex items-center gap-2.5">
           <span
             className={cn(
@@ -173,16 +173,16 @@ function IntegrationProviderCard({
           >
             <Icon className="size-4" />
           </span>
-          <span className="min-w-0 truncate text-[15px] font-medium leading-tight text-foreground">
+          <span className="min-w-0 text-body sm:text-subsection font-semibold leading-tight text-foreground">
             {name}
           </span>
         </div>
-        <p className="text-[12.5px] font-light leading-snug text-helper-text">
+        <p className="sr-only text-table font-normal leading-snug text-helper-text sm:not-sr-only">
           {description}
         </p>
       </div>
 
-      <div className="flex w-full items-center pt-0.5">
+      <div className="flex max-w-full items-center sm:w-full sm:pt-0.5">
         {showFullTooltip ? (
           <Tooltip>
             <TooltipTrigger asChild>{badge}</TooltipTrigger>
@@ -371,21 +371,21 @@ export function IntegrationCenter({
           handleSelectProvider(value);
         }
       }}
-      className="w-full min-w-0 space-y-6"
+      className="w-full min-w-0 space-y-5"
     >
       {/* Page Heading */}
       <header className="space-y-1">
-        <h2 className="text-section font-medium text-foreground">
+        <h2 className="text-subsection font-semibold text-foreground">
           Integrations
         </h2>
-        <p className="text-body font-light text-muted-foreground">
+        <p className="text-table font-normal text-muted-foreground">
           Configure connected data providers and manage synchronization settings.
         </p>
       </header>
 
       <TabsList
         aria-label="Integration providers"
-        className="grid grid-cols-1 gap-3 overflow-visible border-0 p-0 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-1 gap-2 overflow-visible border-0 p-0.5 sm:grid-cols-2 xl:grid-cols-4"
       >
         <IntegrationProviderCard
           value="klaarin"
@@ -449,7 +449,7 @@ export function IntegrationCenter({
                   <TabsTrigger
                     key={tab.id}
                     value={tab.id}
-                    className="min-h-9 px-3 text-table data-[state=active]:border-primary data-[state=active]:text-foreground"
+                    className="min-h-9 px-3 text-table data-[state=active]:border-primary data-[state=active]:text-primary-deep"
                   >
                     {tab.label}
                   </TabsTrigger>

@@ -132,7 +132,7 @@ export function ReviewChangesDialog({
                 <AlertTriangle className="size-3.5 text-status-warning-icon" aria-hidden="true" />
                 <span>Changed Fields ({changedFields.length})</span>
               </div>
-              <div className="max-h-60 space-y-2 overflow-y-auto rounded-panel border border-border p-2.5">
+              <div className="max-h-[min(20rem,45dvh)] space-y-2 overflow-y-auto overscroll-contain rounded-panel border border-border p-2.5">
                 {changedFields.map((diff) => (
                   <div
                     key={diff.field}

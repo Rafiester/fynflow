@@ -30,7 +30,7 @@ export function WorkspaceLoading({
     >
       <div className="w-full max-w-xs text-center">
         <BrandLogo size="lg" subtitle="Less Chaos. More Flow." className="text-left" />
-        <p className="mt-8 text-left text-body text-muted-foreground" role="status">{text}</p>
+        <p className="mt-5 text-left text-table text-muted-foreground" role="status">{text}</p>
         <div
           className="mt-2 h-1 overflow-hidden rounded-full bg-muted"
           role="progressbar"

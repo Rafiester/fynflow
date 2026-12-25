@@ -156,7 +156,7 @@ export function QuotationItemsEditor({
               <span>Group Selected ({validSelectedIds.length})</span>
             </Button>
           ) : validSelectedIds.length === 1 ? (
-            <span className="text-[12px] font-light text-helper-text">
+            <span className="text-support font-normal text-helper-text">
               Select 2+ items to group as one package.
             </span>
           ) : null}
@@ -186,7 +186,7 @@ export function QuotationItemsEditor({
           <p className="text-body font-medium text-foreground">
             No quotation items yet
           </p>
-          <p className="mt-1 text-[12px] font-light text-helper-text">
+          <p className="mt-1 text-support font-normal text-helper-text">
             Add individual items, create a grouped package, or transfer an estimate from Price Calculator.
           </p>
         </div>
@@ -202,7 +202,7 @@ export function QuotationItemsEditor({
             return (
               <div
                 key={item.id}
-                className="space-y-3 rounded-panel border border-border bg-card p-3 transition-colors hover:border-input-border-hover"
+                className="min-w-0 space-y-3 border-s-2 border-border bg-surface p-3 tabular-nums transition-colors hover:border-input-border-hover focus-within:border-ring"
               >
                 {/* Row Top: Checkbox, Badge, Title, Total, Actions */}
                 <div className="flex items-start gap-2.5">

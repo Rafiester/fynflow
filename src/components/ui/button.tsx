@@ -4,13 +4,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils/cn";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent text-body font-medium transition-colors duration-(--motion-control) disabled:cursor-not-allowed disabled:border-transparent disabled:bg-muted disabled:text-text-disabled [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent text-body font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring transition-colors duration-(--motion-control) disabled:cursor-not-allowed disabled:border-transparent disabled:bg-muted disabled:text-text-disabled [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
+        default: "shadow-panel disabled:shadow-none bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
         secondary: "border-border bg-secondary text-foreground hover:bg-hover-surface active:bg-pressed-surface",
-        outline: "border-input-border bg-input-bg text-foreground hover:border-input-border-hover hover:bg-muted/70 active:bg-hover-surface",
+        outline: "shadow-panel disabled:shadow-none border-input-border bg-input-bg text-foreground hover:border-input-border-hover hover:bg-hover-surface active:bg-pressed-surface",
         ghost: "bg-transparent text-text-secondary hover:bg-hover-surface hover:text-foreground active:bg-pressed-surface",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive-hover active:bg-destructive-pressed",
         "destructive-outline": "border-status-danger-border bg-status-danger-surface text-status-danger-foreground hover:bg-status-danger-hover",

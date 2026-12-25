@@ -346,7 +346,7 @@ export function QuotationTemplatesPanel({ isAdmin }: { isAdmin: boolean }) {
 
   if (editing || isCreating) {
     const configPanel = (
-      <div className="space-y-4 rounded-panel border border-border bg-card p-4">
+      <div className="min-w-0 space-y-4 border-t border-border pt-4">
         <Tabs
           value={sectionTab}
           onValueChange={(v) => setSectionTab(v as EditorSectionTab)}

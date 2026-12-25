@@ -439,7 +439,7 @@ function BaselineOverviewContent() {
         )}
       >
         <div className="min-w-0 space-y-1">
-          <h2 className="text-title font-medium text-foreground wrap-anywhere">
+          <h2 className="text-section font-semibold text-foreground wrap-anywhere">
             {displayName ? `Welcome back, ${displayName}!` : "Welcome back!"}
           </h2>
           <p className="text-body text-muted-foreground">
@@ -451,7 +451,7 @@ function BaselineOverviewContent() {
       {/* 1. KPI Summary Cards */}
       <section
         aria-label="Executive Summary"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-border bg-border sm:grid-cols-3 min-[86rem]:grid-cols-6"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-border bg-border sm:grid-cols-3 xl:grid-cols-6"
       >
         {kpiCards.map((card) => (
           <div
@@ -459,7 +459,7 @@ function BaselineOverviewContent() {
             className="flex min-h-24 min-w-0 flex-col justify-between gap-2 bg-card p-3 sm:p-4"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="min-h-9 text-table font-medium text-muted-foreground">
+              <span className="min-h-9 text-support font-medium text-muted-foreground">
                 {card.lines.map((line, idx) => (
                   <React.Fragment key={line}>
                     {idx > 0 ? <br /> : null}
@@ -480,7 +480,7 @@ function BaselineOverviewContent() {
                 />
               </span>
             </div>
-            <div className="text-title-large font-semibold tabular-nums-mono text-foreground">
+            <div className="text-kpi font-semibold tabular-nums-mono text-foreground">
               {card.value}
             </div>
           </div>
@@ -490,10 +490,10 @@ function BaselineOverviewContent() {
       {/* 2. Activity Status Distribution */}
       <section
         aria-label="Activity Status Distribution"
-        className="rounded-panel border border-border bg-card px-5 py-4 space-y-3"
+        className="rounded-panel border border-border bg-card p-4 space-y-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-subsection font-medium text-foreground">
+          <h2 className="text-subsection font-semibold text-foreground">
             Activity Status
           </h2>
           <span className="text-xs text-muted-foreground tabular-nums-mono">
@@ -542,7 +542,7 @@ function BaselineOverviewContent() {
       </section>
 
       {/* 3. Compact Single-Row Reporting Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-border bg-card p-2">
+      <div className="ff-toolbar">
         <div className="flex flex-wrap items-center gap-2">
           <NativeSelect
             aria-label="Filter by project"
@@ -708,7 +708,7 @@ function BaselineOverviewContent() {
       {/* Primary Section: Weekly Project Workload Summary */}
       <section aria-label="Weekly Project Workload Summary" className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-          <h2 className="text-subsection font-medium text-foreground">
+          <h2 className="text-subsection font-semibold text-foreground">
             {viewMode === "weekly"
               ? "Weekly Project Workload Summary"
               : "Monthly Project Workload Summary"}
@@ -990,7 +990,7 @@ function BaselineOverviewContent() {
         className="rounded-panel border border-border bg-card p-3.5 space-y-2"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-subsection font-medium text-foreground">
+          <h2 className="text-subsection font-semibold text-foreground">
             {viewMode === "weekly"
               ? metric === "hours"
                 ? "Weekly Estimated Effort Distribution"

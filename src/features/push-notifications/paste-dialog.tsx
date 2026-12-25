@@ -62,7 +62,7 @@ export function PasteDialog({
             className="max-h-60 overflow-auto rounded-md border border-border"
             data-lenis-prevent
           >
-            <table className="w-full table-fixed text-xs">
+            <table className="ff-table w-full table-fixed text-support">
               <thead className="sticky top-0 bg-muted">
                 <tr>
                   <th className="p-2 text-left font-medium">Pasted column</th>

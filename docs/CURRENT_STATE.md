@@ -1,5 +1,7 @@
 # Current State — FynFlow
 
+**25 Desember 2026 · Phase 13.2** — [Redesign UI dan verifikasi lokal](UI_REVIEW_PHASE_13_2.md) menunggu tinjauan owner. Build dan typecheck lulus. Kendala baseline lint dan tes Mailjet Windows masih ada. Tidak ada perubahan produksi.
+
 **23 Desember 2026 · Phase 11.12** — [Migrasi #41](DATABASE.md) terpasang di FynFlow-Live, paritas 41/41. [Send Test, Send Now dan Schedule](features/PUSH_NOTIFICATION_CAMPAIGNS.md) lulus verifikasi offline Phase 11.11 (254 tes terarah, TypeScript, ESLint terarah, build 48/48). Aplikasi baru belum di-deploy. Review visual dan uji pengiriman live ditunda.
 
 > Baseline audit awal: **2026-12-20** · Branch: `main` · Commit: `f4605e5` · Working tree awal: bersih

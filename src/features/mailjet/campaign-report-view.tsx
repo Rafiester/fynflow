@@ -278,7 +278,7 @@ export function CampaignReportView({
             action={
               <Link
                 href="/integration#mailjet"
-                className="inline-flex h-[34px] items-center rounded-[7px] border border-border bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-[34px] items-center rounded-control border border-border bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Configure Mailjet
               </Link>
@@ -453,13 +453,13 @@ export function CampaignReportView({
           </div>
         </header>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-border bg-border xl:grid-cols-4">
           {kpis.map((kpi) => {
             const Icon = kpi.icon;
             return (
               <div
                 key={kpi.label}
-                className="flex min-h-[92px] flex-col justify-between gap-1 rounded-panel border border-border bg-card p-3.5"
+                className="flex min-w-0 flex-col justify-between gap-2 bg-card p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-muted-foreground">
@@ -471,10 +471,10 @@ export function CampaignReportView({
                   />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-[24px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
+                  <p className="text-kpi wrap-anywhere font-semibold leading-none tracking-tight text-foreground tabular-nums">
                     {kpi.value}
                   </p>
-                  <p className="text-[11.5px] font-normal text-muted-foreground tabular-nums">
+                  <p className="text-support font-normal text-muted-foreground tabular-nums">
                     {kpi.supporting}
                   </p>
                 </div>
@@ -596,7 +596,7 @@ export function CampaignReportView({
 
       <Card className="min-w-0 overflow-hidden">
         {/* Integrated Filter & Selection Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div className="w-full sm:w-64">
               <SearchInput
@@ -670,7 +670,7 @@ export function CampaignReportView({
             <TableViewport label="Campaign table scroll area">
               <DataTable caption="Mailjet campaigns" className="min-w-[46rem]">
                 <thead>
-                  <tr className="h-row border-b border-border bg-table-header text-table font-medium text-text-secondary">
+                  <tr className="h-row border-b border-border bg-table-heading text-support font-medium text-text-secondary">
                     <th scope="col" className="w-10 px-3 text-center">
                       <input
                         type="checkbox"
@@ -846,7 +846,7 @@ export function CampaignReportView({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-[32px] rounded-[7px] px-3 text-xs"
+                className="min-h-control-compact rounded-control px-3 text-xs"
                 onClick={() => void query.refetch()}
               >
                 Retry
@@ -862,7 +862,7 @@ export function CampaignReportView({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-[32px] rounded-[7px] px-3 text-xs"
+                className="min-h-control-compact rounded-control px-3 text-xs"
                 onClick={() => {
                   setSearch("");
                   setPage(1);
@@ -882,7 +882,7 @@ export function CampaignReportView({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-[32px] rounded-[7px] px-3 text-xs"
+                  className="min-h-control-compact rounded-control px-3 text-xs"
                   onClick={() => {
                     setAllMonths(true);
                     setSelectedIds(new Set());
@@ -911,7 +911,7 @@ function CampaignDetails({ campaign }: { campaign: SavedMailjetCampaign }) {
 
   return (
     <Card className="min-w-0">
-      <CardHeader className="h-[46px] px-4 py-0">
+      <CardHeader className="min-h-12 px-4 py-2">
         <CardTitle className="text-sm font-semibold">Campaign Statistics</CardTitle>
         <DropdownMenu>
           <Tooltip>

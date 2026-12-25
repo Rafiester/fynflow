@@ -556,17 +556,17 @@ export function WebsitePricingCalculator() {
   }
 
   return (
-    <div className="w-full min-w-0 max-w-full pb-24 lg:pb-6">
+    <div className="@container/estimate w-full min-w-0 max-w-full">
       {workspaceMode === "none" ? (
         <StartingScreen
           onStartFromScratch={startScratchWorkspace}
           onUsePackage={() => setUsePackageOpen(true)}
         />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-4 pb-24 @min-[780px]/estimate:pb-6">
           {/* Compact Workspace Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface/60 px-4 py-2.5">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+            <div className="flex min-w-0 flex-[1_1_22rem] flex-wrap items-center gap-2">
               <input
                 type="text"
                 aria-label="Estimate name"
@@ -576,7 +576,7 @@ export function WebsitePricingCalculator() {
                   setIsDirty(true);
                 }}
                 placeholder="Untitled Estimate"
-                className="min-w-[160px] max-w-xs rounded-control border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-semibold text-foreground transition-colors hover:border-border-strong focus:border-link focus:bg-field-surface focus:outline-none focus:ring-2 focus:ring-ring/20"
+                className="min-w-0 flex-[1_1_12rem] max-w-xs rounded-control border border-transparent bg-transparent px-1.5 py-1 text-subsection font-semibold text-foreground transition-colors hover:border-border-strong focus:border-link focus:bg-field-surface focus:outline-none focus:ring-2 focus:ring-ring/20"
               />
               {workspaceMode === "package" && activePackage ? (
                 <Badge variant="info" className="gap-1">
@@ -691,7 +691,7 @@ export function WebsitePricingCalculator() {
           ) : null}
 
           {/* Two-Column Active Workspace */}
-          <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_356px] xl:gap-6">
+          <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 @min-[780px]/estimate:grid-cols-[minmax(0,1fr)_minmax(280px,28%)] @min-[1200px]/estimate:gap-6">
             <div className="min-w-0 max-w-full">
               <SelectedItemsTable
                 lines={lines}
@@ -748,7 +748,7 @@ export function WebsitePricingCalculator() {
               />
             </div>
 
-            <aside className="hidden min-w-0 max-w-full lg:sticky lg:top-4 lg:block">
+            <aside className="hidden min-w-0 max-w-full @min-[780px]/estimate:sticky @min-[780px]/estimate:top-4 @min-[780px]/estimate:block">
               <PricingSummary
                 summary={summary}
                 lines={lines}
@@ -896,7 +896,7 @@ export function WebsitePricingCalculator() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-50 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 items-center justify-between gap-3 rounded-panel border border-border bg-popover px-3.5 py-2.5 text-[13px] text-popover-foreground shadow-overlay lg:bottom-5"
+          className="fixed bottom-20 left-1/2 z-50 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 items-center justify-between gap-3 rounded-panel border border-border bg-popover px-3.5 py-2.5 text-[13px] text-popover-foreground shadow-overlay @min-[780px]/estimate:bottom-5"
         >
           <div className="flex min-w-0 items-center gap-2">
             <CheckCircle2

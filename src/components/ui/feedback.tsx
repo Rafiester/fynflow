@@ -35,7 +35,7 @@ export function SectionMessage({
   const { icon: Icon, colors, iconColor } = messageStyles[tone];
   return (
     <div
-      className={cn("flex items-start gap-2 rounded-panel border px-3 py-2 text-table", colors, className)}
+      className={cn("flex items-start gap-2.5 rounded-control border border-s-[3px] px-3 py-2.5 text-table", colors, className)}
       {...props}
     >
       <Icon className={cn("mt-0.5 size-4 shrink-0", iconColor)} aria-hidden="true" />
@@ -45,7 +45,7 @@ export function SectionMessage({
 }
 
 export function Skeleton({ className, ...props }: ComponentProps<"div">) {
-  return <div {...props} aria-hidden="true" className={cn("rounded-panel bg-muted", className)} />;
+  return <div {...props} aria-hidden="true" className={cn("rounded-control bg-muted motion-safe:animate-pulse", className)} />;
 }
 
 
@@ -59,7 +59,7 @@ export function Toast({
   onDismiss: () => void;
 }) {
   return (
-    <div className="fixed right-4 bottom-4 z-50 w-[min(24rem,calc(100vw-2rem))] rounded-panel border border-border bg-popover p-1 shadow-overlay">
+    <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 w-[min(24rem,calc(100vw-2rem))] rounded-panel border border-border bg-popover p-1 shadow-overlay">
       <SectionMessage
         tone={tone}
         role={tone === "danger" ? "alert" : "status"}

@@ -245,7 +245,7 @@ export function WebsiteConnectionModal({
         <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-col text-xs">
           <div className="min-h-0 space-y-3.5 overflow-y-auto overscroll-contain px-1 py-1">
           {showCreds ? (
-            <div className="space-y-3 rounded-panel border border-border bg-muted/20 p-3">
+            <div className="space-y-3 border-t border-border pt-4">
               <div className="flex items-start gap-2 text-[11px] text-muted-foreground">
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 <span>

@@ -638,8 +638,8 @@ export function QuotationBuilder() {
 
   const statusMeta = QUOTATION_STATUS_META[status];
 
-  const editorPanel = (
-    <div className="space-y-4 rounded-panel border border-border bg-card p-4">
+  const renderEditorPanel = (prefix: string) => (
+    <div className="min-w-0 space-y-4 rounded-panel border border-border bg-card p-3 shadow-panel sm:p-4">
       {!isEditable ? (
         <div
           role="status"
@@ -698,9 +698,9 @@ export function QuotationBuilder() {
       <FormSection title="Quotation Header" description="Document title, client information, and numbering.">
         <div className="space-y-3">
           {isEditable && templates.length > 0 ? (
-            <FormField label="Template" htmlFor="q-template">
+            <FormField label="Template" htmlFor={prefix + "template"}>
               <NativeSelect
-                id="q-template"
+                id={prefix + "template"}
                 fieldSize="compact"
                 value={doc.templateId ?? templates.find((t) => t.isDefault)?.id ?? ""}
                 onChange={(e) => {
@@ -718,17 +718,17 @@ export function QuotationBuilder() {
             </FormField>
           ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_112px]">
-            <FormField label="Title" htmlFor="q-title">
+            <FormField label="Title" htmlFor={prefix + "title"}>
               <Input
-                id="q-title"
+                id={prefix + "title"}
                 fieldSize="compact"
                 value={doc.header.title}
                 onChange={(e) => updateHeader({ title: e.target.value })}
               />
             </FormField>
-            <FormField label="Year" htmlFor="q-year">
+            <FormField label="Year" htmlFor={prefix + "year"}>
               <Input
-                id="q-year"
+                id={prefix + "year"}
                 fieldSize="compact"
                 value={doc.header.year}
                 onChange={(e) => updateHeader({ year: e.target.value })}
@@ -736,18 +736,18 @@ export function QuotationBuilder() {
             </FormField>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="Attention" htmlFor="q-attention">
+            <FormField label="Attention" htmlFor={prefix + "attention"}>
               <Input
-                id="q-attention"
+                id={prefix + "attention"}
                 fieldSize="compact"
                 value={doc.header.attention}
                 placeholder="Client contact name"
                 onChange={(e) => updateHeader({ attention: e.target.value })}
               />
             </FormField>
-            <FormField label="Company" htmlFor="q-company">
+            <FormField label="Company" htmlFor={prefix + "company"}>
               <Input
-                id="q-company"
+                id={prefix + "company"}
                 fieldSize="compact"
                 value={doc.header.company}
                 placeholder="Client company name"
@@ -757,18 +757,18 @@ export function QuotationBuilder() {
                 }}
               />
             </FormField>
-            <FormField label="Project Name" htmlFor="q-project">
+            <FormField label="Project Name" htmlFor={prefix + "project"}>
               <Input
-                id="q-project"
+                id={prefix + "project"}
                 fieldSize="compact"
                 value={doc.header.projectName}
                 placeholder="Project or campaign title"
                 onChange={(e) => updateHeader({ projectName: e.target.value })}
               />
             </FormField>
-            <FormField label="Date" htmlFor="q-date">
+            <FormField label="Date" htmlFor={prefix + "date"}>
               <Input
-                id="q-date"
+                id={prefix + "date"}
                 type="date"
                 fieldSize="compact"
                 value={doc.header.quotationDate}
@@ -776,9 +776,9 @@ export function QuotationBuilder() {
                 onChange={(e) => updateHeader({ quotationDate: e.target.value })}
               />
             </FormField>
-            <FormField label="Quote Number" htmlFor="q-number">
+            <FormField label="Quote Number" htmlFor={prefix + "number"}>
               <Input
-                id="q-number"
+                id={prefix + "number"}
                 fieldSize="compact"
                 disabled={revisionNumber > 0 || numberingMode === "automatic"}
                 value={doc.header.quoteNumber}
@@ -790,9 +790,9 @@ export function QuotationBuilder() {
                 onChange={(e) => updateHeader({ quoteNumber: e.target.value })}
               />
             </FormField>
-            <FormField label="Agency Name" htmlFor="q-agency">
+            <FormField label="Agency Name" htmlFor={prefix + "agency"}>
               <Input
-                id="q-agency"
+                id={prefix + "agency"}
                 fieldSize="compact"
                 value={doc.header.agencyName}
                 onChange={(e) => updateHeader({ agencyName: e.target.value })}
@@ -801,11 +801,11 @@ export function QuotationBuilder() {
           </div>
 
           {isEditable && revisionNumber === 0 ? (
-            <div className="rounded-panel border border-border bg-surface/60 p-3">
+            <div className="rounded-control bg-muted/60 p-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FormField label="Numbering Mode" htmlFor="q-num-mode">
+                <FormField label="Numbering Mode" htmlFor={prefix + "num-mode"}>
                   <NativeSelect
-                    id="q-num-mode"
+                    id={prefix + "num-mode"}
                     fieldSize="compact"
                     value={numberingMode}
                     onChange={(e) => {
@@ -820,9 +820,9 @@ export function QuotationBuilder() {
                     <option value="automatic">Automatic on Finalize</option>
                   </NativeSelect>
                 </FormField>
-                <FormField label="Project Reference Code" htmlFor="q-proj-code">
+                <FormField label="Project Reference Code" htmlFor={prefix + "proj-code"}>
                   <Input
-                    id="q-proj-code"
+                    id={prefix + "proj-code"}
                     fieldSize="compact"
                     disabled={numberingMode !== "automatic"}
                     value={projectCode}
@@ -888,11 +888,11 @@ export function QuotationBuilder() {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-surface/50 px-3 py-2.5">
             <label
-              htmlFor="q-asf-toggle"
+              htmlFor={prefix + "asf-toggle"}
               className="flex cursor-pointer items-center gap-2.5 text-body text-foreground"
             >
               <Switch
-                id="q-asf-toggle"
+                id={prefix + "asf-toggle"}
                 checked={doc.financial.asfEnabled}
                 onCheckedChange={(asfEnabled) => updateFinancial({ asfEnabled })}
               />
@@ -922,11 +922,11 @@ export function QuotationBuilder() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-surface/50 px-3 py-2.5">
             <label
-              htmlFor="q-vat-toggle"
+              htmlFor={prefix + "vat-toggle"}
               className="flex cursor-pointer items-center gap-2.5 text-body text-foreground"
             >
               <Switch
-                id="q-vat-toggle"
+                id={prefix + "vat-toggle"}
                 checked={doc.financial.vatEnabled}
                 onCheckedChange={(vatEnabled) => updateFinancial({ vatEnabled })}
               />
@@ -989,7 +989,7 @@ export function QuotationBuilder() {
               <dt className="font-medium text-foreground">
                 {summary.vatEnabled ? "Grand Total after Tax" : "Grand Total"}
               </dt>
-              <dd className="text-[18px] font-semibold text-foreground">
+              <dd className="text-section font-semibold tabular-nums text-foreground">
                 {formatQuotationIdr(summary.grandTotal, true)}
               </dd>
             </div>
@@ -1073,9 +1073,9 @@ export function QuotationBuilder() {
       {/* 5. Approval & Footer */}
       <FormSection title="Approval & Footer" description="Signature placeholders only — historical signatures are never included.">
         <div className="space-y-3">
-          <FormField label="Approval Statement" htmlFor="q-app-intro">
+          <FormField label="Approval Statement" htmlFor={prefix + "app-intro"}>
             <Textarea
-              id="q-app-intro"
+              id={prefix + "app-intro"}
               rows={2}
               value={doc.approval.introText}
               onChange={(e) => updateApproval({ introText: e.target.value })}
@@ -1084,53 +1084,53 @@ export function QuotationBuilder() {
           </FormField>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="Agency Company" htmlFor="q-ag-co">
+            <FormField label="Agency Company" htmlFor={prefix + "ag-co"}>
               <Input
-                id="q-ag-co"
+                id={prefix + "ag-co"}
                 fieldSize="compact"
                 value={doc.approval.agencyCompany}
                 onChange={(e) => updateApproval({ agencyCompany: e.target.value })}
               />
             </FormField>
-            <FormField label="Client Company" htmlFor="q-cl-co">
+            <FormField label="Client Company" htmlFor={prefix + "cl-co"}>
               <Input
-                id="q-cl-co"
+                id={prefix + "cl-co"}
                 fieldSize="compact"
                 value={doc.approval.clientCompany}
                 placeholder={doc.header.company || "Client company"}
                 onChange={(e) => updateApproval({ clientCompany: e.target.value })}
               />
             </FormField>
-            <FormField label="Agency Representative" htmlFor="q-ag-rep">
+            <FormField label="Agency Representative" htmlFor={prefix + "ag-rep"}>
               <Input
-                id="q-ag-rep"
+                id={prefix + "ag-rep"}
                 fieldSize="compact"
                 value={doc.approval.agencyRepresentative}
                 placeholder="Full name"
                 onChange={(e) => updateApproval({ agencyRepresentative: e.target.value })}
               />
             </FormField>
-            <FormField label="Client Representative" htmlFor="q-cl-rep">
+            <FormField label="Client Representative" htmlFor={prefix + "cl-rep"}>
               <Input
-                id="q-cl-rep"
+                id={prefix + "cl-rep"}
                 fieldSize="compact"
                 value={doc.approval.clientRepresentative}
                 placeholder="Full name"
                 onChange={(e) => updateApproval({ clientRepresentative: e.target.value })}
               />
             </FormField>
-            <FormField label="Agency Position" htmlFor="q-ag-pos">
+            <FormField label="Agency Position" htmlFor={prefix + "ag-pos"}>
               <Input
-                id="q-ag-pos"
+                id={prefix + "ag-pos"}
                 fieldSize="compact"
                 value={doc.approval.agencyPosition}
                 placeholder="e.g., IT Project Manager"
                 onChange={(e) => updateApproval({ agencyPosition: e.target.value })}
               />
             </FormField>
-            <FormField label="Client Position" htmlFor="q-cl-pos">
+            <FormField label="Client Position" htmlFor={prefix + "cl-pos"}>
               <Input
-                id="q-cl-pos"
+                id={prefix + "cl-pos"}
                 fieldSize="compact"
                 value={doc.approval.clientPosition}
                 placeholder="e.g., Marketing Head"
@@ -1141,11 +1141,11 @@ export function QuotationBuilder() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-surface/50 px-3 py-2">
             <label
-              htmlFor="q-proc-toggle"
+              htmlFor={prefix + "proc-toggle"}
               className="flex cursor-pointer items-center gap-2.5 text-table text-foreground"
             >
               <Switch
-                id="q-proc-toggle"
+                id={prefix + "proc-toggle"}
                 checked={doc.approval.includeProcurement}
                 onCheckedChange={(includeProcurement) =>
                   updateApproval({ includeProcurement })
@@ -1163,9 +1163,9 @@ export function QuotationBuilder() {
             />
           </div>
 
-          <FormField label="Footer Text" htmlFor="q-footer">
+          <FormField label="Footer Text" htmlFor={prefix + "footer"}>
             <Input
-              id="q-footer"
+              id={prefix + "footer"}
               fieldSize="compact"
               value={doc.footerText}
               onChange={(e) => setDoc((prev) => ({ ...prev, footerText: e.target.value }))}
@@ -1179,7 +1179,7 @@ export function QuotationBuilder() {
 
   const previewPanel = (
     <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-border bg-surface px-3 py-2">
+      <div className="ff-toolbar">
         <div className="flex items-center gap-2">
           <span className="text-table font-medium text-foreground">
             Live Document Preview
@@ -1267,7 +1267,7 @@ export function QuotationBuilder() {
       ) : null}
 
       {/* Compact Two-Row Document Toolbar */}
-      <div className="space-y-2.5 rounded-panel border border-border bg-surface/60 px-3.5 py-2.5">
+      <div className="space-y-3 rounded-panel border border-border bg-card p-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <Button variant="ghost" size="xs" onClick={handleBackToQuotations}>
@@ -1287,7 +1287,7 @@ export function QuotationBuilder() {
                 className="w-full max-w-[280px] font-medium"
               />
             ) : (
-              <span className="truncate text-[14px] font-medium text-foreground">
+              <span className="truncate text-body font-medium text-foreground">
                 {doc.header.projectName.trim() || "Untitled Quotation"}
               </span>
             )}
@@ -1308,12 +1308,12 @@ export function QuotationBuilder() {
             ) : null}
           </div>
 
-          <div className="text-[13px] font-medium tabular-nums text-foreground">
+          <div className="text-subsection font-semibold tabular-nums text-foreground">
             {formatQuotationIdr(summary.grandTotal, true)}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-border/70 pt-2">
+        <div className="flex flex-wrap items-center justify-start gap-2 border-t border-border pt-3 sm:justify-end">
           {isEditable ? (
             <Button
               variant="outline"
@@ -1765,8 +1765,8 @@ export function QuotationBuilder() {
       ) : null}
 
       {/* Desktop Split Layout (Editor + Live Preview) */}
-      <div className="hidden gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(560px,1.15fr)] xl:items-start">
-        <div className="min-w-0">{editorPanel}</div>
+      <div className="hidden gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(460px,1fr)] xl:items-start">
+        <div className="min-w-0">{renderEditorPanel("q-")}</div>
         <div className="sticky top-4 min-w-0">{previewPanel}</div>
       </div>
 
@@ -1781,7 +1781,7 @@ export function QuotationBuilder() {
             <TabsTrigger value="edit">Edit Quotation</TabsTrigger>
             <TabsTrigger value="preview">Live Preview</TabsTrigger>
           </TabsList>
-          <TabsContent value="edit">{editorPanel}</TabsContent>
+          <TabsContent value="edit">{renderEditorPanel("mobile-q-")}</TabsContent>
           <TabsContent value="preview">{previewPanel}</TabsContent>
         </Tabs>
       </div>

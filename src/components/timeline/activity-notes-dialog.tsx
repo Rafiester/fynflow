@@ -177,7 +177,7 @@ function ActivityNotesInner({
   return (
     <>
       <DialogContent
-        className="flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-[640px] flex-col rounded-[10px] border border-border bg-surface p-0 shadow-md"
+        className="flex max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[640px] flex-col rounded-dialog border border-border bg-dialog-surface p-0 shadow-overlay sm:p-0"
         onEscapeKeyDown={(e) => {
           if (notesDirty && !readOnly) {
             e.preventDefault();
@@ -200,14 +200,14 @@ function ActivityNotesInner({
               style={statusStyle}
               className={
                 status
-                  ? "inline-flex items-center rounded-[6px] border border-[var(--status-border)] bg-[var(--status-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--status-text)] dark:border-[var(--status-dark-border)] dark:bg-[var(--status-dark-bg)] dark:text-[var(--status-dark-text)]"
-                  : "inline-flex items-center rounded-[6px] border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                  ? "inline-flex items-center rounded-[6px] border border-[var(--status-border)] bg-[var(--status-bg)] px-2 py-0.5 text-support font-medium text-[var(--status-text)] dark:border-[var(--status-dark-border)] dark:bg-[var(--status-dark-bg)] dark:text-[var(--status-dark-text)]"
+                  : "inline-flex items-center rounded-[6px] border border-border bg-muted px-2 py-0.5 text-support font-medium text-muted-foreground"
               }
             >
               {status ? status.name : "No status"}
             </span>
           </div>
-          <DialogDescription className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
+          <DialogDescription className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-support">
             <span className="font-medium text-foreground">{projectName}</span>
             <span>/</span>
             <span className="text-foreground/85">{row.name}</span>
@@ -221,7 +221,7 @@ function ActivityNotesInner({
           <RichTextEditorField editor={editor} readOnly={readOnly} />
 
           {row.notesUpdatedAt && (row.notes?.trim() ?? "").length > 0 ? (
-            <div className="text-[11px] text-muted-foreground tabular-nums-mono">
+            <div className="text-support text-muted-foreground tabular-nums-mono">
               Last saved {formatTimestampJakarta(row.notesUpdatedAt)} WIB
               {row.notesUpdatedBy ? ` by ${row.notesUpdatedBy}` : ""}
             </div>

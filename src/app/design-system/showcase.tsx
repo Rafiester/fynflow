@@ -27,9 +27,9 @@ export function DesignSystemShowcase() {
   return (
     <TooltipProvider delayDuration={180}>
       <main className="min-h-dvh bg-background text-foreground" data-preview-theme={theme}>
-        <div className="mx-auto max-w-5xl space-y-6 px-gutter py-6">
+        <div className="mx-auto max-w-6xl space-y-6 px-gutter py-6">
           <header className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-title font-semibold">FynFlow Design System</h1>
+            <h1 className="text-title font-semibold tracking-tight">FynFlow Design System</h1>
             <NativeSelect
               aria-label="Showcase theme"
               value={theme}

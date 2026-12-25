@@ -484,7 +484,7 @@ export function CampaignReviewGrid({
       className="flex min-h-0 flex-1 flex-col gap-2.5 outline-none"
     >
       {/* Compact Header Metadata & Clickable Quick-Filter Summary Strip */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-support text-muted-foreground">
         <div className="flex flex-wrap items-center gap-2">
           {headerMeta?.worksheet ? <span>Sheet: <strong className="text-foreground">{headerMeta.worksheet}</strong></span> : null}
           {headerMeta?.period ? <span>· <strong className="text-foreground">{headerMeta.period}</strong></span> : null}
@@ -669,7 +669,7 @@ export function CampaignReviewGrid({
       <div className="min-h-0 flex-1 overflow-hidden rounded-panel border border-border bg-card">
         <TableViewport label="Editable campaign review grid" className="h-full max-h-full">
           <table className="w-full min-w-[1160px] border-collapse text-left text-xs">
-            <thead className="sticky top-0 z-20 border-b border-border bg-surface text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <thead className="sticky top-0 z-20 border-b border-border bg-surface text-support font-semibold uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="sticky left-0 z-30 w-9 bg-surface px-2.5 py-2">
                   <input
@@ -819,7 +819,7 @@ export function CampaignReviewGrid({
                     </td>
 
                     {colVis.timezone ? (
-                      <td className="whitespace-nowrap px-2 py-1.5 text-[11px] text-muted-foreground">
+                      <td className="whitespace-nowrap px-2 py-1.5 text-support text-muted-foreground">
                         {v.timezone}
                       </td>
                     ) : null}
@@ -899,13 +899,13 @@ export function CampaignReviewGrid({
                     </td>
 
                     {colVis.imageReference ? (
-                      <td className="max-w-[140px] truncate px-2 py-1.5 text-[11px] text-muted-foreground" title={row.imageReference?.raw ?? ""}>
+                      <td className="max-w-[140px] truncate px-2 py-1.5 text-support text-muted-foreground" title={row.imageReference?.raw ?? ""}>
                         {row.imageReference?.label || row.imageReference?.filename || "—"}
                       </td>
                     ) : null}
 
                     {colVis.imageFilename ? (
-                      <td className="max-w-[150px] truncate px-2 py-1.5 text-[11px] text-muted-foreground">
+                      <td className="max-w-[150px] truncate px-2 py-1.5 text-support text-muted-foreground">
                         {v.image.kind !== "none" ? v.image.fileName : "—"}
                       </td>
                     ) : null}
@@ -1107,7 +1107,7 @@ export function CampaignReviewGrid({
                     </td>
 
                     {colVis.matchConfidence ? (
-                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-[11px] text-muted-foreground">
+                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-support text-muted-foreground">
                         {v.image.kind !== "none" && v.image.matchScore
                           ? `${v.image.matchScore}`
                           : "—"}
@@ -1115,7 +1115,7 @@ export function CampaignReviewGrid({
                     ) : null}
 
                     {colVis.modificationStatus ? (
-                      <td className="whitespace-nowrap px-2 py-1.5 text-[11px]">
+                      <td className="whitespace-nowrap px-2 py-1.5 text-support">
                         {val.modified ? (
                           <Badge variant="info">Modified</Badge>
                         ) : (

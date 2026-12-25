@@ -111,7 +111,7 @@ export function KlaarinConnectionCard({ state, canConfigure }: {
     : " · Reconnect required after expiry";
 
   return (
-    <section aria-labelledby="klaarin-connection-heading" className="space-y-4 rounded-panel border border-border bg-card p-4">
+    <section aria-labelledby="klaarin-connection-heading" className="space-y-4 rounded-panel border border-border bg-card p-4 shadow-panel sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 id="klaarin-connection-heading" className="text-subsection font-semibold">Klaarin MCP connection</h2>

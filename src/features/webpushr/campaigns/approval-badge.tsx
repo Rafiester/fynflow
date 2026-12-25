@@ -34,7 +34,7 @@ export function CampaignApprovalBadge({
       <TooltipContent className="max-w-xs space-y-1 text-xs">
         <p className="font-medium">{meta.description}</p>
         {approvalIssues.length > 0 ? (
-          <ul className="list-disc space-y-0.5 pl-3.5 text-[11px] opacity-90">
+          <ul className="list-disc space-y-0.5 pl-3.5 text-support opacity-90">
             {approvalIssues.map((issue, idx) => (
               <li key={`${issue.code}-${idx}`}>{issue.message}</li>
             ))}

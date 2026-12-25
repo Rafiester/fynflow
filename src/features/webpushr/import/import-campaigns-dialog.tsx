@@ -803,7 +803,7 @@ export function ImportCampaignsDialog({
         )}
       >
         {/* Sticky Header (single close button + fullscreen toggle) */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-2.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2.5">
           <div className="min-w-0">
             <DialogTitle className="flex items-center gap-2 text-sm font-semibold leading-tight">
               <FileSpreadsheet className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

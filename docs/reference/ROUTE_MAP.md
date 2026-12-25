@@ -1,6 +1,6 @@
 # Route Map — FynFlow
 
-> Terakhir diverifikasi: **2026-12-20** · Branch `main` @ `f4605e5` · Total: **15 page routes** + **21 route handlers**
+> Inventaris halaman diperbarui 2026-12-25 pada `111a4b4` dengan 18 route halaman. Daftar handler di bawah adalah referensi historis dari audit 2026-12-20.
 
 ---
 
@@ -16,7 +16,8 @@
 | `/timeline` | `src/app/(dashboard)/timeline/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (edit: admin/PM) | Nav: **Master Timeline** |
 | `/workload` | `src/app/(dashboard)/workload/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active | Nav: **Team Workload** (Klaarin & Baseline) |
 | `/reports` | `src/app/(dashboard)/reports/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active | **Legacy redirect** ke `/overview` |
-| `/tools/website-pricing-calculator` | `src/app/(dashboard)/tools/website-pricing-calculator/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active | Nav: **Additional Tools → Website Pricing Calculator** *(Placeholder Phase 10.0)* |
+| `/tools/website-pricing-calculator` | `src/app/(dashboard)/tools/website-pricing-calculator/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active | Nav: **Additional Tools → Website Pricing Calculator** |
+| `/tools/quotation` | `src/app/(dashboard)/tools/quotation/page.tsx` | `AppShell` | Layout | All active | Daftar, editor `?mode=new`, `?id=`, `?from=calculator` |
 | `/tools/push-notification` | `src/app/(dashboard)/tools/push-notification/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (edit: admin/PM) | Nav: **Additional Tools → Webpushr Push Notification** |
 | `/tools/push-notification-report` | `src/app/(dashboard)/tools/push-notification-report/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (edit: admin/PM) | Legacy redirect ke `/tools/push-notification?tab=report` |
 | `/tools/email-marketing-report` | `src/app/(dashboard)/tools/email-marketing-report/page.tsx` | `AppShell` | `proxy.ts` + Layout | All active (sync: admin/PM; config: admin) | Nav: **Additional Tools → Mailjet Email Marketing** |

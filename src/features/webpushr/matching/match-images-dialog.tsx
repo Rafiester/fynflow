@@ -221,7 +221,7 @@ export function MatchImagesDialog({
       }}
     >
       <DialogContent className="flex max-h-[90vh] max-w-5xl flex-col gap-0 overflow-hidden p-0">
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-3.5">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-surface px-4 py-3.5">
           <div>
             <DialogTitle className="flex items-center gap-2 text-subsection font-semibold">
               <Images className="size-4 text-muted-foreground" aria-hidden="true" />

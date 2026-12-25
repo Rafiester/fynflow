@@ -113,7 +113,7 @@ export function SelectedItemsTable({
       </div>
 
       {lines.length === 0 ? (
-        <div className="rounded-panel border border-dashed border-border bg-surface/40 px-4 py-8 text-center">
+        <div className="rounded-panel border border-dashed border-border-strong bg-card px-4 py-8 text-center">
           <p className="text-[13.5px] font-medium text-foreground">
             No items added yet
           </p>
@@ -122,22 +122,22 @@ export function SelectedItemsTable({
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-panel border border-border bg-background">
+        <div className="@container/items overflow-hidden rounded-panel border border-border bg-card shadow-panel">
           {/* Desktop Dynamic Table (>= lg) */}
-          <div className="hidden overflow-x-auto lg:block">
-            <table className="w-full min-w-[700px] table-fixed border-collapse">
+          <div className="hidden overflow-x-auto @min-[740px]/items:block">
+            <table aria-label="Selected pricing items" className="ff-table w-full min-w-[740px] table-fixed border-collapse">
               <thead>
-                <tr className="border-b border-border bg-surface/80 text-[12px] font-medium text-text-secondary">
+                <tr className="border-b border-border bg-table-heading text-support font-medium text-text-secondary">
                   <th scope="col" className="px-3 py-2.5 text-left">
                     Item
                   </th>
                   <th scope="col" className="w-[100px] px-1.5 py-2.5 text-center">
                     Qty
                   </th>
-                  <th scope="col" className="w-[96px] px-1.5 py-2.5 text-left">
+                  <th scope="col" className="w-[102px] px-1.5 py-2.5 text-left">
                     Freq
                   </th>
-                  <th scope="col" className="w-[122px] px-1.5 py-2.5 text-right">
+                  <th scope="col" className="w-[132px] px-1.5 py-2.5 text-right">
                     Unit Price
                   </th>
                   <th scope="col" className="w-[68px] px-1.5 py-2.5 text-right">
@@ -380,7 +380,7 @@ export function SelectedItemsTable({
           </div>
 
           {/* Compact Tablet & Mobile List (< lg) */}
-          <ul className="divide-y divide-border/70 lg:hidden">
+          <ul className="divide-y divide-border/70 @min-[740px]/items:hidden">
             {lines.map((line) => {
               const res = resolveResult(line);
               const isOverridden =

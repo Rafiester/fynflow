@@ -12,7 +12,7 @@
 - **Gaya:** Padat, bersih, border 1px tegas, flat (tanpa shadow dekoratif, tanpa glassmorphism/gradien).
 - **Tipografi:** **`Poppins`** (`--font-poppins`, self-hosted via `next/font/google` dengan `display: "swap"`, weight **`300` Light**, **`400` Regular**, **`500` Medium**, **`600` SemiBold**) sebagai primary font, dan `GeistMono` (`--font-geist-mono`) untuk technical values (endpoint, env var, kode, credential fields).
   - **Skala & Line-Height:** `title-large 26/36`, `title 22/31.2`, `section 19/27.2`, `subsection 15/23.2`, `body 14/22`, `table 13/21`, `support 12/18`.
-  - **Hierarki Weight (`--weight-light 300`, `--weight-regular 400`, `--weight-medium 500`, `--weight-semibold 600`):** Page title / section heading / card title / active nav / table header / buttons = `500`; sidebar nav / body / labels / inputs / table content / badges / tooltips = `400`; description / supporting text / helper text = `300`; primary financial amount (`Final Project Price`) & KPI utama = `600`. Hindari Bold `700+` secara default.
+  - **Hierarki Weight (`--weight-light 300`, `--weight-regular 400`, `--weight-medium 500`, `--weight-semibold 600`):** Shell title, CardTitle, DialogTitle dan KPI utama memakai 600. Header tabel, badge, tombol dan navigasi aktif memakai 500. Teks isi dan deskripsi card/dialog memakai 400. Hindari Bold `700+` secara default.
   - *Catatan `TD-30`:* Kelas `.tabular-nums-mono` (`globals.css`) saat ini merujuk `var(--font-sans)` alih-alih `var(--font-mono)`.
 
 ---
@@ -46,8 +46,8 @@ Setiap palet di `src/app/design-tokens.css` mendefinisikan token `foreground`, `
 
 - **Spacing Scale:** `0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80` px (dalam `rem`).
 - **Responsive `--page-gutter`:** `16px` (`<48rem`) → `24px` (`>=48rem`) → `32px` (`>=80rem`).
-- **Border Radius:** `--corner-compact 4px`, `--corner-control 7px`, `--corner-panel 8px`, `--corner-dropdown 8px`, `--corner-dialog 12px`.
-- **Dimensi Layout:** `--control-compact 34px`, `--control-standard 38px`, `--control-large 44px`, `--control-px 12px`, `--target-min 24px`, `--row-standard 40px`, `--shell-header 56px`, `--sidebar-width 248px`, `--sidebar-collapsed 60px`.
+- **Border Radius:** `--corner-compact 4px`, `--corner-control 8px`, `--corner-panel 12px`, `--corner-dropdown 8px`, `--corner-dialog 12px`.
+- **Dimensi Layout:** `--control-compact 34px`, `--control-standard 38px`, `--control-large 44px`, `--control-px 12px`, `--target-min 24px`, `--row-standard 40px`, `--shell-header 64px`, `--sidebar-width 248px`, `--sidebar-collapsed 60px`.
 - **Motion:** `control 125ms`, `popover 150ms`, `dialog 180ms`, `layout 200ms`, `--ease-standard: cubic-bezier(0.22, 1, 0.36, 1)`. `prefers-reduced-motion: reduce` menonaktifkan animasi secara global.
 
 ### Token & Primitif Form Global (`src/app/design-tokens.css` & `src/components/ui/`)
@@ -65,4 +65,15 @@ Setiap palet di `src/app/design-tokens.css` mendefinisikan token `foreground`, `
 
 - **Wajib:** Jangan mengandalkan warna saja (pasangkan dengan label teks/ikon seperti `M`, `+`, `P`, `H`, dan lock icon); berikan `aria-label` pada icon buttons, `focus-visible` ring, dukungan keyboard, serta dialog konfirmasi untuk aksi destruktif.
 - **Inventaris Komponen Reusable:** [reference/COMPONENT_MAP.md](reference/COMPONENT_MAP.md).
-- **Inkonsistensi Tercatat (`TD-30`):** Beberapa kelas hardcoded (`rounded-[7px]`, `h-[34px]`, `text-[13px]`, `shadow-2xs`) di `settings-view.tsx` & `user-management-view.tsx`; `dark:bg-primary-pastel` di preview export putih (`campaign-export-dialog.tsx:117`); `.tabular-nums-mono` memakai `--font-sans`; `Skeleton` tidak memiliki pulse default.
+- **TD-30** — Ukuran khusus pada sejumlah grid dan pratinjau ekspor tetap terpisah. Lihat [catatan teknis](TECHNICAL_DEBT.md).
+
+## Pola antarmuka workspace
+
+- Gunakan `text-title` untuk judul layar lebar, `text-section` untuk bagian utama, `text-subsection` untuk panel, `text-table` untuk data, `text-support` untuk penjelasan, dan `text-kpi` 26/32 px untuk angka utama. Angka yang dibandingkan memakai `tabular-nums`.
+- `ff-toolbar` mengatur jarak 12 px dan membungkus kelompok kontrol. Sisakan ruang untuk fokus. Gunakan `TableViewport` pada tabel lebar. Panel samping kalkulator muncul mulai lebar kontainer 780 px. Pada layar di bawah 768 px, kolom kiri Timeline ikut bergulir agar sel tanggal bisa dijangkau.
+- Pertahankan pengaturan kepadatan pengguna. Menu dan popover mengikuti ruang tersedia dari Radix, dan animasi skeleton mengikuti preferensi gerakan. Lihat [verifikasi Phase 13.2](UI_REVIEW_PHASE_13_2.md).
+
+- **Untitled UI** menginspirasi hierarki judul dan jarak antarbagian. Gunakan `bg-workspace` pada area kerja dan `bg-card shadow-panel` pada panel utama. Kelompokkan KPI dengan garis pemisah. Sisakan warna latar status untuk risiko yang memerlukan tindakan.
+- **Ant Design** menjadi acuan tabel. Gunakan `ff-table` pada tabel data biasa. Pisahkan gaya header, fokus baris, pilihan dan urutan aktif. Pertahankan tata letak khusus grid timeline. Dalam kalkulator, tampilkan tabel saat area item mencapai 740 px. Di bawahnya pakai daftar yang sudah ada.
+- **Atlassian** menjadi acuan navigasi dan umpan balik. Pertahankan penanda halaman aktif, label status dan pesan kontekstual. Pastikan fokus keyboard terlihat saat berpindah dari toolbar ke tabel.
+- Ketiga referensi digunakan sebagai pedoman visual. Implementasi memakai komponen lokal dan token tema yang sama di Light, Dark dan System. [Peta komponen](reference/COMPONENT_MAP.md)

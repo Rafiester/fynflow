@@ -51,3 +51,9 @@ Inventaris komponen reusable UI, layout, shared, dan domain beserta keterbatasan
 - **Mailjet & Email Report:** `campaign-report-view.tsx`, `creative-preview.tsx`, `campaign-export-dialog.tsx`, `integration-card.tsx`, `sync-progress.tsx`
 - **Push Notification Report:** `report-view.tsx`, `report-grid.tsx`, `paste-dialog.tsx`, `performance-highlights.tsx`, `ranking-panel.tsx`
 - **Users & Settings:** `user-management-view.tsx`, `settings-view.tsx`, `settings-row.tsx`, `project-alias-editor.tsx` *(export `ProjectAliasEditor` unused; hanya `EditProjectDialog` aktif)*
+
+## Tampilan workspace
+
+[AppShell](../../src/components/layout/app-shell.tsx) mengatur warna area kerja dan posisi aktif navigasi. [DataTable](../../src/components/ui/table.tsx), [SelectedItemsTable](../../src/features/pricing/components/selected-items-table.tsx) dan [Quotation Management](../../src/features/quotation/quotation-management.tsx) berbagi aturan `ff-table`. Lihat [pedoman visual](../DESIGN_SYSTEM.md#pola-antarmuka-workspace).
+
+[Kontrol](../../src/components/ui/controls.tsx) mengatur batas menu dan popover. [Dialog dan drawer](../../src/components/ui/dialog.tsx) mengatur ruang judul, isi dan aksi. [Settings](../../src/components/settings/settings-view.tsx) memakai `TableViewport` untuk proyek, status dan hari libur. [Quotation builder](../../src/features/quotation/quotation-builder.tsx) memakai ID terpisah untuk label pada editor desktop dan seluler. [Inventaris dan bukti visual](../UI_REVIEW_PHASE_13_2.md).

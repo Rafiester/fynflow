@@ -268,7 +268,7 @@ function HistoricalManualWorkloadContent() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2 rounded-panel border border-border bg-surface p-3 [&>select]:max-w-full">
+      <div className="ff-toolbar justify-start [&>select]:max-w-full">
         <NativeSelect
           aria-label="Select reporting month"
           value={periodKey}
@@ -347,19 +347,19 @@ function HistoricalManualWorkloadContent() {
       </div>
 
       {/* 8 Summary Metrics */}
-      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-border bg-border sm:grid-cols-4">
         {summaryKpis.map((item) => (
           <div
             key={item.label}
-            className="rounded-md border border-border bg-surface px-3.5 py-2.5"
+            className="min-w-0 bg-card p-3 sm:p-4"
           >
-            <div className="text-[11px] font-medium text-muted-foreground">
+            <div className="text-support font-medium text-muted-foreground">
               {item.label}
             </div>
-            <div className="mt-1 text-lg font-semibold tabular-nums-mono text-foreground">
+            <div className="mt-1 text-section font-semibold wrap-anywhere tabular-nums-mono text-foreground">
               {item.value}
             </div>
-            <div className="mt-0.5 text-[10px] text-muted-foreground truncate">
+            <div className="mt-1 text-support text-muted-foreground">
               {item.sub}
             </div>
           </div>
@@ -389,7 +389,7 @@ function HistoricalManualWorkloadContent() {
         <TableViewport label="Team workload heatmap">
           <DataTable caption="Weekly team workload and capacity" className="min-w-[48rem]">
             <thead>
-              <tr className="h-row border-b border-border bg-table-header text-table font-medium text-text-secondary">
+              <tr className="h-row border-b border-border bg-table-heading text-support font-medium text-text-secondary">
                 <th scope="col" className="px-3 py-2 text-left">Team Member</th>
                 <th scope="col" className="px-3 py-2 text-left">Role</th>
                 {weekHeaders.map((wh) => (
@@ -418,7 +418,7 @@ function HistoricalManualWorkloadContent() {
               {workload.members.map((row) => (
                 <tr
                   key={row.member.id}
-                  className="h-row transition-colors hover:bg-table-row-hover"
+                  className="h-row tabular-nums transition-colors hover:bg-table-row-hover"
                 >
                   <td className="px-3 py-2 font-medium text-foreground whitespace-nowrap">
                     <button
@@ -573,40 +573,40 @@ function HistoricalManualWorkloadContent() {
 
               <div
                 data-lenis-prevent
-                className="flex-1 overflow-y-auto px-5 py-4 space-y-5 overscroll-contain"
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5 overscroll-contain"
               >
                 {/* Summary KPIs */}
                 <div className="grid grid-cols-3 gap-2">
                   <div className="rounded-md border border-border bg-muted/40 p-2.5">
-                    <div className="text-[10px] uppercase text-muted-foreground">
+                    <div className="text-support uppercase text-muted-foreground">
                       Capacity
                     </div>
                     <div className="mt-0.5 text-base font-semibold tabular-nums-mono">
                       {selectedMember.availableCapacityHours}h
                     </div>
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-support text-muted-foreground">
                       {selectedMember.totalWorkingDays} working days
                     </div>
                   </div>
                   <div className="rounded-md border border-border bg-muted/40 p-2.5">
-                    <div className="text-[10px] uppercase text-muted-foreground">
+                    <div className="text-support uppercase text-muted-foreground">
                       Est. Assigned
                     </div>
                     <div className="mt-0.5 text-base font-semibold tabular-nums-mono">
                       {selectedMember.estimatedAssignedHours}h
                     </div>
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-support text-muted-foreground">
                       Rem. {selectedMember.remainingPlannedCapacityHours}h
                     </div>
                   </div>
                   <div className="rounded-md border border-border bg-muted/40 p-2.5">
-                    <div className="text-[10px] uppercase text-muted-foreground">
+                    <div className="text-support uppercase text-muted-foreground">
                       Actual Recorded
                     </div>
                     <div className="mt-0.5 text-base font-semibold tabular-nums-mono">
                       {selectedMember.actualRecordedHours}h
                     </div>
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-support text-muted-foreground">
                       {selectedMember.activeTaskCount} active ·{" "}
                       {selectedMember.completedTaskCount} done
                     </div>
@@ -618,7 +618,7 @@ function HistoricalManualWorkloadContent() {
                   <h3 className="text-xs font-semibold text-foreground">
                     Weekly Capacity vs Effort
                   </h3>
-                  <table className="w-full border-collapse rounded-md border border-border text-xs">
+                  <table className="ff-table w-full border-collapse border border-border bg-card text-table">
                     <thead>
                       <tr className="border-b border-border bg-muted/50 text-support text-muted-foreground">
                         <th scope="col" className="px-2.5 py-1.5 text-left">Bucket</th>
@@ -672,7 +672,7 @@ function HistoricalManualWorkloadContent() {
                             {slice.projectName}
                           </span>
                         </div>
-                        <div className="shrink-0 tabular-nums-mono text-[11px]">
+                        <div className="shrink-0 tabular-nums-mono text-support">
                           <span className="text-muted-foreground mr-2">
                             Est {slice.estimatedHours}h
                           </span>
@@ -704,7 +704,7 @@ function HistoricalManualWorkloadContent() {
                         className="rounded border border-border p-2.5 text-xs space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="tabular-nums-mono text-[11px] font-semibold">
+                          <span className="tabular-nums-mono text-support font-semibold">
                             {task.klaarinTaskId}
                           </span>
                           <TaskStatusBadge status={task.status} />

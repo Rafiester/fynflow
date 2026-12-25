@@ -405,7 +405,7 @@ export function ScheduleAllDialog({
           )}
         >
           {/* Sticky Header */}
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-3">
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-surface px-4 py-3">
             <div className="min-w-0">
               <DialogTitle className="text-subsection font-semibold text-foreground">
                 {step === "preflight"

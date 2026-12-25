@@ -10,7 +10,7 @@ export function DataTable({
 }: ComponentProps<"table"> & { caption: string }) {
   return (
     <table
-      className={cn("w-full border-collapse text-table tabular-nums", className)}
+      className={cn("ff-table w-full border-collapse text-table tabular-nums", className)}
       {...props}
     >
       <caption className="sr-only">{caption}</caption>
@@ -34,7 +34,7 @@ export function TableViewport({
       aria-label={label}
       tabIndex={0}
       data-lenis-prevent-horizontal
-      className={cn("relative min-w-0 overflow-x-auto focus-visible:outline-offset-[-2px]", className)}
+      className={cn("relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain focus-visible:outline-offset-[-2px]", className)}
     >
       {children}
     </div>
@@ -61,10 +61,10 @@ export function SortableTableHeader({
       <button
         type="button"
         onClick={onSort}
-        className="inline-flex min-h-control-compact cursor-pointer items-center gap-1.5 rounded-compact px-1 text-left font-medium hover:bg-hover-surface hover:text-foreground"
+        className="group inline-flex min-h-control-compact cursor-pointer items-center gap-1.5 rounded-compact px-1 text-left font-medium hover:bg-hover-surface hover:text-foreground"
       >
         {children}
-        <Icon className="size-4 shrink-0 text-icon" aria-hidden="true" />
+        <Icon className={cn("size-3.5 shrink-0", direction ? "text-primary-deep" : "text-icon opacity-70 group-hover:opacity-100")} aria-hidden="true" />
       </button>
     </th>
   );

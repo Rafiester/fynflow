@@ -170,7 +170,7 @@ export function MasterPricingPanel({ isAdmin }: { isAdmin: boolean }) {
         </Toast>
       ) : null}
 
-      <Card className="p-5">
+      <Card className="min-w-0 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -181,7 +181,7 @@ export function MasterPricingPanel({ isAdmin }: { isAdmin: boolean }) {
                 {catalogQuery.data?.items.length ?? 0} items
               </Badge>
             </div>
-            <p className="text-body text-muted-foreground">
+            <p className="text-table text-muted-foreground">
               Authoritative modal cost catalog imported from sheet{" "}
               <code className="font-mono text-foreground">Website Package</code>{" "}
               (Low = modal, Third-party = Modal IDR without markup).
@@ -278,14 +278,15 @@ export function MasterPricingPanel({ isAdmin }: { isAdmin: boolean }) {
           <div
             role="region"
             aria-label="Master Pricing catalog table"
-            className="mt-4 max-h-[60vh] overflow-auto rounded-panel border border-border"
+            className="mt-4 max-h-[60dvh] overflow-auto overscroll-contain rounded-panel border border-border focus-visible:outline-offset-[-2px]"
+            tabIndex={0}
             data-lenis-prevent
           >
             <DataTable
               caption="Imported Master Pricing modal catalog"
               className="w-full min-w-[760px] table-fixed border-separate border-spacing-0"
             >
-              <thead className="sticky top-0 z-10 bg-table-header text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+              <thead className="sticky top-0 z-10 bg-table-heading text-support font-medium text-text-secondary">
                 <tr className="h-row">
                   <th scope="col" className="w-[22%] border-b border-border px-2.5 text-left">
                     Section
@@ -325,7 +326,7 @@ export function MasterPricingPanel({ isAdmin }: { isAdmin: boolean }) {
                     <td className="border-b border-l border-border/70 px-2.5 py-2 text-right text-xs font-semibold text-foreground tabular-nums">
                       <div>{formatIdrPrice(item.modalPrice)}</div>
                       {item.modalUsd !== null ? (
-                        <div className="text-[10px] font-normal text-muted-foreground">
+                        <div className="text-support font-normal text-muted-foreground">
                           Ref: {formatUsdPrice(item.modalUsd)}
                         </div>
                       ) : null}

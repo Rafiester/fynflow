@@ -257,7 +257,7 @@ function CustomItemFormContent({
               value={markupDraft}
               aria-invalid={Boolean(errors.markup) || undefined}
               onChange={handleMarkupChange}
-              className="text-right font-medium"
+              className="text-right font-medium tabular-nums"
             />
           </FormField>
         </div>
@@ -269,7 +269,7 @@ function CustomItemFormContent({
             placeholder="Short scope or notes for this item…"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="min-h-18 resize-none text-[13px]"
+            className="min-h-20 resize-y text-table"
           />
         </FormField>
 

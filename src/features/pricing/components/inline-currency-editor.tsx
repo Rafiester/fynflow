@@ -167,7 +167,7 @@ export function InlineCurrencyEditor({
             error
               ? "border-destructive ring-2 ring-destructive/20"
               : "border-link ring-2 ring-ring/20",
-            size === "md" ? "h-8 w-40" : "h-7 w-[120px]",
+            size === "md" ? "h-8 w-40" : "h-8 w-[112px] max-w-full",
           )}
         >
           <span className="select-none pl-2.5 pr-1 text-[12px] font-medium text-text-secondary">
@@ -186,7 +186,7 @@ export function InlineCurrencyEditor({
             onKeyDown={handleKeyDown}
             className={cn(
               "h-full w-full min-w-0 bg-transparent pr-2 text-foreground tabular-nums focus:outline-none",
-              size === "md" ? "text-[14px] font-semibold" : "text-[13px] font-medium",
+              size === "md" ? "text-[14px] font-semibold" : "text-table font-medium",
               align === "right" ? "text-right" : "text-left",
             )}
           />
@@ -211,7 +211,7 @@ export function InlineCurrencyEditor({
         "group/price relative inline-flex cursor-pointer items-center whitespace-nowrap rounded-control border border-transparent px-1.5 py-1 tabular-nums transition-colors duration-(--motion-control) hover:border-border-strong hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         size === "md"
           ? "text-[15px] font-semibold text-foreground"
-          : "text-[13px] font-normal text-text-secondary hover:text-foreground",
+          : "text-table font-normal text-text-secondary hover:text-foreground",
         align === "right" ? "justify-end lg:hover:pr-5" : "justify-start",
         className,
       )}

@@ -25,17 +25,17 @@ export function environmentBadgeMeta(env: WebpushrEnvironment): {
     case "production":
       return {
         label: "Production",
-        className: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300",
+        className: "border-status-success-border bg-status-success-surface text-status-success-foreground",
       };
     case "staging":
       return {
         label: "Staging",
-        className: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300",
+        className: "border-status-warning-border bg-status-warning-surface text-status-warning-foreground",
       };
     case "development":
       return {
         label: "Development",
-        className: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300",
+        className: "border-status-info-border bg-status-info-surface text-status-info-foreground",
       };
   }
 }
@@ -105,7 +105,7 @@ export function ActiveWebsiteSelector({
             role="combobox"
             aria-expanded={open}
             aria-label="Select active Webpushr website"
-            className="h-8 max-w-[340px] justify-between gap-2 px-2.5 text-xs"
+            className="min-h-control-compact max-w-[min(340px,calc(100vw-3rem))] justify-between gap-2 px-2.5 text-xs"
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <Globe className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />

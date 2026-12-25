@@ -88,7 +88,7 @@ export default function ForgotPasswordPage() {
           </Link>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-5 [&_input]:min-h-control-large" noValidate>
           <div className="space-y-1.5">
             <label
               htmlFor="forgot-email"

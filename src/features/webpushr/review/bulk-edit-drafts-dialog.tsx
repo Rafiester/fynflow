@@ -196,7 +196,7 @@ export function BulkEditDraftsDialog({
           showCloseButton={false}
           className="flex h-[94vh] max-h-[94vh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0"
         >
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-3">
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-surface px-4 py-3">
             <div>
               <DialogTitle className="flex items-center gap-2 text-subsection font-semibold">
                 <Table2 className="size-4 text-muted-foreground" aria-hidden="true" />
